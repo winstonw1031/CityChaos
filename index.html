@@ -90,7 +90,7 @@ border-radius:14px;padding:22px 26px;text-align:left}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v2.3 · REAL FACES</span></div>
+  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v2.4 · REAL VOICES</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div style="margin:4px 0 18px"><button id="start">START GAME</button></div>
   <div class="sub" style="font-size:13px;margin-top:-6px">Earn cash, buy guns, run quests at the yellow beams — and survive 5 stars.</div>
@@ -2707,11 +2707,30 @@ ui.pause.addEventListener('mousedown',e=>{ if(e.target===ui.pause) resume(); });
 // =====================================================================
 // PEDESTRIAN VOICES — spoken lines (browser speech), synthesized screams, speech bubbles
 // =====================================================================
-const VOICE={last:-9,voices:[]};
-function loadVoices(){ try{ VOICE.voices=(speechSynthesis.getVoices()||[]).filter(v=>/^en/i.test(v.lang)); }catch(e){} }
+const VOICE={last:-9,voices:[],male:[],female:[],chatT:6,busy:false,convo:null};
+// voices that sound like real people come first: Edge/Windows "Natural"/"Online" neural voices, then Google voices, then the rest
+function voiceScore(v){ const n=v.name;
+  return (/Natural|Neural|Online/i.test(n)?100:0)+(/Google/i.test(n)?60:0)+(/Premium|Enhanced/i.test(n)?50:0)+(/en[-_]US/i.test(v.lang)?8:0)+(v.localService?0:5); }
+const FEMALE_V=/female|samantha|victoria|karen|zira|susan|fiona|moira|tessa|allison|ava|serena|aria|jenny|libby|sonia|michelle|emma|ana|nancy|sara|jane|amber|ashley|cora|elizabeth|monica|natasha|clara|hazel|google us english$/i;
+const MALE_V=/\bmale|daniel|alex|fred|david|mark|guy|ryan|george|james|tom|eric|steffan|christopher|roger|andrew|brian|davis|jason|tony|william|thomas|liam|aaron|evan|oliver/i;
+function loadVoices(){ try{
+  const all=(speechSynthesis.getVoices()||[]).filter(v=>/^en/i.test(v.lang)).sort((a,b)=>voiceScore(b)-voiceScore(a));
+  VOICE.voices=all;
+  const best=all.length?voiceScore(all[0]):0, good=all.filter(v=>voiceScore(v)>=best-45);   // only keep the most human-sounding tier
+  VOICE.female=good.filter(v=>FEMALE_V.test(v.name)&&!/\bmale/i.test(v.name.replace(/female/i,'')));
+  VOICE.male=good.filter(v=>MALE_V.test(v.name)&&!/female/i.test(v.name));
+  if(!VOICE.female.length) VOICE.female=all.filter(v=>FEMALE_V.test(v.name)).slice(0,3);
+  if(!VOICE.male.length) VOICE.male=all.filter(v=>MALE_V.test(v.name)&&!/female/i.test(v.name)).slice(0,3);
+}catch(e){} }
 if(window.speechSynthesis){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices; }
-const FEMALE_V=/female|samantha|victoria|karen|zira|susan|fiona|moira|tessa|allison|ava|serena|aria|jenny|libby|sonia|google us english/i;
-const MALE_V=/male|daniel|alex|fred|david|mark|guy|ryan|george|james|tom|google uk english male/i;
+// every person keeps the same voice, pitch and speed for the whole game
+function personVoice(obj,female){
+  const ud=obj?obj.userData:{}; if(ud.voice&&ud.voice.female===female) return ud.voice;
+  const pool=female?VOICE.female:VOICE.male, h=Math.floor(rand()*997);
+  const v={female,voice:pool.length?pool[h%pool.length]:null,
+    pitch:pool.length>1?rr(.93,1.07):(female?rr(1.0,1.12):rr(.84,.98)), rate:rr(.96,1.08)};
+  if(obj) ud.voice=v; return v;
+}
 const LINES={
   car:['Watch out!','Look out!','Whoa, slow down!','Hey, watch it!','Are you crazy?!','Stop the car!','Get out of the way!','Oh my God!','Slow down, man!'],
   gun:['He has a gun!','Run!','Somebody call the cops!','Oh my God!','Help! Help!','Get down!','Everybody run!','Gun!','Call 9 1 1!'],
@@ -2724,19 +2743,66 @@ const LINES={
   boss:['This is MY place — behave yourself.','Get back to work, everyone!','Business is good today.','Don\'t touch anything you can\'t afford.'],
   customer:['Excuse me.','Hmm, what should I get?','Oh, sorry!','Nice place.','Do they have this in another color?','The prices here are crazy.']
 };
+function speak(text,pos,{female=false,urgent=true,obj=null,vol=1,onend=null}={}){
+  const d=pos.distanceTo(camWorld);
+  if(muted||!window.speechSynthesis||d>(urgent?50:22)){ if(onend) setTimeout(onend,400); return false; }
+  if(!urgent&&(speechSynthesis.speaking||VOICE.busyUrgent)){ if(onend) setTimeout(onend,400); return false; }
+  try{
+    const pv=personVoice(obj,female), u=new SpeechSynthesisUtterance(text);
+    if(pv.voice){ u.lang=pv.voice.lang; u._vname=pv.voice.name; try{ u.voice=pv.voice; }catch(e){} }
+    u.pitch=pv.pitch; u.rate=pv.rate*(urgent?1.12:1);
+    u.volume=clamp((1-d/(urgent?50:22))*vol,.08,1);
+    if(urgent){ VOICE.busyUrgent=true; VOICE.convo=null; speechSynthesis.cancel(); }
+    u.onend=u.onerror=()=>{ if(urgent) VOICE.busyUrgent=false; if(onend) onend(); };
+    speechSynthesis.speak(u); return true;
+  }catch(e){ console.warn('speak failed',e); return false; }
+}
 function say(text,pos,{female=false,urgent=true,obj=null}={}){
   if(obj) showBubble(text,obj);
-  const d=pos.distanceTo(camWorld);
-  if(muted||d>50||gameTime-VOICE.last<.8||!window.speechSynthesis) return;
+  if(gameTime-VOICE.last<.8) return;
   VOICE.last=gameTime;
-  try{
-    const u=new SpeechSynthesisUtterance(text);
-    const pool=VOICE.voices.filter(v=>(female?FEMALE_V:MALE_V).test(v.name));
-    const v=pick(pool.length?pool:VOICE.voices); if(v) u.voice=v;
-    u.pitch=female?rr(1.15,1.6):rr(.65,1.05); u.rate=urgent?rr(1.15,1.45):rr(.95,1.1);
-    u.volume=clamp(1-d/50,.15,1);
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
-  }catch(e){}
+  speak(text,pos,{female,urgent,obj});
+}
+// everyday street talk: pairs of people chatting and people on the phone, quieter than shouting
+const CONVOS=[
+  [['Hey! Long time no see.'],['I know, right? How have you been?'],['Busy. Work has been crazy.']],
+  [['Did you see the game last night?'],['Yeah, what a finish!'],['I still can\'t believe that last shot.']],
+  [['Where do you want to eat?'],['I don\'t know, tacos?'],['Tacos it is.']],
+  [['Is it always this crowded downtown?'],['Pretty much. You get used to it.']],
+  [['Traffic was terrible this morning.'],['Tell me about it. The freeway was a parking lot.']],
+  [['Excuse me, do you know where the train station is?'],['Two blocks that way, then turn left.'],['Thanks so much!']],
+  [['Are you going to the party Friday?'],['Maybe. Who else is going?'],['Pretty much everyone.']],
+  [['I love this weather.'],['Me too. Perfect day for a walk.']],
+  [['Did you hear about the bank robbery?'],['Yeah, it was all over the news.'],['This city is wild.']],
+  [['I need coffee.'],['There\'s a good place on the corner.'],['Lead the way.']],
+  [['How\'s the new job?'],['Honestly? Pretty good so far.'],['That\'s awesome, I\'m happy for you.']],
+  [['Rent went up again.'],['Ugh, mine too.']],
+];
+const PHONE=['Yeah, I\'m on my way.','No, I\'m downtown right now.','Can I call you back in five minutes?','Wait, what? Are you serious?','Okay, okay. See you tonight.',
+  'I\'m literally walking there right now.','Hello? Can you hear me?','Ha! No way.','Mm-hm. Yeah. Totally.','Tell her I said hi.','I\'ll be there in ten minutes.'];
+const MUTTER=['Ugh, I\'m so late.','Where did I park?','Hmm, which way was it?','I should have brought a jacket.','Okay, groceries, then the bank.'];
+function startConvo(a,b){
+  const script=pick(CONVOS), who=[a,b];
+  VOICE.convo={a,b,until:gameTime+20};
+  const step=i=>{
+    if(!VOICE.convo||VOICE.convo.a!==a||i>=script.length){ if(VOICE.convo&&VOICE.convo.a===a) VOICE.convo=null; return; }
+    const p=who[i%2]; if(p.state!=='walk'||p.dead){ VOICE.convo=null; return; }
+    const line=script[i][0]; showBubble(line,p.obj);
+    speak(line,p.obj.position,{female:p.female,urgent:false,obj:p.obj,vol:.75,onend:()=>setTimeout(()=>step(i+1),rr(250,600))});
+  };
+  step(0);
+}
+function updateChatter(dt){
+  VOICE.chatT-=dt;
+  if(VOICE.convo&&gameTime>VOICE.convo.until) VOICE.convo=null;
+  if(VOICE.chatT>0||VOICE.convo||muted||!started||isPaused()||!window.speechSynthesis||speechSynthesis.speaking||heat>0||interior) return;
+  VOICE.chatT=rr(5,10);
+  const near=peds.filter(p=>p.state==='walk'&&!p.dead&&p.obj.visible&&p.obj.position.distanceTo(camWorld)<16);
+  if(!near.length) return;
+  const a=pick(near), partner=near.find(q=>q!==a&&q.obj.position.distanceTo(a.obj.position)<4);
+  if(partner&&rand()<.75){ startConvo(a,partner); return; }
+  const line=rand()<.7?pick(PHONE):pick(MUTTER); showBubble(line,a.obj);
+  speak(line,a.obj.position,{female:a.female,urgent:false,obj:a.obj,vol:.7});
 }
 // loud scream: buzzy vocal source with vibrato, pitch arc and vowel formants
 function scream(pos,female=false){
@@ -3055,7 +3121,7 @@ function damageStaff(s,dmg,byPlayer,melee=false){
   if(dealerBoss&&!s.dead){ s.handsUp=false; }
 }
 function interiorPanic(){ if(!interior) return; for(const s of STAFF) if(s.active&&!s.dead&&!s.guard){ if(s.role==='customer'){ if(!s.flee&&!s.cower){ if(rand()<.55) s.flee=true; else s.cower=true; s.target=null; } } else s.handsUp=true; if(rand()<.3) staffSay(s,'gun'); } for(const s of STAFF) if(s.active&&s.guard) s.hostile=true; }
-function staffSay(s,kind){ if(gameTime-s.lastSay<2.5) return; s.lastSay=gameTime; if(kind==='gun'&&rand()<.5){scream(s.obj.position,s.female);showBubble('AAAH!',s.obj);} else say(pick(LINES[kind]||LINES.rob),s.obj.position,{female:s.female,obj:s.obj}); }
+function staffSay(s,kind){ if(gameTime-s.lastSay<2.5) return; s.lastSay=gameTime; if(kind==='gun'&&rand()<.5){scream(s.obj.position,s.female);showBubble('AAAH!',s.obj);} else say(pick(LINES[kind]||LINES.rob),s.obj.position,{female:s.female,obj:s.obj,urgent:!/^(shop|manager|boss|customer)$/.test(kind)}); }
 // ---------------- managers, bosses & customers ----------------
 function freeSpot(x0,x1,z0,z1,r=.45,tries=40){
   for(let t=0;t<tries;t++){ const x=rr(x0,x1), z=rr(z0,z1); if(!circleVsWorld(IX+x,IZ+z,r)) return {x,z}; }
@@ -4912,7 +4978,7 @@ function heistInside(dt){
 // =====================================================================
 function update(dt){
   gameTime+=dt;
-  updateRealHumans(dt); updateDriverPool(dt); updateHeist(dt);
+  updateRealHumans(dt); updateDriverPool(dt); updateHeist(dt); updateChatter(dt);
   updateSky(dt);
   if(cutscene){cutscene.t-=dt; if(cutscene.t<=0) finishCutscene();}
   fireCD-=dt; aimT-=dt;
@@ -4987,7 +5053,7 @@ addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
-window.__game={HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
+window.__game={HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
   addHeat,toggleVehicle,buy,equip,tryFire,get quest(){return quest},openShop,closeShop,setAim:a=>{aiming=a},setYaw:(y,p)=>{camYaw=y;camPitch=p},raycastAll,camera,setDay:t=>{dayT=t},DOORS,STAFF,enterBuilding,exitBuilding,get interior(){return interior},get rob(){return rob},interiorUse,setYawOnly:y=>{camYaw=y},pedReact,VR,PAD,renderer,hurtPlayer,get DEAL(){return DEAL},punch,get CJ(){return CJ},CAR_TYPES,createVehicle,placeParked,carGeo,get camMode(){return camMode},get cover(){return cover},get stealth(){return stealth},get grenades(){return grenades},set grenades(n){grenades=n},special,get wheelOpen(){return wheelOpen},get imenuOpen(){return imenuOpen},get lightsMode(){return lightsMode},get duck(){return duck},get aiming(){return aiming},get camYaw(){return camYaw}};
 </script>
 </body>
