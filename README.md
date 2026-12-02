@@ -12,7 +12,11 @@ Download `city-chaos.html` and open it in Chrome or Edge (internet needed — it
 - Car dealerships — buy cars or fist-fight the owner for a free one
 - Ammu-Nation gun shop (**M** menu), weapon wheel (**Tab**), grenades, wanted levels
 - **Online bank heists**: every 3 minutes a robbery server opens (**J** to join). Everyone meets at the same bank, charges in, dodges lasers, drills the vault and splits the cash. AI crew fills empty spots.
-- Realistic people with a 3D-scanned face, seated drivers in cars
+- Realistic people with a 3D-scanned face, seated drivers in cars, natural voices and street conversations
+- **Online accounts** (username + password) with cloud saves: cash, guns, ammo, cars, helicopter and stats
+- **One shared online world** — see and fight other real players; kills pay $250
+- **Helicopters**: buy one for $20,000 in the M menu, fly it (Space/Shift up/down) with a nose gun; other players press F to request a ride, and riders get a rocket launcher
+- **Alliances** (M menu): allies can't hurt each other
 
 ## Controls
 | Key | Action |
@@ -30,9 +34,12 @@ Download `city-chaos.html` and open it in Chrome or Edge (internet needed — it
 | Q / Ctrl | Cover / stealth |
 | V / C | Camera view / look behind |
 | J / N | Join / skip a bank heist |
+| Y / U | Accept / decline ride & alliance requests |
 | Esc | Help panel |
 
 ## Credits
 - Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0
 - Characters and animations: three.js examples (Mixamo, Ready Player Me)
-- Online play: PeerJS
+- Online play: Firebase (accounts, live world, saves) + PeerJS fallback
+
+`database.rules.json` holds the Firebase security rules (players can only change their own save).

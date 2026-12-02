@@ -90,7 +90,7 @@ border-radius:14px;padding:22px 26px;text-align:left}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v2.4 · REAL VOICES</span></div>
+  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v3.0 · ONLINE</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div style="margin:4px 0 18px"><button id="start">START GAME</button></div>
   <div class="sub" style="font-size:13px;margin-top:-6px">Earn cash, buy guns, run quests at the yellow beams — and survive 5 stars.</div>
@@ -168,7 +168,7 @@ const CONTROLS=[
   ['Caps Lock','Special ability (slow-mo)'],['Z (hold)','Expand radar'],
   ['M','Interaction menu · gun shop'],['H','Headlights'],
   ['X','Duck (in car)'],['Esc / P','Pause']
-,['J / N','Join / skip a bank heist']];
+,['J / N','Join / skip a bank heist'],['M → 🚁','Buy / spawn helicopter ($20,000)'],['F (near heli)','Fly it / ask for a ride'],['Space / Shift','Heli up / down'],['Y / U','Accept / decline requests'],['M → 🤝','Alliances (no friendly fire)']];
 const keyHTML=CONTROLS.map(([k,d])=>`<div><b>${k}</b>${d}</div>`).join('')
 ;
 document.querySelector('#menuKeys').innerHTML=keyHTML;
@@ -2412,12 +2412,15 @@ function raycastAll(o,d,range){
     const r=rayCylinder(o,d,st.obj.position.x,0,st.obj.position.z);
     if(r&&r.t<best.t) best={t:r.t,type:'staff',obj:st,head:r.head};
   }
+  if(ONLINE.joined) raycastPlayers(o,d,best);
   best.point=o.clone().addScaledVector(d,best.t);
   return best;
 }
 function applyHit(hit,dmg,d){
   const p=hit.point;
   if(hit.type==='staff'){ damageStaff(hit.obj,hit.head?dmg*2:dmg,true); hitMarker(); return; }
+  if(hit.type==='player'){ hitPlayer(hit.uid,hit.head?dmg*2:dmg); blood(p.x,p.y,p.z,3); return; }
+  if(hit.type==='rheli'){ if(!isAlly(hit.uid)){ sendInbox(hit.uid,{type:'hit',dmg:Math.round(dmg),kind:'heli'}); sparks(p.x,p.y,p.z,4); hitMarker(); } return; }
   if(hit.type==='ped'){ damagePed(hit.obj,hit.head?dmg*2:dmg,d.x*3,d.z*3,0,true); hitMarker(); }
   else if(hit.type==='unit'){ damageUnit(hit.obj,hit.head?dmg*2:dmg,d.x*3,d.z*3,0,true); hitMarker(); }
   else if(hit.type==='car'){
@@ -2462,7 +2465,7 @@ function tryFire(){
   muzzlePos(_mz);
   sfxNoise(...w.snd);
   flashMesh.position.copy(_mz); flashT=.05; muzzleLight.position.copy(_mz); muzzleLight.intensity=40;
-  camPitch=clamp(camPitch-(k==='shotgun'||k==='sniper'?.035:.008),-.45,1.2);
+  camPitch=clamp(camPitch-(k==='shotgun'||k==='sniper'?.035:.008),-1.25,1.2);
   shake=Math.max(shake,k==='shotgun'||k==='rpg'?.25:.06);
   const spreadK=aiming?.35:1;
   if(w.rocket){
@@ -2512,6 +2515,7 @@ function setShiftLock(on){
 }
 function resume(){ if(lockSupported) requestLock(); else hidePause(); }
 addEventListener('keydown',e=>{
+  if(e.target&&e.target.tagName==='INPUT') return;
   if(['Space','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','CapsLock','AltLeft'].includes(e.code)) e.preventDefault();
   keys[e.code]=true;
   if(e.repeat||!started) return;
@@ -2561,6 +2565,7 @@ function selectSlot(n){
 // ---- F: cars only · E: doors, registers, exits
 function vehicleKey(){
   if(cutscene||interior||CJ) return;
+  if(!player.vehicle&&heliKey()) return;
   if(player.vehicle){ exitVehicle(); return; }
   if(cover) cover=null;
   if(beginHoldF()) return;          // someone is driving: keep holding F
@@ -2644,15 +2649,26 @@ function wheelMouse(dx,dy){
   if(k!==wheelSel){ wheelSel=k; drawWheel(); sfxBeep(1200,.02,.04); }
 }
 // ---- M: interaction menu (arrow keys + Enter, like GTA)
-function imenuItems(){ return [
+let imenuMode='main';
+function imenuItems(){
+  if(imenuMode==='allies') return [...allianceItems(),{t:'← Back',f:()=>{ imenuMode='main'; imenuIdx=0; drawIMenu(); }}];
+  if(imenuMode==='cars') return [...SAVE.cars.map(c=>({t:'Bring my '+CAR_TYPES[c.type].name,f:()=>{ spawnSavedCar(c); closeIMenu(); }})),
+    ...(SAVE.cars.length?[]:[{t:'No cars yet — buy one at a dealership',f:()=>{}}]),{t:'← Back',f:()=>{ imenuMode='main'; imenuIdx=0; drawIMenu(); }}];
+  return [
   {t:'Ammu-Nation (gun shop)',f:()=>{ closeIMenu(); openShop(); }},
+  {t:`🤝 Alliances${ONLINE.joined?' ('+Object.keys(ONLINE.allies).length+' allies)':''}`,f:()=>{ imenuMode='allies'; imenuIdx=0; drawIMenu(); }},
+  SAVE.heli?(PH.spawned?{t:'🚁 Put my helicopter away',f:()=>{ despawnMyHeli(); closeIMenu(); }}
+                       :{t:PH.downT>0?`🚁 Helicopter repairing (${Math.ceil(PH.downT)} s)`:'🚁 Spawn my helicopter',f:()=>{ if(PH.downT>0) return; spawnMyHeli(); closeIMenu(); }})
+           :{t:`🚁 Buy helicopter with gun — $${HELI_PRICE.toLocaleString()}`,f:()=>{ if(cash<HELI_PRICE){ toast(`You need $${HELI_PRICE.toLocaleString()} (you have $${Math.floor(cash).toLocaleString()})`,'#ff7070'); return; }
+             cash-=HELI_PRICE; SAVE.heli=true; saveNow(); toast('Helicopter bought! It\'s yours forever','#7ef0a0'); spawnMyHeli(); closeIMenu(); }},
+  {t:`🚗 My cars (${SAVE.cars.length})`,f:()=>{ imenuMode='cars'; imenuIdx=0; drawIMenu(); }},
   ...(quest?[{t:'Abandon quest: '+quest.def.title,f:()=>{ failQuest('Abandoned'); closeIMenu(); }}]:[]),
   {t:'Camera view: '+CAM_NAMES[camMode],f:()=>{ cycleCam(); drawIMenu(); }},
   {t:'Sound: '+(muted?'OFF':'ON'),f:()=>{ toggleMute(); drawIMenu(); }},
   {t:'Headlights: '+['AUTO','ON','OFF'][lightsMode],f:()=>{ lightsMode=(lightsMode+1)%3; drawIMenu(); }},
   {t:'Close',f:()=>closeIMenu()} ]; }
 function drawIMenu(){ const it=imenuItems(); imenuIdx=Math.min(imenuIdx,it.length-1); $('#imItems').innerHTML=it.map((x,i)=>`<div class="it ${i===imenuIdx?'sel':''}">${x.t}</div>`).join(''); }
-function openIMenu(){ imenuOpen=true; imenuIdx=0; $('#imenu').style.display='block'; drawIMenu(); sfxBeep(900,.04,.05); }
+function openIMenu(){ imenuOpen=true; imenuIdx=0; imenuMode='main'; $('#imenu').style.display='block'; drawIMenu(); sfxBeep(900,.04,.05); }
 function closeIMenu(){ imenuOpen=false; $('#imenu').style.display='none'; }
 function imenuKey(e){
   const it=imenuItems();
@@ -2672,7 +2688,7 @@ document.addEventListener('mousemove',e=>{
     const mx=clamp(e.movementX,-250,250), my=clamp(e.movementY,-250,250); // ignore rare browser spikes
     camYaw-=mx*.0025*sens;
     if(camYaw>Math.PI) camYaw-=Math.PI*2; else if(camYaw<-Math.PI) camYaw+=Math.PI*2;
-    camPitch=clamp(camPitch+my*.002*sens,camMode===3?-1.1:-.45,1.2);
+    camPitch=clamp(camPitch+my*.002*sens,-1.25,1.2);
     lastMouse=gameTime;
   }
 });
@@ -3451,7 +3467,8 @@ function exitBuilding(silent=false){
     camera.position.set(player.obj.position.x-door.nx*4,3,player.obj.position.z-door.nz*4);
     if(PENDING_CAR){ const pc=PENDING_CAR; PENDING_CAR=null;
       const v=createVehicle(pc.type,'parkedCar',{color:pc.color}); const ox=door.x+door.nx*7.5, oz=door.z+door.nz*7.5;
-      placeParked(v,{x:ox,z:oz,h:0}); v.heading=Math.atan2(door.nz,door.nx)+Math.PI/2; v.owned=true; }
+      placeParked(v,{x:ox,z:oz,h:0}); v.heading=Math.atan2(door.nz,door.nx)+Math.PI/2; v.owned=true;
+      SAVE.cars.push({type:pc.type,color:pc.color}); saveNow(); toast('Saved to your garage — bring it anytime from M → My cars','#7ef0a0'); }
   };
   if(silent) doIt(); else fade(doIt);
 }
@@ -3884,6 +3901,7 @@ function pushOutOfCar(v,pos,r){
   else{const s=Math.sign(lz)||1; pos.x+=fx*s*pz; pos.z+=fz*s*pz;}
 }
 function explodeAt(x,y,z,radius=10,dmg=100,byPlayer=false){
+  if(byPlayer) explodePlayers(x,y,z,radius,dmg);
   for(let i=0;i<34;i++) emit(x,y,z,rr(-9,9),rr(3,12),rr(-9,9),pick([0xffb030,0xff6a10,0xffe070]),rr(.6,1.3),rr(.5,1),1.5,6,.95);
   for(let i=0;i<18;i++) emit(x,y+.5,z,rr(-3,3),rr(2,5),rr(-3,3),0x2a2a2a,rr(1,1.8),rr(1.5,2.5),2,-1,.7);
   boomLight.position.set(x,y+2,z); boomLight.intensity=400;
@@ -4386,6 +4404,7 @@ function maintainWorld(){
 function startCutscene(type){
   if(cutscene) return;
   cutscene={type,t:3.4}; firing=false;
+  if(type==='wasted') onlineDied(); else { if(RIDE.on) endRide(true); if(PH.inside) leaveHeli(true); }
   bigText(type==='busted'?'BUSTED':'WASTED',type==='busted'?'#5aa0ff':'#ff4040');
   sfxBeep(type==='busted'?440:220,1.2,.12,'sawtooth',-200);
   if(quest) failQuest(type==='busted'?'Busted':'Wasted');
@@ -4459,16 +4478,18 @@ function updateCamera(dt,vF){
   if(!v&&!player.obj.visible&&!cutscene) player.obj.visible=true;
   const over=!v&&aiming;
   shoulderK+=((over?1:0)-shoulderK)*Math.min(1,dt*10);
-  if(v) _tgt.copy(v.pos).y+=(duck?1.0:1.6); else _tgt.copy(player.obj.position).y+=1.55-((stealth||(cover&&!aiming))?.4:0);
+  const HF=heliFocus();
+  if(v) _tgt.copy(v.pos).y+=(duck?1.0:1.6); else if(HF) _tgt.copy(HF).y+=1.2; else _tgt.copy(player.obj.position).y+=1.55-((stealth||(cover&&!aiming))?.4:0);
   if(!v){ const off=.38+.67*shoulderK; _tgt.x+=-Math.cos(camYaw)*off; _tgt.z+=Math.sin(camYaw)*off; _tgt.y+=.15*shoulderK; }
   if(v&&(PAD.lookBack||lookBackKey)&&!VR.on){ camYaw+=angDiff(camYaw,v.heading+Math.PI)*Math.min(1,dt*8); }
   else if(v&&gameTime-lastMouse>1.3&&vF>2&&!firing){
     camYaw+=angDiff(camYaw,v.heading)*Math.min(1,dt*2.5);
     camPitch+=(.22-camPitch)*Math.min(1,dt*1.5);
   }
-  const dist=v?CAR_DIST[camMode]+Math.min(4,Math.abs(vF)*.08):lerp(CAM_DIST[camMode],2.7,shoulderK);
-  const cp=Math.cos(camPitch);
-  _des.set(_tgt.x-Math.sin(camYaw)*cp*dist,_tgt.y+Math.sin(camPitch)*dist+.4*(1-shoulderK*.6),_tgt.z-Math.cos(camYaw)*cp*dist);
+  const up=Math.max(0,-camPitch);                       // how far we're looking up
+  const dist=(HF?(PH.inside?15:9):v?CAR_DIST[camMode]+Math.min(4,Math.abs(vF)*.08):lerp(CAM_DIST[camMode],2.7,shoulderK))*(1-Math.min(.45,up*.4));
+  const posP=Math.max(camPitch,-.12), cp=Math.cos(posP);
+  _des.set(_tgt.x-Math.sin(camYaw)*cp*dist,_tgt.y+Math.sin(posP)*dist+.4*(1-shoulderK*.6)-up*.35,_tgt.z-Math.cos(camYaw)*cp*dist);
   _dir.subVectors(_des,_tgt); const len=_dir.length(); _dir.divideScalar(len);
   const t=rayWorld(_tgt,_dir,len);
   if(t<len){_des.copy(_tgt).addScaledVector(_dir,Math.max(.8,t-.4)); camera.position.lerp(_des,Math.min(1,dt*25));}
@@ -4476,7 +4497,10 @@ function updateCamera(dt,vF){
   camera.position.y=Math.max(camera.position.y,groundY(camera.position.x,camera.position.z)+.4);
   if(interior) camera.position.y=Math.min(camera.position.y,interior.cfg.h-.3);
   if(shake>0){camera.position.x+=rr(-1,1)*shake*.3;camera.position.y+=rr(-1,1)*shake*.3;camera.position.z+=rr(-1,1)*shake*.3;shake*=Math.exp(-6*dt);if(shake<.01)shake=0;}
-  camera.lookAt(_tgt);
+  if(camPitch<-.12){ // look along the full pitch so you can aim at the sky
+    const ch=Math.cos(camPitch); _v1.set(camera.position.x+Math.sin(camYaw)*ch*20,camera.position.y-Math.sin(camPitch)*20,camera.position.z+Math.cos(camYaw)*ch*20);
+    _v2.copy(_tgt).lerp(_v1,Math.min(1,(-.12-camPitch)*3)); camera.lookAt(_v2);
+  } else camera.lookAt(_tgt);
   let fov=68+(v?Math.min(14,Math.max(0,vF)*.35):0);
   if(aiming&&!v) fov=WEAPONS[inv.cur].zoom?18:50;
   if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*10);camera.updateProjectionMatrix();}
@@ -4529,6 +4553,8 @@ function drawMinimap(){
   }
   for(const u of units) if(u.state==='active'||u.state==='return') dot(u.obj.position.x,u.obj.position.z,3.5,u.kind==='swat'?'#111':'#3a6aff');
   if(heli.state!=='hidden') dot(heli.pos.x,heli.pos.z,9,flash?'#ff3030':'#ffffff');
+  if(PH.spawned) dot(PH.pos.x,PH.pos.z,7,'#4a8cff');
+  for(const id in ONLINE.players){ const P=ONLINE.players[id]; dot(P.pos.x,P.pos.z,6,'#000'); dot(P.pos.x,P.pos.z,4.5,isAlly(id)?'#7ef0a0':'#ffd23f'); }
   if(!quest) for(const g of givers){dot(g.x,g.z,9,'#000');dot(g.x,g.z,7,'#ffd23f');}
   else{
     if(quest.target){dot(quest.target.x,quest.target.z,10,'#000');dot(quest.target.x,quest.target.z,8,'#38e070');}
@@ -4548,7 +4574,7 @@ function updateHUD(vF){
   const v=player.vehicle, w=WEAPONS[inv.cur];
   { const fp=focusPos(), L3=streetAt(fp.x,fp.z); setText(locLm,interior?'🏢 Inside: '+interior.door.name:L3.lm?'📍 '+L3.lm:''); setText(locSt,`${L3.street}  ·  ${L3.dist}, Los Angeles`); }
   setText(ui.cash,'$'+Math.floor(cash).toLocaleString());
-  setText(ui.mode,(v?(v.police?'DRIVING · POLICE CAR':'DRIVING')+(duck?' · DUCKING':''):(cover?'IN COVER':stealth?'STEALTH':'ON FOOT'))+(special.on?' · SLOW-MO':''));
+  setText(ui.mode,(v?(v.police?'DRIVING · POLICE CAR':'DRIVING')+(duck?' · DUCKING':''):(PH.inside?'HELICOPTER · '+Math.max(0,Math.round(PH.health/4))+'% · GUN '+(PH.heat>.9?'HOT':'READY'):RIDE.on?'RIDING · ROCKET SEAT':cover?'IN COVER':stealth?'STEALTH':'ON FOOT'))+(special.on?' · SLOW-MO':''));
   $('#specbar i').style.width=special.meter+'%';
   ui.hp.style.width=(player.health/player.maxHealth*100)+'%';
   ui.armor.style.width=armor+'%';
@@ -4678,6 +4704,11 @@ function loadPeer(){
 }
 function netConnect(room){
   netLeave(); NET.room=room; NET.status='connecting…';
+  if(ONLINE.joined){ // logged in: use the game server instead of peer-to-peer
+    const {D}=ONLINE.fb, since=Date.now()-5000;
+    NET.fbUnsub=D.onChildAdded(D.query(R('rooms/'+room),D.limitToLast(120)),s=>{ const v=s.val(); if(v&&v.ts>since&&v.m) netRecv(v.m); });
+    NET.status='online (game server)'; netSend({t:'hi'}); return;
+  }
   try{ NET.bc=new BroadcastChannel('cc-heist-'+room); NET.bc.onmessage=e=>netRecv(e.data); }catch(e){}
   netSend({t:'hi'});
   loadPeer().then(Peer=>{ if(NET.room!==room) return; netHost(Peer,room); })
@@ -4702,10 +4733,12 @@ function setupConn(c){
 function netSend(m){
   if(!NET.room) return;
   m.from=MYID; m.seq=++NET.seq; m.name=MYNAME; m.room=NET.room;
+  if(NET.fbUnsub){ ONLINE.fb.D.push(R('rooms/'+NET.room),{uid:ONLINE.uid,ts:Date.now(),m}).catch(()=>{}); return; }
   try{ NET.bc&&NET.bc.postMessage(m); }catch(e){}
   for(const c of NET.conns) if(c.open) try{ c.send(m); }catch(e){}
 }
 function netLeave(){
+  if(NET.fbUnsub){ try{ NET.fbUnsub(); }catch(e){} NET.fbUnsub=null; }
   for(const c of NET.conns) try{ c.close(); }catch(e){}
   try{ NET.peer&&NET.peer.destroy(); }catch(e){} try{ NET.bc&&NET.bc.close(); }catch(e){}
   NET.conns=[]; NET.peer=null; NET.bc=null; NET.host=false; NET.room=null;
@@ -4866,6 +4899,7 @@ function updateBots(dt){
 
 // ---------- the heist timeline ----------
 function heistStage(){ // line everyone up outside the bank's front door
+  if(PH.inside) leaveHeli(true); if(RIDE.on) endRide(true);
   hlog('stage');
   const D=HEIST.info.door;
   if(player.vehicle) exitVehicle(true);
@@ -4974,11 +5008,470 @@ function heistInside(dt){
 }
 
 // =====================================================================
+// ONLINE: accounts (username + password), cloud saves, one shared live world,
+// player-vs-player hits, alliances, buyable helicopters with ride requests.
+// Backend: Firebase (Auth + Realtime Database, project "citychaos-online").
+// =====================================================================
+const FB_CONFIG={apiKey:"AIzaSyB_weyWkqTWLr_1gmcf0iJMDw-96lGG1gs",authDomain:"citychaos-online.firebaseapp.com",
+  databaseURL:"https://citychaos-online-default-rtdb.firebaseio.com",projectId:"citychaos-online",
+  storageBucket:"citychaos-online.firebasestorage.app",messagingSenderId:"887910736977",appId:"1:887910736977:web:1bf9d365cec456dcbf8470"};
+const FB_VER='11.10.0';
+const ONLINE={fb:null,user:null,name:null,uid:null,players:{},allies:{},reqs:[],sendT:0,saveT:20,lastSave:'',ready:false,status:'offline',killer:null};
+const HELI_PRICE=20000;
+const SAVE={cars:[],heli:false,stats:{heists:0,kills:0,deaths:0}};
+
+// ---------- Firebase loading ----------
+async function fbLoad(){
+  if(ONLINE.fb) return ONLINE.fb;
+  const B=`https://www.gstatic.com/firebasejs/${FB_VER}/`;
+  const [A,U,D]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-database.js')]);
+  const app=A.initializeApp(FB_CONFIG), auth=U.getAuth(app), db=D.getDatabase(app);
+  if(window.__CC_EMU){ U.connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true}); D.connectDatabaseEmulator(db,'127.0.0.1',9000); }
+  ONLINE.fb={app,auth,db,U,D};
+  U.onAuthStateChanged(auth,u=>onAuth(u));
+  return ONLINE.fb;
+}
+const R=p=>ONLINE.fb.D.ref(ONLINE.fb.db,p);
+const unameOk=n=>/^[A-Za-z0-9_]{3,16}$/.test(n);
+const emailOf=n=>n.toLowerCase()+'@citychaos.game';
+function authError(e){ const c=(e&&e.code)||'';
+  if(/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)) return 'Wrong username or password';
+  if(/email-already-in-use/.test(c)) return 'That username is already taken';
+  if(/weak-password/.test(c)) return 'Password must be at least 6 characters';
+  if(/too-many-requests/.test(c)) return 'Too many tries — wait a minute and try again';
+  if(/network/.test(c)) return 'No internet connection to the game server';
+  return 'Could not connect ('+(c||e.message||'error')+')'; }
+
+// ---------- login panel on the start menu ----------
+const accBox=document.createElement('div'); accBox.id='accbox';
+accBox.innerHTML=`<div class="acc-in"><div class="acc-t">ONLINE ACCOUNT</div>
+  <input id="accUser" placeholder="Username" maxlength="16" autocomplete="username">
+  <input id="accPass" type="password" placeholder="Password" maxlength="64" autocomplete="current-password">
+  <div><button id="accLogin">LOG IN</button><button id="accReg">CREATE ACCOUNT</button></div>
+  <div class="acc-msg" id="accMsg">Log in to play online with everyone and save your progress in the cloud.<br>Or just press START GAME to play offline (saved on this computer).</div></div>
+  <div class="acc-out" style="display:none"><div class="acc-t">ONLINE</div><div id="accWho"></div><button id="accOut">LOG OUT</button></div>`;
+const accStyle=document.createElement('style'); accStyle.textContent=`
+#accbox{margin:0 auto 14px;width:340px;background:#0008;border:1px solid #ffffff33;border-radius:12px;padding:12px 14px;font:13px Arial;color:#fff;text-align:center}
+#accbox .acc-t{font:900 13px Arial;letter-spacing:2px;color:#7ef0a0;margin-bottom:8px}
+#accbox input{width:290px;margin:3px 0;padding:8px 10px;border-radius:8px;border:1px solid #fff4;background:#111c;color:#fff;font:14px Arial}
+#accbox button{margin:6px 4px 2px;padding:7px 12px;border:0;border-radius:8px;font:bold 12px Arial;cursor:pointer;background:#ffd23f;color:#111}
+#accbox #accReg{background:#33d17a} #accbox #accOut{background:#555;color:#fff}
+#accbox .acc-msg{margin-top:6px;color:#ddd;font-size:12px;line-height:1.4} #accbox .acc-msg.err{color:#ff8a8a} #accbox .acc-msg.ok{color:#7ef0a0}
+#reqbar{position:fixed;top:120px;left:50%;transform:translateX(-50%);z-index:10;display:none;background:#0d1a12ee;border:2px solid #7ef0a0;border-radius:12px;padding:10px 16px;color:#fff;font:14px Arial;text-align:center;min-width:360px}
+#reqbar button{margin:8px 5px 0;padding:6px 12px;border:0;border-radius:8px;font:bold 12px Arial;cursor:pointer}
+#reqbar .ya{background:#33d17a} #reqbar .no{background:#555;color:#fff}
+#onlinebadge{position:fixed;top:8px;right:12px;z-index:7;font:bold 12px Arial;color:#7ef0a0;background:#0008;padding:4px 9px;border-radius:8px;display:none}`;
+document.head.appendChild(accStyle);
+document.querySelector('#start').parentNode.before(accBox);
+const reqBar=document.createElement('div'); reqBar.id='reqbar'; document.body.appendChild(reqBar);
+const badge=document.createElement('div'); badge.id='onlinebadge'; document.body.appendChild(badge);
+function accMsg(t,cls=''){ const m=$('#accMsg'); m.className='acc-msg '+cls; m.innerHTML=t; }
+async function accDo(register){
+  const name=$('#accUser').value.trim(), pass=$('#accPass').value;
+  if(!unameOk(name)){ accMsg('Username: 3–16 letters, numbers or _','err'); return; }
+  if(pass.length<6){ accMsg('Password must be at least 6 characters','err'); return; }
+  accMsg(register?'Creating your account…':'Logging in…');
+  try{
+    const {auth,U}=await fbLoad();
+    ONLINE.pendingName=name; ONLINE.newAccount=register;
+    if(register) await U.createUserWithEmailAndPassword(auth,emailOf(name),pass);
+    else await U.signInWithEmailAndPassword(auth,emailOf(name),pass);
+    $('#accPass').value='';
+  }catch(e){ accMsg(authError(e),'err'); }
+}
+$('#accLogin').onclick=()=>accDo(false);
+$('#accReg').onclick=()=>accDo(true);
+$('#accPass').addEventListener('keydown',e=>{ if(e.key==='Enter') accDo(false); });
+$('#accOut').onclick=async()=>{ await saveNow(); worldLeave(); try{ await ONLINE.fb.U.signOut(ONLINE.fb.auth); }catch(e){} };
+// keep a returning player logged in: load Firebase quietly if they logged in before
+try{ if(localStorage.getItem('cc_acc')) fbLoad().catch(()=>{}); }catch(e){}
+
+async function onAuth(u){
+  if(!u){ ONLINE.user=null; ONLINE.uid=null; ONLINE.name=null; ONLINE.ready=false;
+    accBox.querySelector('.acc-in').style.display=''; accBox.querySelector('.acc-out').style.display='none';
+    try{ localStorage.removeItem('cc_acc'); }catch(e){} badge.style.display='none'; return; }
+  ONLINE.user=u; ONLINE.uid=u.uid;
+  let name=u.email.split('@')[0];
+  try{ const s=await ONLINE.fb.D.get(R('profiles/'+u.uid));
+    if(s.exists()&&s.val().name) name=s.val().name;
+    else{ if(ONLINE.pendingName&&ONLINE.pendingName.toLowerCase()===name) name=ONLINE.pendingName; await ONLINE.fb.D.set(R('profiles/'+u.uid),{name,created:Date.now()}); } }catch(e){}
+  ONLINE.name=name; MYNAME=name;
+  try{ localStorage.setItem('cc_acc','1'); }catch(e){}
+  accBox.querySelector('.acc-in').style.display='none'; accBox.querySelector('.acc-out').style.display='';
+  $('#accWho').innerHTML=`Logged in as <b style="color:#ffd23f">${escapeHTML(name)}</b><br><span style="font-size:11px;color:#bbb">Loading your save…</span>`;
+  await loadSave();
+  $('#accWho').innerHTML=`Logged in as <b style="color:#ffd23f">${escapeHTML(name)}</b><br><span style="font-size:11px;color:#bbb">Cash $${cash.toLocaleString()} · progress saves to the cloud</span>`;
+  ONLINE.ready=true;
+  if(started) worldJoin();
+}
+function escapeHTML(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// ---------- saves (cloud when logged in, this computer otherwise) ----------
+function getSave(){
+  const owned={}, ammo={}, clip={};
+  for(const k in inv.owned) if(inv.owned[k]) owned[k]=true;
+  for(const k in inv.ammo) ammo[k]=inv.ammo[k]|0; for(const k in inv.clip) clip[k]=inv.clip[k]|0;
+  return {v:1,cash:Math.floor(cash),armor:Math.floor(armor),grenades,owned,ammo,clip,cur:inv.cur,cars:SAVE.cars.slice(-12),heli:!!SAVE.heli,stats:SAVE.stats};
+}
+function applySave(s){
+  if(!s||typeof s!=='object') return;
+  cash=Math.max(0,s.cash|0); armor=s.armor|0; grenades=s.grenades|0;
+  for(const k in s.owned||{}) if(WEAPONS[k]) inv.owned[k]=true;
+  for(const k in s.ammo||{}) if(WEAPONS[k]) inv.ammo[k]=s.ammo[k]|0;
+  for(const k in s.clip||{}) if(WEAPONS[k]) inv.clip[k]=s.clip[k]|0;
+  if(s.cur&&inv.owned[s.cur]) equip(s.cur);
+  SAVE.cars=Array.isArray(s.cars)?s.cars.filter(c=>c&&CAR_TYPES[c.type]):[];
+  SAVE.heli=!!s.heli; SAVE.stats=Object.assign({heists:0,kills:0,deaths:0},s.stats||{});
+}
+async function loadSave(){
+  try{
+    if(ONLINE.uid){ const s=await ONLINE.fb.D.get(R('saves/'+ONLINE.uid)); if(s.exists()) applySave(s.val()); else if(!ONLINE.newAccount) applySave(localSave()); }
+    else applySave(localSave());
+  }catch(e){ console.warn('load save failed',e); }
+  ONLINE.lastSave=JSON.stringify(getSave());
+}
+function localSave(){ try{ return JSON.parse(localStorage.getItem('cc_save')||'null'); }catch(e){ return null; } }
+async function saveNow(){
+  const s=getSave(), j=JSON.stringify(s);
+  try{ localStorage.setItem(ONLINE.uid?'cc_save_'+ONLINE.uid:'cc_save',j); }catch(e){}
+  if(ONLINE.uid&&ONLINE.fb){ try{ await ONLINE.fb.D.set(R('saves/'+ONLINE.uid),{...s,t:Date.now()}); }catch(e){ console.warn('cloud save failed',e); } }
+  ONLINE.lastSave=j;
+}
+if(!localStorage.getItem('cc_acc')) applySave(localSave());
+addEventListener('beforeunload',()=>{ try{ const j=JSON.stringify(getSave()); localStorage.setItem(ONLINE.uid?'cc_save_'+ONLINE.uid:'cc_save',j);
+  if(ONLINE.uid&&ONLINE.fb) ONLINE.fb.D.set(R('saves/'+ONLINE.uid),{...JSON.parse(j),t:Date.now()}); }catch(e){} });
+function updateSaving(dt){
+  ONLINE.saveT-=dt; if(ONLINE.saveT>0) return; ONLINE.saveT=15;
+  if(JSON.stringify(getSave())!==ONLINE.lastSave) saveNow();
+}
+
+// ---------- the shared world ----------
+let worldSubs=[];
+function worldJoin(){
+  if(!ONLINE.ready||ONLINE.joined) return;
+  const {D}=ONLINE.fb; ONLINE.joined=true; ONLINE.status='online';
+  const me=R('world/'+ONLINE.uid);
+  D.onDisconnect(me).remove();
+  worldSubs.push(D.onChildAdded(R('world'),s=>worldUpd(s.key,s.val())));
+  worldSubs.push(D.onChildChanged(R('world'),s=>worldUpd(s.key,s.val())));
+  worldSubs.push(D.onChildRemoved(R('world'),s=>worldDrop(s.key)));
+  worldSubs.push(D.onChildAdded(R('inbox/'+ONLINE.uid),s=>{ const m=s.val(); D.remove(s.ref); if(m&&Date.now()-(m.t||0)<60000) inboxMsg(m); }));
+  worldSubs.push(D.onValue(R('allies/'+ONLINE.uid),s=>{ ONLINE.allies=s.val()||{}; for(const id in ONLINE.players) tagPlayer(ONLINE.players[id]); }));
+  badge.style.display='block';
+  toast(`Online as ${ONLINE.name} — everyone you see with a name tag is a real player`,'#7ef0a0');
+}
+function worldLeave(){
+  for(const u of worldSubs) try{ u(); }catch(e){} worldSubs=[];
+  if(ONLINE.joined&&ONLINE.fb&&ONLINE.uid) ONLINE.fb.D.remove(R('world/'+ONLINE.uid)).catch(()=>{});
+  ONLINE.joined=false; for(const id in ONLINE.players) worldDrop(id);
+  if(RIDE.on) endRide(true);
+}
+function worldUpd(uid,d){
+  if(uid===ONLINE.uid||!d) return;
+  let P=ONLINE.players[uid];
+  if(!P){ P=ONLINE.players[uid]={uid,d,h:null,car:null,carKey:'',heli:null,pos:new THREE.Vector3(d.x,d.y,d.z),ry:d.ry||0};
+    if(ONLINE.joined&&started) toast(`${d.n} is online`,'#7ef0a0'); }
+  P.d=d; P.last=performance.now(); P.pos.set(d.x,d.y,d.z); P.ry=d.ry||0;
+}
+function worldDrop(uid){
+  const P=ONLINE.players[uid]; if(!P) return;
+  if(P.h){ scene.remove(P.h.group); const i=realHumans.indexOf(P.h); if(i>=0) realHumans.splice(i,1); }
+  if(P.car) scene.remove(P.car.group); if(P.heli) scene.remove(P.heli.g);
+  delete ONLINE.players[uid];
+  if(RIDE.on&&RIDE.host===uid) endRide(false);
+}
+const isAlly=uid=>!!ONLINE.allies[uid];
+function tagPlayer(P){
+  if(!P.h) return;
+  if(P.tag) P.h.group.remove(P.tag);
+  P.tag=nameTag((isAlly(P.uid)?'★ ':'')+P.d.n); P.tag.material.color.set(isAlly(P.uid)?0x7ef0a0:0xffd23f);
+  P.h.group.add(P.tag);
+}
+function myWhereKey(){ return interior?('i'+(interior.door.id||interior.door.name)):'o'; }
+function worldSend(dt){
+  ONLINE.sendT-=dt; if(ONLINE.sendT>0) return; ONLINE.sendT=.12;
+  const p=player.obj.position, v=player.vehicle;
+  const d={n:ONLINE.name,x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),ry:+player.obj.rotation.y.toFixed(2),
+    s:+Math.hypot(player.vel.x,player.vel.z).toFixed(1),w:myWhereKey(),hp:Math.round(player.health),t:Date.now()};
+  if(v) d.car={t:v.type,c:v.baseColor,x:+v.pos.x.toFixed(2),z:+v.pos.z.toFixed(2),y:+v.pos.y.toFixed(2),h:+v.heading.toFixed(3)};
+  if(PH.spawned) d.heli={x:+PH.pos.x.toFixed(2),y:+PH.pos.y.toFixed(2),z:+PH.pos.z.toFixed(2),ry:+PH.yaw.toFixed(3),
+    p:+PH.g.rotation.x.toFixed(3),r:+PH.g.rotation.z.toFixed(3),on:PH.inside?1:0,hp:Math.round(PH.health),seats:PH.riders.length};
+  if(RIDE.on) d.ride=RIDE.host;
+  if(cutscene) d.dead=1;
+  ONLINE.fb.D.set(R('world/'+ONLINE.uid),d).catch(()=>{});
+}
+function updatePlayers(dt){
+  const w=myWhereKey(), now=performance.now();
+  for(const id in ONLINE.players){
+    const P=ONLINE.players[id], d=P.d;
+    if(now-P.last>15000){ worldDrop(id); continue; }
+    const here=d.w===w;
+    // the person
+    const onFoot=here&&!d.car&&!d.dead&&!(d.heli&&d.heli.on);
+    if(onFoot&&!P.h){ P.h=makeHuman(randomPerson()); scene.add(P.h.group); P.h.group.position.copy(P.pos); tagPlayer(P); }
+    if(P.h){ P.h.group.visible=onFoot||(here&&d.ride);
+      if(P.h.group.visible){ const g=P.h.group;
+        if(g.position.distanceTo(P.pos)>12) g.position.copy(P.pos); else g.position.lerp(P.pos,Math.min(1,dt*10));
+        g.rotation.y+=angDiff(g.rotation.y,P.ry)*Math.min(1,dt*10);
+        if(P.h.real){ P.h.amt=d.s>.4&&!d.ride?1:0; P.h.speed=d.s; } } }
+    // their car
+    const ck=d.car&&here?d.car.t+':'+d.car.c:'';
+    if(ck!==P.carKey){ if(P.car){ scene.remove(P.car.group); P.car=null; } P.carKey=ck;
+      if(ck){ P.car=makeCar(d.car.t,d.car.c); P.car.driverMesh.visible=true; scene.add(P.car.group); P.car.group.position.set(d.car.x,d.car.y,d.car.z);
+        const tg=nameTag(d.n); tg.position.y=2.6; tg.material.color.set(isAlly(id)?0x7ef0a0:0xffd23f); P.car.group.add(tg); } }
+    if(P.car){ const g=P.car.group; _v1.set(d.car.x,d.car.y,d.car.z);
+      if(g.position.distanceTo(_v1)>15) g.position.copy(_v1); else g.position.lerp(_v1,Math.min(1,dt*10));
+      g.rotation.y+=angDiff(g.rotation.y,d.car.h)*Math.min(1,dt*10); }
+    // their helicopter
+    const hv=d.heli&&d.w==='o'&&w==='o';
+    if(hv&&!P.heli){ P.heli=makeHeliModel(0x7a1c1c); scene.add(P.heli.g); P.heli.g.position.set(d.heli.x,d.heli.y,d.heli.z);
+      const tg=nameTag(d.n+"'s heli"); tg.position.y=3.2; P.heli.g.add(tg); }
+    if(!hv&&P.heli){ scene.remove(P.heli.g); P.heli=null; }
+    if(P.heli){ const g=P.heli.g, H=d.heli; _v1.set(H.x,H.y,H.z);
+      if(g.position.distanceTo(_v1)>30) g.position.copy(_v1); else g.position.lerp(_v1,Math.min(1,dt*8));
+      g.rotation.y+=angDiff(g.rotation.y,H.ry)*Math.min(1,dt*8); g.rotation.x=H.p||0; g.rotation.z=H.r||0;
+      P.heli.rotor.rotation.y+=dt*(H.on?40:4); P.heli.tail.rotation.x+=dt*(H.on?60:6);
+      P.heli.pilot.visible=!!H.on; }
+  }
+  badge.textContent=`● ONLINE · ${ONLINE.name} · ${1+Object.keys(ONLINE.players).length} players`;
+}
+
+// ---------- hits between players ----------
+function sendInbox(uid,m){ if(!ONLINE.joined) return; ONLINE.fb.D.push(R('inbox/'+uid),{...m,from:ONLINE.uid,n:ONLINE.name,t:Date.now()}).catch(()=>{}); }
+function hitPlayer(uid,dmg,kind='gun'){
+  if(isAlly(uid)){ toast('That\'s your ally — friendly fire is off','#7ef0a0'); return false; }
+  sendInbox(uid,{type:'hit',dmg:Math.round(dmg),kind}); hitMarker(); return true;
+}
+function inboxMsg(m){
+  if(m.type==='hit'){
+    if(isAlly(m.from)) return;
+    if(m.kind==='heli'){ damageMyHeli(m.dmg,m.n); return; }
+    if(cutscene) return;
+    ONLINE.killer={uid:m.from,n:m.n,t:gameTime};
+    hurtPlayer(m.dmg);
+  }
+  else if(m.type==='kill'){ SAVE.stats.kills++; reward(250); toast(`You took out ${m.n}! +$250`,'#7ef0a0'); }
+  else if(m.type==='ally'){ queueReq({kind:'ally',from:m.from,n:m.n,text:`🤝 <b>${escapeHTML(m.n)}</b> wants to form an ALLIANCE (you can't hurt each other)`}); }
+  else if(m.type==='allyOk'){ ONLINE.fb.D.set(R('allies/'+ONLINE.uid+'/'+m.from),true); toast(`${m.n} is now your ally ★`,'#7ef0a0'); }
+  else if(m.type==='allyNo'){ toast(`${m.n} declined the alliance`,'#ffd23f'); }
+  else if(m.type==='allyEnd'){ ONLINE.fb.D.remove(R('allies/'+ONLINE.uid+'/'+m.from)); toast(`${m.n} ended your alliance`,'#ffd23f'); }
+  else if(m.type==='ride'){
+    if(!PH.spawned){ sendInbox(m.from,{type:'rideNo',why:'no heli'}); return; }
+    queueReq({kind:'ride',from:m.from,n:m.n,text:`🚁 <b>${escapeHTML(m.n)}</b> wants a RIDE in your helicopter (they get the rocket launcher)`}); }
+  else if(m.type==='rideOk'){ startRide(m.from,m.seat|0,m.n); }
+  else if(m.type==='rideNo'){ toast(m.why==='full'?`${m.n}'s helicopter is full`:`${m.n} said no to the ride`,'#ffd23f'); }
+  else if(m.type==='rideLeave'){ PH.riders=PH.riders.filter(r=>r!==m.from); toast(`${m.n} got out of your helicopter`,'#ffd23f'); }
+}
+// called when the local player is wasted
+function onlineDied(){
+  if(!ONLINE.joined) return;
+  SAVE.stats.deaths++;
+  if(ONLINE.killer&&gameTime-ONLINE.killer.t<6){ sendInbox(ONLINE.killer.uid,{type:'kill'}); toast(`${ONLINE.killer.n} took you out`,'#ff7070'); }
+  ONLINE.killer=null;
+  if(RIDE.on) endRide(true);
+  if(PH.inside) leaveHeli(true);
+}
+
+// ---------- requests popup (alliances / rides) ----------
+function queueReq(r){ if(ONLINE.reqs.some(q=>q.kind===r.kind&&q.from===r.from)) return; ONLINE.reqs.push(r); sfxBeep(760,.1,.1); showReq(); }
+function showReq(){
+  const r=ONLINE.reqs[0]; if(!r){ reqBar.style.display='none'; return; }
+  reqBar.innerHTML=`${r.text}<br><button class="ya">ACCEPT [Y]</button><button class="no">DECLINE [U]</button>`;
+  reqBar.style.display='block';
+  reqBar.querySelector('.ya').onclick=()=>answerReq(true); reqBar.querySelector('.no').onclick=()=>answerReq(false);
+}
+function answerReq(yes){
+  const r=ONLINE.reqs.shift(); if(!r) return false;
+  if(r.kind==='ally'){
+    if(yes){ ONLINE.fb.D.set(R('allies/'+ONLINE.uid+'/'+r.from),true); sendInbox(r.from,{type:'allyOk'}); toast(`${r.n} is now your ally ★`,'#7ef0a0'); }
+    else sendInbox(r.from,{type:'allyNo'});
+  }else if(r.kind==='ride'){
+    if(yes&&PH.spawned&&PH.riders.length<2){ const used=PH.riders.map(x=>PH.seatOf[x]); const seat=used.includes(0)?1:0;
+      PH.riders.push(r.from); PH.seatOf[r.from]=seat; sendInbox(r.from,{type:'rideOk',seat}); toast(`${r.n} is riding in your helicopter`,'#7ef0a0'); }
+    else sendInbox(r.from,{type:'rideNo',why:yes?'full':''});
+  }
+  showReq(); return true;
+}
+addEventListener('keydown',e=>{
+  if(e.target&&e.target.tagName==='INPUT') return;
+  if(!ONLINE.reqs.length||!started) return;
+  if(e.code==='KeyY'){ answerReq(true); e.stopImmediatePropagation(); }
+  else if(e.code==='KeyU'){ answerReq(false); e.stopImmediatePropagation(); }
+},true);
+
+// ---------- alliances (M menu) ----------
+function allianceItems(){
+  const list=Object.values(ONLINE.players).filter(P=>P.d&&P.d.n);
+  if(!ONLINE.joined) return [{t:'Log in on the start menu to make alliances',f:()=>{}}];
+  const items=[];
+  for(const P of list){
+    if(isAlly(P.uid)) items.push({t:`★ ${P.d.n} — ally (press Enter to end)`,f:()=>{ ONLINE.fb.D.remove(R('allies/'+ONLINE.uid+'/'+P.uid)); sendInbox(P.uid,{type:'allyEnd'}); toast(`Alliance with ${P.d.n} ended`,'#ffd23f'); drawIMenu(); }});
+    else items.push({t:`🤝 Ask ${P.d.n} to be allies`,f:()=>{ sendInbox(P.uid,{type:'ally'}); toast(`Alliance request sent to ${P.d.n}`,'#7ef0a0'); closeIMenu(); }});
+  }
+  for(const id in ONLINE.allies) if(!ONLINE.players[id]) items.push({t:'★ (offline ally) — end alliance',f:()=>{ ONLINE.fb.D.remove(R('allies/'+ONLINE.uid+'/'+id)); sendInbox(id,{type:'allyEnd'}); drawIMenu(); }});
+  if(!items.length) items.push({t:'No other players online right now',f:()=>{}});
+  return items;
+}
+
+// ---------- player helicopters ----------
+function makeHeliModel(bodyCol){
+  const g=new THREE.Group(); g.rotation.order='YXZ';
+  const body=mat(bodyCol,.35,.4), dark=mat(0x1b1b1f,.5,.5), glass=M.carGlass;
+  box(g,0,0,0,2.2,1.9,4.2,body); box(g,0,-.5,0,2.24,.45,4.24,dark);
+  box(g,0,.2,2.1,1.9,1.25,.7,glass); box(g,0,.35,-4.1,.45,.45,4.4,body); box(g,0,1.0,-6.1,.14,1.5,.85,body);
+  for(const s of [-1,1]){ box(g,s*1.05,-1.35,0,.12,.12,4.0,M.pole); box(g,s*.95,-1.05,.9,.1,.6,.1,M.pole); box(g,s*.95,-1.05,-.9,.1,.6,.1,M.pole);
+    box(g,s*1.35,-.55,.6,.35,.35,1.6,dark); }                       // rocket pods
+  box(g,0,-.95,2.0,.18,.18,1.3,dark);                              // nose gun
+  const rotor=new THREE.Group(); rotor.position.set(0,1.25,0); g.add(rotor);
+  box(rotor,0,0,0,10.5,.06,.32,M.pole); box(rotor,0,0,0,.32,.06,10.5,M.pole);
+  const tail=new THREE.Group(); tail.position.set(.28,1.0,-6.1); g.add(tail); box(tail,0,0,0,.05,1.9,.2,M.pole);
+  const pilot=new THREE.Group(); g.add(pilot); box(pilot,0,.45,1.2,.5,.6,.4,mat(0x223344,.8)); box(pilot,0,.95,1.2,.3,.32,.3,mat(0xd9a77f,.7));
+  return {g,rotor,tail,pilot};
+}
+const PH={spawned:false,inside:false,g:null,m:null,pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,health:400,riders:[],seatOf:{},gunCD:0,heat:0,downT:0};
+const RIDE={on:false,host:null,seat:0,prevWeapon:null};
+function spawnSavedCar(c){
+  if(interior){ toast('Go outside first','#ffd23f'); return; }
+  const p=player.obj.position, f=player.facing, v=createVehicle(c.type,'parkedCar',{color:c.color});
+  const x=p.x+Math.sin(f+1.2)*5, z=p.z+Math.cos(f+1.2)*5;
+  placeParked(v,{x,z,h:0}); v.heading=f; v.owned=true; toast('Your '+CAR_TYPES[c.type].name+' is here','#7ef0a0');
+}
+function spawnMyHeli(){
+  if(interior){ toast('Go outside first','#ffd23f'); return; }
+  if(!PH.m){ PH.m=makeHeliModel(0x1f3f8a); PH.g=PH.m.g; scene.add(PH.g); PH.pos=PH.g.position; }
+  const p=player.obj.position, f=player.facing;
+  let x=p.x+Math.sin(f)*9, z=p.z+Math.cos(f)*9;
+  for(let i=0;i<8&&pointInBuilding(x,2,z);i++){ x=p.x+Math.sin(f+i)*12; z=p.z+Math.cos(f+i)*12; }
+  PH.pos.set(x,groundY(x,z)+1.45,z); PH.vel.set(0,0,0); PH.yaw=f; PH.g.rotation.set(0,f,0); PH.g.visible=true;
+  PH.spawned=true; PH.health=400; PH.riders=[]; PH.seatOf={};
+  toast('Your helicopter is here — walk up and press F to fly','#7ef0a0'); sfxBeep(500,.2,.1);
+}
+function despawnMyHeli(){
+  if(PH.inside) leaveHeli(true);
+  for(const r of PH.riders) sendInbox(r,{type:'rideNo',why:'landed'});
+  PH.spawned=false; PH.riders=[]; if(PH.g) PH.g.visible=false;
+}
+function enterHeli(){ PH.inside=true; player.obj.visible=false; toast('FLYING: W/S forward/back · A/D sideways · Space up · Shift down · mouse turns · click = nose gun · F = get out','#7ef0a0'); }
+function leaveHeli(force){
+  PH.inside=false; player.obj.visible=true;
+  const s=Math.sin(PH.yaw+Math.PI/2), c=Math.cos(PH.yaw+Math.PI/2);
+  const x=PH.pos.x+s*2.6, z=PH.pos.z+c*2.6; player.obj.position.set(x,Math.max(groundY(x,z),PH.pos.y-1.4),z); player.vel.set(0,0,0);
+  if(PH.pos.y-groundY(PH.pos.x,PH.pos.z)>4&&!force) toast('You jumped out!','#ffd23f');
+}
+function damageMyHeli(dmg,who){
+  if(!PH.spawned) return;
+  PH.health-=dmg; sparks(PH.pos.x,PH.pos.y,PH.pos.z,4);
+  if(PH.health<=0){ explodeAt(PH.pos.x,PH.pos.y,PH.pos.z,9,90,false); if(PH.inside){ leaveHeli(true); hurtPlayer(60); }
+    toast(`${who||'Someone'} blew up your helicopter! Spawn it again from the M menu in 30 s`,'#ff7070'); despawnMyHeli(); PH.downT=30; }
+}
+function heliGunFire(){
+  if(PH.gunCD>0) return; PH.gunCD=.09; PH.heat=Math.min(1,PH.heat+.025);
+  _v1.set(0,-.95,2.7).applyEuler(PH.g.rotation).add(PH.pos);
+  aimRay(_aimO,_cd);
+  const d=_v3.copy(_cd).add(_v2.set(rr(-1,1),rr(-1,1),rr(-1,1)).multiplyScalar(.015)).normalize();
+  const hit=raycastAll(_aimO,d,260);
+  tracer(_v1,hit.point); sfxNoise(.3,.07,2100); shake=Math.max(shake,.05);
+  if(hit.type) applyHit(hit,24,d);
+  scareFrom(PH.pos,60);
+}
+function updatePlayerHeli(dt){
+  const g=PH.g, gy=groundY(PH.pos.x,PH.pos.z);
+  PH.yaw+=angDiff(PH.yaw,camYaw)*Math.min(1,dt*3);
+  const fw=(keys.KeyW?1:0)-(keys.KeyS?1:0), st=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+  const up=(keys.Space?1:0)-(keys.ShiftLeft||keys.ShiftRight||keys.Sprint?1:0);
+  const sy=Math.sin(PH.yaw), cy=Math.cos(PH.yaw);
+  const ax=(sy*fw-cy*st)*26, az=(cy*fw+sy*st)*26;
+  PH.vel.x+=ax*dt; PH.vel.z+=az*dt; PH.vel.y+=(up*14-PH.vel.y*1.8)*dt;
+  PH.vel.x*=Math.exp(-dt*.9); PH.vel.z*=Math.exp(-dt*.9);
+  const hs=Math.hypot(PH.vel.x,PH.vel.z); if(hs>42){ PH.vel.x*=42/hs; PH.vel.z*=42/hs; }
+  const nx=PH.pos.x+PH.vel.x*dt, nz=PH.pos.z+PH.vel.z*dt, ny=PH.pos.y+PH.vel.y*dt;
+  if(pointInBuilding(nx,ny-1,nz)||pointInBuilding(nx,ny+1,nz)){ PH.vel.x*=-.3; PH.vel.z*=-.3; if(hs>18){ damageMyHeli(hs*1.2,'A building'); shake=.4; } }
+  else{ PH.pos.x=nx; PH.pos.z=nz; }
+  PH.pos.y=clamp(ny,groundY(PH.pos.x,PH.pos.z)+1.45,420);
+  if(PH.pos.y<=gy+1.46&&PH.vel.y<0) PH.vel.y=0;
+  // tilt with speed like a real helicopter
+  const lf=PH.vel.x*sy+PH.vel.z*cy, ls=-PH.vel.x*cy+PH.vel.z*sy;
+  g.rotation.set(clamp(lf*.012,-.35,.35),PH.yaw,clamp(-ls*.012,-.35,.35));
+  player.obj.position.copy(PH.pos); player.vel.set(PH.vel.x,0,PH.vel.z);
+  PH.gunCD-=dt; PH.heat=Math.max(0,PH.heat-dt*.25);
+  if(firing&&!cutscene){ if(PH.heat<.97) heliGunFire(); else if(Math.random()<dt*3) toast('Gun overheated — wait a moment','#ff7070'); }
+  scareFrom(PH.pos,25);
+}
+function updateMyHeliIdle(dt){
+  PH.downT=Math.max(0,PH.downT-dt);
+  if(!PH.spawned) return;
+  PH.m.rotor.rotation.y+=dt*(PH.inside?40:2); PH.m.tail.rotation.x+=dt*(PH.inside?60:3);
+  PH.m.pilot.visible=PH.inside;
+  if(!PH.inside){ // settle to the ground when nobody flies it
+    const gy=groundY(PH.pos.x,PH.pos.z)+1.45; if(PH.pos.y>gy){ PH.pos.y=Math.max(gy,PH.pos.y-dt*6); }
+    PH.g.rotation.x*=.9; PH.g.rotation.z*=.9; }
+}
+// riders: sit in the door of someone else's helicopter and fire rockets
+const SEATS=[new THREE.Vector3(-1.45,-.75,.4),new THREE.Vector3(1.45,-.75,.4)];
+function startRide(host,seat,n){
+  const P=ONLINE.players[host]; if(!P||!P.d.heli){ toast('That helicopter is gone','#ffd23f'); return; }
+  RIDE.on=true; RIDE.host=host; RIDE.seat=seat; RIDE.prevWeapon=inv.cur; RIDE.hadRpg=!!inv.owned.rpg; RIDE.rpgAmmo=inv.ammo.rpg|0; RIDE.rpgClip=inv.clip.rpg|0;
+  inv.owned.rpg=true; inv.clip.rpg=magSize('rpg'); inv.ammo.rpg=Math.max(inv.ammo.rpg|0,20); equip('rpg');
+  toast(`Riding with ${n}! You have the rocket launcher — aim and click to fire · F = jump out`,'#7ef0a0');
+}
+function endRide(silent){
+  if(!RIDE.on) return; const host=RIDE.host; RIDE.on=false; RIDE.host=null;
+  if(!RIDE.hadRpg){ inv.owned.rpg=false; inv.ammo.rpg=0; inv.clip.rpg=0; } else { inv.ammo.rpg=RIDE.rpgAmmo; inv.clip.rpg=RIDE.rpgClip; }
+  equip(inv.owned[RIDE.prevWeapon]?RIDE.prevWeapon:'fists');
+  const p=player.obj.position; p.y=groundY(p.x,p.z); player.vel.set(0,0,0);
+  if(host&&ONLINE.joined) sendInbox(host,{type:'rideLeave'});
+  if(!silent) toast('You left the helicopter','#ffd23f');
+}
+function updateRide(dt){
+  const P=ONLINE.players[RIDE.host];
+  if(!P||!P.heli||!P.d.heli){ endRide(false); return; }
+  const g=P.heli.g; g.updateMatrixWorld(true);
+  _v1.copy(SEATS[RIDE.seat]).applyMatrix4(g.matrixWorld);
+  player.obj.position.copy(_v1); player.vel.set(0,0,0);
+  if(!aiming&&aimT<=0) player.obj.rotation.y=g.rotation.y+(RIDE.seat?-Math.PI/2:Math.PI/2);
+}
+function heliFocus(){ if(PH.inside) return PH.pos; if(RIDE.on){ const P=ONLINE.players[RIDE.host]; if(P&&P.heli) return P.heli.g.position; } return null; }
+// F near helicopters
+function heliKey(){
+  if(RIDE.on){ endRide(false); return true; }
+  if(PH.inside){ leaveHeli(false); return true; }
+  const p=player.obj.position;
+  if(PH.spawned&&Math.hypot(PH.pos.x-p.x,PH.pos.z-p.z)<6&&Math.abs(PH.pos.y-p.y)<5){ enterHeli(); return true; }
+  for(const id in ONLINE.players){ const P=ONLINE.players[id]; if(!P.heli) continue; const hp=P.heli.g.position;
+    if(Math.hypot(hp.x-p.x,hp.z-p.z)<7&&Math.abs(hp.y-p.y)<6){ sendInbox(id,{type:'ride'}); toast(`Ride request sent to ${P.d.n} — wait for them to accept`,'#7ef0a0'); return true; } }
+  return false;
+}
+// shots and explosions that reach other players
+function raycastPlayers(o,d,best){
+  for(const id in ONLINE.players){ const P=ONLINE.players[id];
+    if(P.h&&P.h.group.visible){ const q=P.h.group.position; const r=rayCylinder(o,d,q.x,q.y,q.z); if(r&&r.t<best.t) Object.assign(best,{t:r.t,type:'player',uid:id,head:r.head}); }
+    if(P.car){ const q=P.car.group.position; _v1.subVectors(q,o); const t=_v1.dot(d); if(t>0&&t<best.t&&_v1.lengthSq()-t*t<4) Object.assign(best,{t,type:'player',uid:id}); }
+    if(P.heli){ const q=P.heli.g.position; _v1.subVectors(q,o); const t=_v1.dot(d); if(t>0&&t<best.t&&_v1.lengthSq()-t*t<7) Object.assign(best,{t,type:'rheli',uid:id}); }
+  }
+}
+function explodePlayers(x,y,z,radius,dmg){
+  if(!ONLINE.joined) return;
+  for(const id in ONLINE.players){ const P=ONLINE.players[id], q=P.heli?P.heli.g.position:(P.car?P.car.group.position:P.pos);
+    const d=Math.hypot(q.x-x,q.y-y,q.z-z); if(d<radius+(P.heli?3:0)){ const k=1-Math.min(1,d/(radius+3));
+      if(isAlly(id)) continue;
+      if(P.heli) sendInbox(id,{type:'hit',dmg:Math.round(dmg*k*1.6+40),kind:'heli'});
+      else sendInbox(id,{type:'hit',dmg:Math.round(dmg*k+10),kind:'boom'}); } }
+}
+function updateOnline(dt){
+  if(!started) return;
+  if(ONLINE.ready&&!ONLINE.joined) worldJoin();
+  updateSaving(dt);
+  updateMyHeliIdle(dt);
+  if(!ONLINE.joined) return;
+  worldSend(dt); updatePlayers(dt);
+}
+
+// =====================================================================
 // MAIN LOOP
 // =====================================================================
 function update(dt){
   gameTime+=dt;
-  updateRealHumans(dt); updateDriverPool(dt); updateHeist(dt); updateChatter(dt);
+  updateRealHumans(dt); updateDriverPool(dt); updateHeist(dt); updateChatter(dt); updateOnline(dt);
   updateSky(dt);
   if(cutscene){cutscene.t-=dt; if(cutscene.t<=0) finishCutscene();}
   fireCD-=dt; aimT-=dt;
@@ -4986,10 +5479,10 @@ function update(dt){
     reloadT-=dt;
     if(reloadT<=0){const k=inv.cur, take=Math.min(magSize(k)-inv.clip[k],inv.ammo[k]); inv.clip[k]+=take; inv.ammo[k]-=take; sfxBeep(700,.05,.06);}
   }
-  if((firing||PAD.fire)&&!cutscene&&!duck&&!wheelOpen){ const w=WEAPONS[inv.cur]; if(w.auto||!fireLatch){ if(tryFire()) fireLatch=true; } }
+  if((firing||PAD.fire)&&!cutscene&&!duck&&!wheelOpen&&!PH.inside){ const w=WEAPONS[inv.cur]; if(w.auto||!fireLatch){ if(tryFire()) fireLatch=true; } }
   else fireLatch=false;
   let vF=0;
-  if(player.vehicle) vF=updatePlayerCar(player.vehicle,dt); else updatePlayerFoot(dt);
+  if(player.vehicle) vF=updatePlayerCar(player.vehicle,dt); else if(PH.inside) updatePlayerHeli(dt); else if(RIDE.on) updateRide(dt); else updatePlayerFoot(dt);
   if(!cutscene&&player.health<player.maxHealth&&gameTime-player.lastHurt>5) player.health=Math.min(player.maxHealth,player.health+4*dt);
   for(const v of vehicles) if(v.mode!=='hidden'&&v!==player.vehicle) updateAIVehicle(v,dt);
   for(const v of vehicles) if(v.mode!=='hidden'&&v.mode!=='lane') collideVehicleWorld(v);
@@ -5053,7 +5546,7 @@ addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
-window.__game={HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
+window.__game={hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
   addHeat,toggleVehicle,buy,equip,tryFire,get quest(){return quest},openShop,closeShop,setAim:a=>{aiming=a},setYaw:(y,p)=>{camYaw=y;camPitch=p},raycastAll,camera,setDay:t=>{dayT=t},DOORS,STAFF,enterBuilding,exitBuilding,get interior(){return interior},get rob(){return rob},interiorUse,setYawOnly:y=>{camYaw=y},pedReact,VR,PAD,renderer,hurtPlayer,get DEAL(){return DEAL},punch,get CJ(){return CJ},CAR_TYPES,createVehicle,placeParked,carGeo,get camMode(){return camMode},get cover(){return cover},get stealth(){return stealth},get grenades(){return grenades},set grenades(n){grenades=n},special,get wheelOpen(){return wheelOpen},get imenuOpen(){return imenuOpen},get lightsMode(){return lightsMode},get duck(){return duck},get aiming(){return aiming},get camYaw(){return camYaw}};
 </script>
 </body>
