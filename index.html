@@ -5044,11 +5044,11 @@ function authError(e){ const c=(e&&e.code)||'';
 
 // ---------- login panel on the start menu ----------
 const accBox=document.createElement('div'); accBox.id='accbox';
-accBox.innerHTML=`<div class="acc-in"><div class="acc-t">ONLINE ACCOUNT</div>
+accBox.innerHTML=`<div class="acc-in"><div class="acc-t">LOG IN or SIGN UP</div>
   <input id="accUser" placeholder="Username" maxlength="16" autocomplete="username">
   <input id="accPass" type="password" placeholder="Password" maxlength="64" autocomplete="current-password">
-  <div><button id="accLogin">LOG IN</button><button id="accReg">CREATE ACCOUNT</button></div>
-  <div class="acc-msg" id="accMsg">Log in to play online with everyone and save your progress in the cloud.<br>Or just press START GAME to play offline (saved on this computer).</div></div>
+  <div><button id="accLogin">LOG IN</button><button id="accReg">SIGN UP</button></div>
+  <div class="acc-msg" id="accMsg">New here? Type a username + password and press <b>SIGN UP</b>.<br>Already have an account? Press <b>LOG IN</b>.<br><span style="color:#aaa">Or press START GAME to play offline.</span></div></div>
   <div class="acc-out" style="display:none"><div class="acc-t">ONLINE</div><div id="accWho"></div><button id="accOut">LOG OUT</button></div>`;
 const accStyle=document.createElement('style'); accStyle.textContent=`
 #accbox{margin:0 auto 14px;width:340px;background:#0008;border:1px solid #ffffff33;border-radius:12px;padding:12px 14px;font:13px Arial;color:#fff;text-align:center}
@@ -5070,7 +5070,7 @@ async function accDo(register){
   const name=$('#accUser').value.trim(), pass=$('#accPass').value;
   if(!unameOk(name)){ accMsg('Username: 3–16 letters, numbers or _','err'); return; }
   if(pass.length<6){ accMsg('Password must be at least 6 characters','err'); return; }
-  accMsg(register?'Creating your account…':'Logging in…');
+  accMsg(register?'Signing you up…':'Logging in…');
   try{
     const {auth,U}=await fbLoad();
     ONLINE.pendingName=name; ONLINE.newAccount=register;
