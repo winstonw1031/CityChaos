@@ -90,7 +90,7 @@ border-radius:14px;padding:22px 26px;text-align:left}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v3.0 · ONLINE</span></div>
+  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v3.1 · EVERYONE ONLINE</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div style="margin:4px 0 18px"><button id="start">START GAME</button></div>
   <div class="sub" style="font-size:13px;margin-top:-6px">Earn cash, buy guns, run quests at the yellow beams — and survive 5 stars.</div>
@@ -2710,7 +2710,14 @@ canvas.addEventListener('mousedown',e=>{
 addEventListener('mouseup',e=>{ if(e.button===0) firing=false; if(e.button===2) aiming=false; dragging=false; });
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('wheel',e=>{ if(started&&!isPaused()&&Math.abs(e.deltaY)>2) cycleWeapon(Math.sign(e.deltaY)); },{passive:true});
+async function goOnlineAsGuest(){
+  if(ONLINE.user) return;
+  try{ const {auth,U}=await fbLoad(); if(!auth.currentUser) await U.signInAnonymously(auth); }
+  catch(e){ console.warn('guest online failed',e); toast('Could not reach the online server — playing offline','#ffd23f'); }
+}
 $('#start').onclick=()=>{
+  goOnlineAsGuest();
+  setTimeout(()=>toast('🚁 Press M → Buy helicopter ($20,000) · fly with F, Space/Shift, click to shoot','#9fd8ff'),6000);
   ui.menu.style.display='none'; ui.hud.style.display='block'; started=true;
   initAudio(); AC?.resume(); applyTouchUI(); if(!PAD.show) requestLock();
   setTimeout(()=>{ if(!everLocked) lockSupported=false; },1500);
@@ -5048,7 +5055,7 @@ accBox.innerHTML=`<div class="acc-in"><div class="acc-t">LOG IN or SIGN UP</div>
   <input id="accUser" placeholder="Username" maxlength="16" autocomplete="username">
   <input id="accPass" type="password" placeholder="Password" maxlength="64" autocomplete="current-password">
   <div><button id="accLogin">LOG IN</button><button id="accReg">SIGN UP</button></div>
-  <div class="acc-msg" id="accMsg">New here? Type a username + password and press <b>SIGN UP</b>.<br>Already have an account? Press <b>LOG IN</b>.<br><span style="color:#aaa">Or press START GAME to play offline.</span></div></div>
+  <div class="acc-msg" id="accMsg">New here? Type a username + password and press <b>SIGN UP</b>.<br>Already have an account? Press <b>LOG IN</b>.<br><span style="color:#aaa">No account? Just press START GAME — you still play online as a guest.</span></div></div>
   <div class="acc-out" style="display:none"><div class="acc-t">ONLINE</div><div id="accWho"></div><button id="accOut">LOG OUT</button></div>`;
 const accStyle=document.createElement('style'); accStyle.textContent=`
 #accbox{margin:0 auto 14px;width:340px;background:#0008;border:1px solid #ffffff33;border-radius:12px;padding:12px 14px;font:13px Arial;color:#fff;text-align:center}
@@ -5090,7 +5097,14 @@ async function onAuth(u){
   if(!u){ ONLINE.user=null; ONLINE.uid=null; ONLINE.name=null; ONLINE.ready=false;
     accBox.querySelector('.acc-in').style.display=''; accBox.querySelector('.acc-out').style.display='none';
     try{ localStorage.removeItem('cc_acc'); }catch(e){} badge.style.display='none'; return; }
-  ONLINE.user=u; ONLINE.uid=u.uid;
+  ONLINE.user=u; ONLINE.uid=u.uid; ONLINE.guest=!!u.isAnonymous;
+  if(ONLINE.guest){ // playing online without an account
+    let gname; try{ gname=localStorage.getItem('cc_guest'); if(!gname){ gname='Guest-'+(1000+Math.floor(Math.random()*9000)); localStorage.setItem('cc_guest',gname); } }catch(e){ gname='Guest-'+(1000+Math.floor(Math.random()*9000)); }
+    ONLINE.name=gname; MYNAME=gname;
+    try{ ONLINE.fb.D.set(R('profiles/'+u.uid),{name:gname,guest:true,created:Date.now()}); }catch(e){}
+    accMsg(`Playing online as <b style="color:#ffd23f">${escapeHTML(gname)}</b> (guest).<br>Sign up to keep your progress on any computer.`,'ok');
+    ONLINE.ready=true; if(started) worldJoin(); return;
+  }
   let name=u.email.split('@')[0];
   try{ const s=await ONLINE.fb.D.get(R('profiles/'+u.uid));
     if(s.exists()&&s.val().name) name=s.val().name;
@@ -5125,7 +5139,7 @@ function applySave(s){
 }
 async function loadSave(){
   try{
-    if(ONLINE.uid){ const s=await ONLINE.fb.D.get(R('saves/'+ONLINE.uid)); if(s.exists()) applySave(s.val()); else if(!ONLINE.newAccount) applySave(localSave()); }
+    if(ONLINE.uid){ const s=await ONLINE.fb.D.get(R('saves/'+ONLINE.uid)); if(s.exists()) applySave(s.val()); else applySave(localSave()); }
     else applySave(localSave());
   }catch(e){ console.warn('load save failed',e); }
   ONLINE.lastSave=JSON.stringify(getSave());
@@ -5133,13 +5147,13 @@ async function loadSave(){
 function localSave(){ try{ return JSON.parse(localStorage.getItem('cc_save')||'null'); }catch(e){ return null; } }
 async function saveNow(){
   const s=getSave(), j=JSON.stringify(s);
-  try{ localStorage.setItem(ONLINE.uid?'cc_save_'+ONLINE.uid:'cc_save',j); }catch(e){}
-  if(ONLINE.uid&&ONLINE.fb){ try{ await ONLINE.fb.D.set(R('saves/'+ONLINE.uid),{...s,t:Date.now()}); }catch(e){ console.warn('cloud save failed',e); } }
+  try{ localStorage.setItem(ONLINE.uid&&!ONLINE.guest?'cc_save_'+ONLINE.uid:'cc_save',j); }catch(e){}
+  if(ONLINE.uid&&!ONLINE.guest&&ONLINE.fb){ try{ await ONLINE.fb.D.set(R('saves/'+ONLINE.uid),{...s,t:Date.now()}); }catch(e){ console.warn('cloud save failed',e); } }
   ONLINE.lastSave=j;
 }
 if(!localStorage.getItem('cc_acc')) applySave(localSave());
-addEventListener('beforeunload',()=>{ try{ const j=JSON.stringify(getSave()); localStorage.setItem(ONLINE.uid?'cc_save_'+ONLINE.uid:'cc_save',j);
-  if(ONLINE.uid&&ONLINE.fb) ONLINE.fb.D.set(R('saves/'+ONLINE.uid),{...JSON.parse(j),t:Date.now()}); }catch(e){} });
+addEventListener('beforeunload',()=>{ try{ const j=JSON.stringify(getSave()); localStorage.setItem(ONLINE.uid&&!ONLINE.guest?'cc_save_'+ONLINE.uid:'cc_save',j);
+  if(ONLINE.uid&&!ONLINE.guest&&ONLINE.fb) ONLINE.fb.D.set(R('saves/'+ONLINE.uid),{...JSON.parse(j),t:Date.now()}); }catch(e){} });
 function updateSaving(dt){
   ONLINE.saveT-=dt; if(ONLINE.saveT>0) return; ONLINE.saveT=15;
   if(JSON.stringify(getSave())!==ONLINE.lastSave) saveNow();
@@ -5158,7 +5172,7 @@ function worldJoin(){
   worldSubs.push(D.onChildAdded(R('inbox/'+ONLINE.uid),s=>{ const m=s.val(); D.remove(s.ref); if(m&&Date.now()-(m.t||0)<60000) inboxMsg(m); }));
   worldSubs.push(D.onValue(R('allies/'+ONLINE.uid),s=>{ ONLINE.allies=s.val()||{}; for(const id in ONLINE.players) tagPlayer(ONLINE.players[id]); }));
   badge.style.display='block';
-  toast(`Online as ${ONLINE.name} — everyone you see with a name tag is a real player`,'#7ef0a0');
+  toast(`Online as ${ONLINE.name} — everyone with a yellow name tag is a real player. Fight them, or ally up (M)!`,'#7ef0a0');
 }
 function worldLeave(){
   for(const u of worldSubs) try{ u(); }catch(e){} worldSubs=[];
@@ -5233,7 +5247,7 @@ function updatePlayers(dt){
       P.heli.rotor.rotation.y+=dt*(H.on?40:4); P.heli.tail.rotation.x+=dt*(H.on?60:6);
       P.heli.pilot.visible=!!H.on; }
   }
-  badge.textContent=`● ONLINE · ${ONLINE.name} · ${1+Object.keys(ONLINE.players).length} players`;
+  badge.textContent=`● ONLINE · ${ONLINE.name}${ONLINE.guest?' (guest)':''} · ${1+Object.keys(ONLINE.players).length} players${SAVE.heli?'':' · M = 🚁 helicopter'}`;
 }
 
 // ---------- hits between players ----------

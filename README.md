@@ -14,7 +14,7 @@ Download `city-chaos.html` and open it in Chrome or Edge (internet needed — it
 - **Online bank heists**: every 3 minutes a robbery server opens (**J** to join). Everyone meets at the same bank, charges in, dodges lasers, drills the vault and splits the cash. AI crew fills empty spots.
 - Realistic people with a 3D-scanned face, seated drivers in cars, natural voices and street conversations
 - **Online accounts** (username + password) with cloud saves: cash, guns, ammo, cars, helicopter and stats
-- **One shared online world** — see and fight other real players; kills pay $250
+- **Everyone online, always** — no account needed: press START and you join the shared world as a guest. See and fight every other real player; kills pay $250
 - **Helicopters**: buy one for $20,000 in the M menu, fly it (Space/Shift up/down) with a nose gun; other players press F to request a ride, and riders get a rocket launcher
 - **Alliances** (M menu): allies can't hurt each other
 
