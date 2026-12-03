@@ -2,23 +2,31 @@
   "rules": {
     "profiles": {
       ".read": "auth != null",
-      "$uid": { ".write": "auth != null && auth.uid === $uid" }
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 20"
+      }
     },
     "saves": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid"
+        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous'",
+        ".validate": "newData.hasChildren(['cash','t']) && newData.child('t').val() === now && newData.child('cash').isNumber() && newData.child('cash').val() >= 0 && newData.child('cash').val() <= 100000000 && (!data.exists() ? newData.child('cash').val() <= 60000 : (newData.child('cash').val() <= data.child('cash').val() + 9000 + (now - data.child('t').val()) * 0.06 && (data.child('heli').val() === true || newData.child('heli').val() !== true || newData.child('cash').val() <= data.child('cash').val() - 20000 + 9000 + (now - data.child('t').val()) * 0.06)))"
       }
     },
     "world": {
       ".read": "auth != null",
-      "$uid": { ".write": "auth != null && auth.uid === $uid" }
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "!newData.exists() || (newData.child('n').isString() && newData.child('n').val().length <= 20)"
+      }
     },
     "inbox": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         "$msg": {
-          ".write": "auth != null && (auth.uid === $uid || (!data.exists() && newData.child('from').val() === auth.uid))"
+          ".write": "auth != null && ((auth.uid === $uid && !newData.exists()) || (!data.exists() && auth.uid !== $uid && newData.child('from').val() === auth.uid))",
+          ".validate": "!newData.exists() || (newData.child('type').isString() && (newData.child('type').val() !== 'hit' || (newData.child('dmg').isNumber() && newData.child('dmg').val() >= 0 && newData.child('dmg').val() <= 260)))"
         }
       }
     },

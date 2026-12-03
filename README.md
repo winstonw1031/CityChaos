@@ -17,6 +17,11 @@ Download `city-chaos.html` and open it in Chrome or Edge (internet needed — it
 - **Everyone online, always** — no account needed: press START and you join the shared world as a guest. See and fight every other real player; kills pay $250
 - **Helicopters**: buy one for $20,000 in the M menu, fly it (Space/Shift up/down) with a nose gun; other players press F to request a ride, and riders get a rocket launcher
 - **Alliances** (M menu): allies can't hurt each other
+- **Other real players show as blue dots** on the map (allies green) with blue name tags
+- **Living streets**: 84 pedestrians who chat in pairs, take phone calls, sit on benches, wait at bus stops and go shopping; **witnesses** who see a crime call 911
+- **Smarter police**: they only know where you are when they see you — flashing stars and a search circle on the map; escape the circle unseen to lose them; roadblocks at 3+ stars, flanking police cars, a police helicopter that searches with a spotlight
+- **Weather**: clear, cloudy, rain and thunderstorms (same weather for every online player), wet shiny slippery roads, lightning and thunder, glowing street lights at night
+- **Anti-cheat**: the server checks every save — money can only grow at a realistic rate, the helicopter must be paid for, and damage is capped
 
 ## Controls
 | Key | Action |
