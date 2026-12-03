@@ -48,6 +48,7 @@ Download `city-chaos.html` and open it in Chrome or Edge (internet needed — it
 ## Credits
 - Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0
 - Characters and animations: three.js examples (Mixamo, Ready Player Me)
+- Street people: [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) (MIT, see `people/LICENSE-Rocketbox.txt`), converted to GLB with their own idle, talking and phone motion capture
 - Online play: Firebase (accounts, live world, saves) + PeerJS fallback
 
 `database.rules.json` holds the Firebase security rules (players can only change their own save).
