@@ -90,7 +90,7 @@ border-radius:14px;padding:22px 26px;text-align:left}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v3.3 · LIVING CITY</span></div>
+  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v3.4 · LAX & JETS</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div style="margin:4px 0 18px"><button id="start">START GAME</button></div>
   <div class="sub" style="font-size:13px;margin-top:-6px">Earn cash, buy guns, run quests at the yellow beams — and survive 5 stars.</div>
@@ -262,7 +262,7 @@ const buildingRects=[], parkRects=[], blockRects=[];
 const L={b:[],ledge:[],ac:[],winLit:[],winDark:[],park:[],trunk:[],leaf:[],pole:[],arm:[],lamp:[],dash:[],cross:[]};
 const bColors=[0xaaa69b,0x777f82,0xc0b6a2,0x8c9894,0xb1a79b,0x6c747b,0x9e8a78,0x7d8a99,0xc9c2b0,0x5f6b66,0xa88f7a];
 
-const grassPlane=new THREE.Mesh(new THREE.PlaneGeometry(3000,3000),M.grass);
+const grassPlane=new THREE.Mesh(new THREE.PlaneGeometry(6400,6400),M.grass);
 grassPlane.rotation.x=-Math.PI/2; grassPlane.position.y=-.1; grassPlane.receiveShadow=true; world.add(grassPlane);
 const asphalt=new THREE.Mesh(new THREE.PlaneGeometry((HALF+ROAD_HALF)*2,(HALF+ROAD_HALF)*2),M.asphalt);
 asphalt.rotation.x=-Math.PI/2; asphalt.position.y=ROAD_Y; asphalt.receiveShadow=true; world.add(asphalt);
@@ -1012,6 +1012,8 @@ for(const k in BUCKETS){
 buildPalms();
 buildStreetSigns();
 function streetAt(x,z){
+  if(typeof AX!=='undefined'&&inAirport(x,z)){ const lx=x-AX, lz=z-AZ; return {street:Math.abs(lz)>200?'Runway '+(lz<0?(lz<-275?'6L/24R':'6R/24L'):(lz>275?'7R/25L':'7L/25R')):Math.abs(lz)<100&&lx>-80?'World Way':'Airfield',dist:'LAX · Los Angeles International Airport',lm:Math.hypot(lx-118,lz)<40?'Theme Building':Math.hypot(lx+330,lz-186)<30?'LAX Jet Hangar':null}; }
+  if(typeof AX!=='undefined'&&x<-400&&z>590) return {street:z>1070&&z<1090?'Century Blvd':'Sepulveda Blvd',dist:'Westchester',lm:null};
   const i=clamp(Math.round(x/BLOCK),-NH,NH), j=clamp(Math.round(z/BLOCK),-NH,NH);
   const bx=Math.floor((x+HALF)/BLOCK), bz=Math.floor((z+HALF)/BLOCK);
   const outside=bx<0||bx>NB-1||bz<0||bz>NB-1;
@@ -2186,7 +2188,7 @@ const ui={hud:$('#hud'),mode:$('#mode'),cash:$('#cash'),stars:$('#stars'),clock:
   big:$('#big'),drift:$('#drift'),hint:$('#hint'),hp:$('#hpbar i'),armor:$('#armorbar i'),speedo:$('#speedo'),
   speed:$('#speed'),carhp:$('#carhp i'),flash:$('#flash'),pause:$('#pause'),menu:$('#menu'),shop:$('#shop'),
   cross:$('#cross'),reload:$('#reload'),wname:$('#wname'),wammo:$('#wammo'),money:$('#money'),
-  quest:$('#quest'),qtitle:$('#qtitle'),qobj:$('#qobj'),qtime:$('#qtime')};
+  quest:$('#quest'),qtitle:$('#qtitle'),qobj:$('#qobj'),qtime:$('#qtime'),lock:(()=>{ const d=document.createElement('div'); d.id='jetlock'; d.style.cssText='position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;border:2px solid #ff3030;box-shadow:0 0 8px #ff3030;pointer-events:none;display:none;z-index:6;transform:rotate(45deg)'; document.body.appendChild(d); return d; })()};
 const starEls=[...ui.stars.children];
 function setText(el,s){if(el._t!==s){el.textContent=s;el._t=s;}}
 let toastTimer=0,moneyTimer=0,hitTimer=0;
@@ -2428,6 +2430,7 @@ function applyHit(hit,dmg,d){
   const p=hit.point;
   if(hit.type==='staff'){ damageStaff(hit.obj,hit.head?dmg*2:dmg,true); hitMarker(); return; }
   if(hit.type==='player'){ hitPlayer(hit.uid,hit.head?dmg*2:dmg); blood(p.x,p.y,p.z,3); return; }
+  if(hit.type==='rjet'){ if(!isAlly(hit.uid)){ sendInbox(hit.uid,{type:'hit',dmg:Math.round(dmg),kind:'jet'}); sparks(p.x,p.y,p.z,4); hitMarker(); } return; }
   if(hit.type==='rheli'){ if(!isAlly(hit.uid)){ sendInbox(hit.uid,{type:'hit',dmg:Math.round(dmg),kind:'heli'}); sparks(p.x,p.y,p.z,4); hitMarker(); } return; }
   if(hit.type==='ped'){ damagePed(hit.obj,hit.head?dmg*2:dmg,d.x*3,d.z*3,0,true); hitMarker(); }
   else if(hit.type==='unit'){ damageUnit(hit.obj,hit.head?dmg*2:dmg,d.x*3,d.z*3,0,true); hitMarker(); }
@@ -2581,6 +2584,7 @@ function selectSlot(n){
 // ---- F: cars only · E: doors, registers, exits
 function vehicleKey(){
   if(cutscene||interior||CJ) return;
+  if(!player.vehicle&&jetKey()) return;
   if(!player.vehicle&&heliKey()) return;
   if(player.vehicle){ exitVehicle(); return; }
   if(cover) cover=null;
@@ -2590,6 +2594,8 @@ function vehicleKey(){
 function contextKey(){
   if(cutscene) return;
   if(interior){ interiorUse(); return; }
+  if(PARA.on) return;
+  if(nearJetPad()){ useJetPad(); return; }
   const dr=nearDoor(); if(dr){ cover=null; enterBuilding(dr); }
 }
 // ---- Ctrl: stealth
@@ -2677,6 +2683,8 @@ function imenuItems(){
                        :{t:PH.downT>0?`🚁 Helicopter repairing (${Math.ceil(PH.downT)} s)`:'🚁 Spawn my helicopter',f:()=>{ if(PH.downT>0) return; spawnMyHeli(); closeIMenu(); }})
            :{t:`🚁 Buy helicopter with gun — $${HELI_PRICE.toLocaleString()}`,f:()=>{ if(cash<HELI_PRICE){ toast(`You need $${HELI_PRICE.toLocaleString()} (you have $${Math.floor(cash).toLocaleString()})`,'#ff7070'); return; }
              cash-=HELI_PRICE; SAVE.heli=true; saveNow(); toast('Helicopter bought! It\'s yours forever','#7ef0a0'); spawnMyHeli(); closeIMenu(); }},
+  {t:'✈️ Taxi to LAX jet hangar — $200',f:()=>{ if(interior||player.vehicle||PH.inside||JET.inside){ toast('Get out on foot first','#ffd23f'); return; } if(cash<200){ toast('You need $200','#ff7070'); return; }
+    cash-=200; player.obj.position.set(JET_PAD.x+8,0,JET_PAD.z-4); player.vel.set(0,0,0); camYaw=0; toast('Welcome to LAX! Step on the green ring and press E for a jet','#7ef0a0'); closeIMenu(); }},
   {t:`🚗 My cars (${SAVE.cars.length})`,f:()=>{ imenuMode='cars'; imenuIdx=0; drawIMenu(); }},
   ...(quest?[{t:'Abandon quest: '+quest.def.title,f:()=>{ failQuest('Abandoned'); closeIMenu(); }}]:[]),
   {t:'Camera view: '+CAM_NAMES[camMode],f:()=>{ cycleCam(); drawIMenu(); }},
@@ -3877,7 +3885,7 @@ function collideVehicleWorld(v){
       }
     }
   }
-  v.pos.x=clamp(v.pos.x,-HALF-170,HALF+170); v.pos.z=clamp(v.pos.z,-HALF-170,HALF+170);
+  clampWorld(v.pos);
 }
 function collideVehicles(){
   for(let i=0;i<vehicles.length;i++){
@@ -4193,7 +4201,7 @@ function updatePlayerFoot(dt){
     const dx=o.position.x-p.obj.position.x, dz=o.position.z-p.obj.position.z, d=Math.hypot(dx,dz);
     if(d<.75&&d>1e-4){o.position.x+=dx/d*(.75-d);o.position.z+=dz/d*(.75-d);}
   }
-  if(!interior){ o.position.x=clamp(o.position.x,-HALF-170,HALF+170); o.position.z=clamp(o.position.z,-HALF-170,HALF+170); }
+  if(!interior) clampWorld(o.position);
   o.rotation.y=player.facing;
   const hs=Math.hypot(player.vel.x,player.vel.z);
   player.phase+=dt*hs*(hs>7?2.1:2.7);
@@ -4436,6 +4444,7 @@ function startCutscene(type){
   if(cutscene) return;
   cutscene={type,t:3.4}; firing=false;
   if(type==='wasted') onlineDied(); else { if(RIDE.on) endRide(true); if(PH.inside) leaveHeli(true); }
+  if(JET.inside){ JET.inside=false; JET.ghost=true; player.obj.visible=true; } if(PARA.on){ PARA.on=false; PARA.canopy.visible=false; }
   bigText(type==='busted'?'BUSTED':'WASTED',type==='busted'?'#5aa0ff':'#ff4040');
   sfxBeep(type==='busted'?440:220,1.2,.12,'sawtooth',-200);
   if(quest) failQuest(type==='busted'?'Busted':'Wasted');
@@ -4505,6 +4514,7 @@ function updateSky(dt){
 const _tgt=new THREE.Vector3(), _des=new THREE.Vector3(), _dir=new THREE.Vector3();
 function updateCamera(dt,vF){
   const v=player.vehicle;
+  if(JET.inside){ jetCam(dt); return; }
   if(camMode===3){ firstPersonCam(dt,v,vF); return; }
   if(!v&&!player.obj.visible&&!cutscene) player.obj.visible=true;
   const over=!v&&aiming;
@@ -4571,6 +4581,7 @@ function drawMinimap(){
   mctx.fillStyle='#4a4e53'; mctx.fillRect(-OUT1-6,-OUT1-6,(OUT1+6)*2,(OUT1+6)*2);
   mctx.fillStyle='#2c3d2c'; mctx.fillRect(-FWY_R+FWY_W/2,-FWY_R+FWY_W/2,(FWY_R-FWY_W/2)*2,(FWY_R-FWY_W/2)*2);
   mctx.strokeStyle='#6a6f75'; mctx.lineWidth=FWY_W; mctx.strokeRect(-FWY_R,-FWY_R,FWY_R*2,FWY_R*2);
+  drawAirportMap(); mctx.fillStyle='#4a4e53'; mctx.fillRect(-427,590,14,500); mctx.fillRect(AX+450,1073,-420-(AX+450),14);
   mctx.fillStyle='#7f7c74'; for(const r of outerRects) mctx.fillRect(r[0],r[1],r[2],r[3]);
   mctx.fillStyle='#8f8c82'; for(const [x,z] of blockRects) mctx.fillRect(x,z,SIZE,SIZE);
   mctx.fillStyle='#4f7a45'; for(const [x,z] of parkRects) mctx.fillRect(x,z,26,26);
@@ -4585,7 +4596,9 @@ function drawMinimap(){
   for(const u of units) if(u.state==='active'||u.state==='return') dot(u.obj.position.x,u.obj.position.z,3.5,u.kind==='swat'?'#111':'#3a6aff');
   if(heli.state!=='hidden') dot(heli.pos.x,heli.pos.z,9,flash?'#ff3030':'#ffffff');
   if(stars>0&&!POL.seen){ mctx.strokeStyle=flash?'rgba(255,60,60,.85)':'rgba(60,120,255,.85)'; mctx.lineWidth=4/sc; mctx.beginPath(); mctx.arc(POL.known.x,POL.known.z,POL.searchR,0,Math.PI*2); mctx.stroke(); mctx.fillStyle=flash?'rgba(255,60,60,.12)':'rgba(60,120,255,.12)'; mctx.fill(); }
-  if(PH.spawned) dot(PH.pos.x,PH.pos.z,7,'#c070ff');               // your helicopter: purple
+  if(PH.spawned) dot(PH.pos.x,PH.pos.z,7,'#c070ff');
+  if(JET.spawned) dot(JET.pos.x,JET.pos.z,8,'#ff9f1a');
+  { const f=Math.floor(gameTime*2)%2; dot(JET_PAD.x,JET_PAD.z,f?11:9,'#000'); dot(JET_PAD.x,JET_PAD.z,f?9:7,'#ff9f1a'); }               // your helicopter: purple
   for(const id in ONLINE.players){ const P=ONLINE.players[id];       // other real players: blue (allies green)
     const pulse=4.5+Math.sin(performance.now()/250)*1.2;
     dot(P.pos.x,P.pos.z,pulse+2.2,'#ffffff'); dot(P.pos.x,P.pos.z,pulse,isAlly(id)?'#2ecc71':'#1e6bff'); }
@@ -4608,7 +4621,7 @@ function updateHUD(vF){
   const v=player.vehicle, w=WEAPONS[inv.cur];
   { const fp=focusPos(), L3=streetAt(fp.x,fp.z); setText(locLm,interior?'🏢 Inside: '+interior.door.name:L3.lm?'📍 '+L3.lm:''); setText(locSt,`${L3.street}  ·  ${L3.dist}, Los Angeles`); }
   setText(ui.cash,'$'+Math.floor(cash).toLocaleString());
-  setText(ui.mode,(v?(v.police?'DRIVING · POLICE CAR':'DRIVING')+(duck?' · DUCKING':''):(PH.inside?'HELICOPTER · '+Math.max(0,Math.round(PH.health/4))+'% · GUN '+(PH.heat>.9?'HOT':'READY'):RIDE.on?'RIDING · ROCKET SEAT':cover?'IN COVER':stealth?'STEALTH':'ON FOOT'))+(special.on?' · SLOW-MO':''));
+  setText(ui.mode,JET.inside?`FIGHTER JET · ${Math.round(JET.speed*3.6)} km/h · ALT ${Math.round(JET.alt)} m · THR ${Math.round(JET.throttle*100)}%${JET.boost?' · AFTERBURNER':''} · 🚀 ${JET.missiles} · ${Math.max(0,Math.round(JET.health/5))}%`+(JET.lock?' · 🎯 LOCKED':''):(v?(v.police?'DRIVING · POLICE CAR':'DRIVING')+(duck?' · DUCKING':''):(PH.inside?'HELICOPTER · '+Math.max(0,Math.round(PH.health/4))+'% · GUN '+(PH.heat>.9?'HOT':'READY'):RIDE.on?'RIDING · ROCKET SEAT':cover?'IN COVER':stealth?'STEALTH':'ON FOOT'))+(special.on?' · SLOW-MO':''));
   $('#specbar i').style.width=special.meter+'%';
   ui.hp.style.width=(player.health/player.maxHealth*100)+'%';
   ui.armor.style.width=armor+'%';
@@ -4631,7 +4644,7 @@ function updateHUD(vF){
   }
   else if(!v&&!cutscene){
     const pp=player.obj.position; const dr=nearDoor();
-    if(dr) hint=`🚪 ${KC} — Enter `+dr.name; else
+    if(dr) hint=`🚪 ${KC} — Enter `+dr.name; else if(nearJetPad()) hint=`✈️ ${KC} — Spawn a FIGHTER JET (free)`; else if(JET.spawned&&!JET.inside&&!JET.ghost&&JET.grounded&&Math.hypot(JET.pos.x-pp.x,JET.pos.z-pp.z)<9) hint=`✈️ ${KF} — Get in the jet`; else
     for(const o of vehicles){
       if(o.mode==='hidden'||o.mode==='wreck'||o.burn>0) continue;
       if(Math.hypot(o.pos.x-pp.x,o.pos.z-pp.z)<4.5){
@@ -4641,6 +4654,8 @@ function updateHUD(vF){
     }
   }else if(v&&v.burn>0) hint=`🔥 ${KF} — BAIL OUT!`;
   if(CJ&&CJ.phase==='hold'){ const k=Math.min(1,(performance.now()-CJ.t0)/1000/CJ_HOLD); hint=`✋ Hold F…  ${'█'.repeat(Math.round(k*10))}${'░'.repeat(10-Math.round(k*10))}`; }
+  if(JET.inside) hint=JET.grounded?(JET.speed<1?'✈️ W = throttle up · steer with the mouse · F = get out':JET.speed<42?'✈️ Faster… lift off at 150 km/h':'✈️ Move the mouse UP to take off!'):'';
+  if(PARA.on) hint='🪂 WASD to steer the parachute';
   if(HEIST.hint) hint=HEIST.hint;
   ui.hint.style.display=hint?'block':'none'; setText(ui.hint,hint);
   if(driftScore>0){ui.drift.style.opacity=1;setText(ui.drift,`DRIFT ${Math.floor(driftScore)}`);} else ui.drift.style.opacity=0;
@@ -4654,6 +4669,9 @@ function updateAudio(vF,dt){
     eng.o1.frequency.setTargetAtTime(f,t,.05); eng.o2.frequency.setTargetAtTime(f*.5,t,.05);
     eng.f.frequency.setTargetAtTime(350+sp*25+(v.throttle?400:0),t,.08);
     eng.g.gain.setTargetAtTime(.05+(v.throttle?.04:0),t,.1);
+  }else if(JET.inside&&!quiet){ const sp=JET.speed;
+    eng.o1.frequency.setTargetAtTime(60+sp*.9,t,.1); eng.o2.frequency.setTargetAtTime(30+sp*.45,t,.1);
+    eng.f.frequency.setTargetAtTime(500+sp*14+(JET.boost?1800:0),t,.1); eng.g.gain.setTargetAtTime(.05+JET.throttle*.05+(JET.boost?.04:0),t,.1);
   }else eng.g.gain.setTargetAtTime(0,t,.1);
   let nd=1e9; const fp=focusPos();
   for(const p of vehicles) if(p.siren) nd=Math.min(nd,p.pos.distanceTo(fp));
@@ -4933,7 +4951,7 @@ function updateBots(dt){
 
 // ---------- the heist timeline ----------
 function heistStage(){ // line everyone up outside the bank's front door
-  if(PH.inside) leaveHeli(true); if(RIDE.on) endRide(true);
+  if(PH.inside) leaveHeli(true); if(RIDE.on) endRide(true); if(JET.inside){ JET.inside=false; JET.ghost=true; player.obj.visible=true; }
   hlog('stage');
   const D=HEIST.info.door;
   if(player.vehicle) exitVehicle(true);
@@ -5226,7 +5244,7 @@ function worldUpd(uid,d){
 function worldDrop(uid){
   const P=ONLINE.players[uid]; if(!P) return;
   if(P.h){ scene.remove(P.h.group); const i=realHumans.indexOf(P.h); if(i>=0) realHumans.splice(i,1); }
-  if(P.car) scene.remove(P.car.group); if(P.heli) scene.remove(P.heli.g);
+  if(P.car) scene.remove(P.car.group); if(P.heli) scene.remove(P.heli.g); if(P.jet) scene.remove(P.jet.g);
   delete ONLINE.players[uid];
   if(RIDE.on&&RIDE.host===uid) endRide(false);
 }
@@ -5246,6 +5264,7 @@ function worldSend(dt){
   if(v) d.car={t:v.type,c:v.baseColor,x:+v.pos.x.toFixed(2),z:+v.pos.z.toFixed(2),y:+v.pos.y.toFixed(2),h:+v.heading.toFixed(3)};
   if(PH.spawned) d.heli={x:+PH.pos.x.toFixed(2),y:+PH.pos.y.toFixed(2),z:+PH.pos.z.toFixed(2),ry:+PH.yaw.toFixed(3),
     p:+PH.g.rotation.x.toFixed(3),r:+PH.g.rotation.z.toFixed(3),on:PH.inside?1:0,hp:Math.round(PH.health),seats:PH.riders.length};
+  if(JET.spawned&&(JET.inside||JET.ghost)) d.jet={x:+JET.pos.x.toFixed(1),y:+JET.pos.y.toFixed(1),z:+JET.pos.z.toFixed(1),ry:+JET.yaw.toFixed(3),p:+JET.pitch.toFixed(3),r:+JET.roll.toFixed(3),s:Math.round(JET.speed)};
   if(RIDE.on) d.ride=RIDE.host;
   if(cutscene) d.dead=1;
   ONLINE.fb.D.set(R('world/'+ONLINE.uid),d).catch(()=>{});
@@ -5272,6 +5291,7 @@ function updatePlayers(dt){
     if(P.car){ const g=P.car.group; _v1.set(d.car.x,d.car.y,d.car.z);
       if(g.position.distanceTo(_v1)>15) g.position.copy(_v1); else g.position.lerp(_v1,Math.min(1,dt*10));
       g.rotation.y+=angDiff(g.rotation.y,d.car.h)*Math.min(1,dt*10); }
+    syncRemoteJet(P,d.w==='o'&&w==='o'?d:{n:d.n},dt);
     // their helicopter
     const hv=d.heli&&d.w==='o'&&w==='o';
     if(hv&&!P.heli){ P.heli=makeHeliModel(0x7a1c1c); scene.add(P.heli.g); P.heli.g.position.set(d.heli.x,d.heli.y,d.heli.z);
@@ -5297,6 +5317,7 @@ function inboxMsg(m){
   if(m.type==='hit'){
     if(isAlly(m.from)) return;
     if(m.kind==='heli'){ damageMyHeli(m.dmg,m.n); return; }
+    if(m.kind==='jet'){ damageJet(m.dmg,m.n); return; }
     if(cutscene) return;
     ONLINE.killer={uid:m.from,n:m.n,t:gameTime};
     hurtPlayer(m.dmg);
@@ -5497,6 +5518,7 @@ function raycastPlayers(o,d,best){
   for(const id in ONLINE.players){ const P=ONLINE.players[id];
     if(P.h&&P.h.group.visible){ const q=P.h.group.position; const r=rayCylinder(o,d,q.x,q.y,q.z); if(r&&r.t<best.t) Object.assign(best,{t:r.t,type:'player',uid:id,head:r.head}); }
     if(P.car){ const q=P.car.group.position; _v1.subVectors(q,o); const t=_v1.dot(d); if(t>0&&t<best.t&&_v1.lengthSq()-t*t<4) Object.assign(best,{t,type:'player',uid:id}); }
+    if(P.jet){ const q=P.jet.g.position; _v1.subVectors(q,o); const t=_v1.dot(d); if(t>0&&t<best.t&&_v1.lengthSq()-t*t<16) Object.assign(best,{t,type:'rjet',uid:id}); }
     if(P.heli){ const q=P.heli.g.position; _v1.subVectors(q,o); const t=_v1.dot(d); if(t>0&&t<best.t&&_v1.lengthSq()-t*t<7) Object.assign(best,{t,type:'rheli',uid:id}); }
   }
 }
@@ -5768,6 +5790,408 @@ function updateWeather(dt){
 const _wxCol=new THREE.Color();
 
 // =====================================================================
+// LAX — Los Angeles International Airport (southwest of downtown, like the real one)
+// Layout after the real airport: two pairs of east–west runways (6L/24R + 6R/24L north,
+// 7L/25R + 7R/25L south), the horseshoe Central Terminal Area opening east onto Century Blvd
+// with Terminals 1–8 and the Tom Bradley International Terminal at the west end, the
+// Theme Building, the control tower, the parking garages, and the Gateway pylons + LAX letters.
+// =====================================================================
+const AX=-1000, AZ=1080;                 // airport centre (x = east, z = south)
+const APT=new THREE.Group(); scene.add(APT);
+const AIR_RECTS=[];                      // tarmac drawn on the minimap
+const ax=x=>AX+x, az=z=>AZ+z;
+const inAirport=(x,z)=>Math.abs(x-AX)<460&&Math.abs(z-AZ)<350;
+const AM={
+  run:mat(0x2e3033,.9), twy:mat(0x3b3d40,.9), apron:mat(0x8d8f8c,.85), white:mat(0xf4f4f0,.6), yellow:mat(0xf0c419,.6),
+  term:mat(0xdad7cf,.55,.1), glass:mat(0x8fb4c9,.08,.85,{envMap:envTex,envMapIntensity:1.5}), dark:mat(0x2a2d31,.6,.3),
+  roof:mat(0xbfc4c7,.5,.4), garage:mat(0xa7a69f,.85), theme:mat(0xf7f7f2,.35,.05), tower:mat(0xe9e6de,.5),
+  red:mat(0xc8102e,.5), hangar:mat(0x9aa3ab,.45,.6), green:mat(0x2f6f3a,.9), fence:mat(0x777b80,.5,.6),
+};
+function flat(x,z,w,d,m,y=.03){ const o=new THREE.Mesh(new THREE.PlaneGeometry(w,d).rotateX(-Math.PI/2),m); o.position.set(ax(x),y,az(z)); o.receiveShadow=true; APT.add(o); return o; }
+function abox(x,y,z,w,h,d,m,col=true){ const o=box(APT,ax(x),y,az(z),w,h,d,m); if(col) addCol(ax(x),az(z),w,d,y+h/2); return o; }
+function textPlate(text,x,z,w,d,rot=0,color='#ffffff',bg=null){
+  const t=ctex(256,128,(c,W,H)=>{ if(bg){c.fillStyle=bg;c.fillRect(0,0,W,H);} c.fillStyle=color; c.font='bold 92px Arial'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(text,W/2,H/2); });
+  t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
+  const o=new THREE.Mesh(new THREE.PlaneGeometry(w,d).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:.7})); o.rotation.y=rot; o.position.set(ax(x),.06,az(z)); APT.add(o); return o;
+}
+// ---------- runways (numbers read from the approach end) ----------
+const RUNWAYS=[ {z:-300,len:820,a:'24R',b:'6L'},{z:-250,len:760,a:'24L',b:'6R'},{z:250,len:760,a:'25R',b:'7L'},{z:300,len:820,a:'25L',b:'7R'} ];
+for(const r of RUNWAYS){
+  flat(0,r.z,r.len,22,AM.run,.02); AIR_RECTS.push([ax(-r.len/2),az(r.z-11),r.len,22,'#3a3c3f']);
+  for(let x=-r.len/2+40;x<r.len/2-40;x+=18) flat(x,r.z,9,.6,AM.white,.04);                  // centreline
+  for(const s of [-1,1]){ flat(0,r.z+s*10.4,r.len,.35,AM.white,.04);                          // edges
+    const end=s*(r.len/2-6);
+    for(let k=-4;k<=4;k++) if(k) flat(end,r.z+k*2.1,10,1.1,AM.white,.04);                      // "piano keys"
+    for(const tz of [-5,5]) flat(end-s*55,r.z+tz,14,1.6,AM.white,.04);                         // aiming points
+  }
+  textPlate(r.a,r.len/2-24,r.z,16,8,-Math.PI/2);  // east end, read by planes landing westbound
+  textPlate(r.b,-r.len/2+24,r.z,16,8,Math.PI/2);
+}
+// taxiways, connectors, apron
+for(const tz of [-215,215]){ flat(0,tz,720,13,AM.twy,.025); AIR_RECTS.push([ax(-360),az(tz-6.5),720,13,'#4a4d50']);
+  for(let x=-355;x<355;x+=6) flat(x,tz,3.5,.3,AM.yellow,.045);
+  for(const cx of [-320,-160,0,160,320]){ const z0=tz<0?-300:215, z1=tz<0?-215:300; flat(cx,(z0+z1)/2,13,z1-z0,AM.twy,.022); flat(cx,(z0+z1)/2,.3,z1-z0,AM.yellow,.045); } }
+flat(15,0,560,390,AM.apron,.015); AIR_RECTS.push([ax(-265),az(-195),560,390,'#8d8f8c']);
+// ---------- Central Terminal Area: World Way loop road + Century Blvd ----------
+for(const [x,z,w,d] of [[115,-82,370,16],[115,82,370,16],[-72,0,16,180]]) roadPiece(ax(x),az(z),w,d,.03);
+roadPiece(ax(375),az(0),150,22,.03);                                  // Century Blvd into the airport
+// ---------- terminals ----------
+const TERMINALS=[ ['1',250,-122],['2',182,-122],['3',114,-122],['4',-6,122],['5',60,122],['6',126,122],['7',190,122],['8',252,122] ];
+for(const [n,x,z] of TERMINALS){
+  const s=Math.sign(z);
+  abox(x,7,z,54,14,30,AM.term); abox(x,7,z-s*15.3,54,10,.6,AM.glass,false);               // building + glass front on World Way
+  abox(x,14.6,z,56,1.2,32,AM.roof,false);
+  const sign=signTex('TERMINAL '+n,'#ffffff','#003a70',56).t; const sm=new THREE.Mesh(new THREE.PlaneGeometry(14,2.6),new THREE.MeshStandardMaterial({map:sign,emissive:0xffffff,emissiveMap:sign,emissiveIntensity:.4}));
+  sm.position.set(ax(x),11.5,az(z-s*15.7)); sm.rotation.y=s>0?Math.PI:0; APT.add(sm);
+  abox(x,4.5,z+s*48,12,9,66,AM.term);                                                        // pier out to the gates
+  for(const gz of [30,52,74]) for(const gx of [-1,1]) abox(x+gx*11,4.2,z+s*gz,10,2.6,2.6,AM.dark,false);  // jet bridges
+}
+// Tom Bradley International Terminal: long building with the wavy roof
+abox(-128,9,0,58,18,170,AM.glass);
+for(let i=0;i<7;i++){ const z=-72+i*24; const arc=new THREE.Mesh(new THREE.CylinderGeometry(13,13,26,20,1,true,0,Math.PI),AM.theme);
+  arc.rotation.set(0,0,Math.PI/2); arc.rotation.order='ZYX'; arc.scale.set(1,1,.32); arc.position.set(ax(-128),18,az(z)); APT.add(arc); }
+{ const sign=signTex('TOM BRADLEY INTERNATIONAL','#ffffff','#003a70',44).t; const sm=new THREE.Mesh(new THREE.PlaneGeometry(30,3),new THREE.MeshStandardMaterial({map:sign,emissive:0xffffff,emissiveMap:sign,emissiveIntensity:.4}));
+  sm.position.set(ax(-98.5),14,az(0)); sm.rotation.y=Math.PI/2; APT.add(sm); }
+for(const s of [-1,1]) abox(-200,5,s*58,90,10,14,AM.term);                                   // TBIT concourses
+abox(-262,6,0,22,12,150,AM.term);                                                             // west gates satellite
+// parking garages in the middle of the horseshoe
+for(const [x,w] of [[30,70],[205,90]]){ for(const s of [-1,1]){ abox(x,7.5,s*36,w,15,54,AM.garage);
+  for(let lv=1;lv<5;lv++) abox(x,lv*3.2,s*36+s*27.2,w,.5,.4,AM.dark,false); } }
+// ---------- the Theme Building (two crossing white parabolic arches holding up a round top) ----------
+{ const cx=ax(118), cz=az(0), H=30, span=32;
+  for(const rot of [Math.PI/4,-Math.PI/4]){
+    const pts=[]; for(let i=0;i<=24;i++){ const t=i/24*2-1; pts.push(new THREE.Vector3(t*span,H*(1-t*t),0)); }
+    const tube=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),48,1.1,10,false),AM.theme);
+    tube.position.set(cx,0,cz); tube.rotation.y=rot; tube.castShadow=true; APT.add(tube); }
+  const disc=new THREE.Mesh(new THREE.CylinderGeometry(15,12,3.2,40),AM.theme); disc.position.set(cx,24.5,cz); disc.castShadow=true; APT.add(disc);
+  const glass=new THREE.Mesh(new THREE.CylinderGeometry(12,12,2.6,40),AM.glass); glass.position.set(cx,21.8,cz); APT.add(glass);
+  const core=new THREE.Mesh(new THREE.CylinderGeometry(3,3,22,20),AM.theme); core.position.set(cx,11,cz); APT.add(core);
+  addCol(cx,cz,7,7,24); }
+// ---------- control tower (tall shaft, flared top with the glass cab) ----------
+{ const cx=ax(-38), cz=az(0);
+  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(3.2,4.6,46,24),AM.tower); shaft.position.set(cx,23,cz); shaft.castShadow=true; APT.add(shaft);
+  const flare=new THREE.Mesh(new THREE.CylinderGeometry(8.5,3.2,8,24),AM.tower); flare.position.set(cx,50,cz); APT.add(flare);
+  const cab=new THREE.Mesh(new THREE.CylinderGeometry(8,8.5,4.6,24),AM.glass); cab.position.set(cx,56.3,cz); APT.add(cab);
+  const cap=new THREE.Mesh(new THREE.CylinderGeometry(6.5,8.4,2,24),AM.dark); cap.position.set(cx,59.6,cz); APT.add(cap);
+  box(APT,cx,63,cz,.25,5,.25,AM.dark); addCol(cx,cz,9,9,60); }
+// ---------- Gateway: rising coloured glass pylons along Century Blvd and the big LAX letters ----------
+// where you can walk and drive: the city, the road down Sepulveda/Century Blvd, and the airport
+const WORLD_AREAS=[[-HALF-170,HALF+170,-HALF-170,HALF+170],[-438,-402,560,1098],[AX+430,-402,1062,1098],[AX-455,AX+455,AZ-335,AZ+335]];
+function clampWorld(p){
+  let bx=p.x,bz=p.z,bd=1e18;
+  for(const r of WORLD_AREAS){ const x=clamp(p.x,r[0],r[1]), z=clamp(p.z,r[2],r[3]); const d=(x-p.x)**2+(z-p.z)**2; if(d===0) return; if(d<bd){ bd=d; bx=x; bz=z; } }
+  p.x=bx; p.z=bz;
+}
+const PYLONS=[];
+for(let i=0;i<15;i++){ const x=420-i*7.5, h=9+i*1.6, s=i%2?1:-1;
+  const m=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.72,emissive:0x66aaff,emissiveIntensity:.8,roughness:.2});
+  const p=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.3,h,16),m); p.position.set(ax(x),h/2,az(s*15)); scene.add(p); PYLONS.push(p); addCol(ax(x),az(s*15),2.4,2.4,h); }
+{ const L=(ch,x)=>{ const t=ctex(256,256,(c,W,H)=>{ c.fillStyle='#ffffff'; c.font='bold 230px Arial Black, Arial'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(ch,W/2,H/2+10); });
+    t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; const m=new THREE.MeshStandardMaterial({map:t,transparent:true,alphaTest:.4,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.3,side:THREE.DoubleSide});
+    const o=new THREE.Mesh(new THREE.PlaneGeometry(7,7),m); o.position.set(ax(x),4.2,az(-30)); o.rotation.y=Math.PI/2; APT.add(o); };
+  L('L',332); L('A',332-6.2); L('X',332-12.4); abox(326,.4,-30,22,.8,3,AM.dark,false); }
+// welcome sign
+{ const sign=signTex('LOS ANGELES INTERNATIONAL AIRPORT','#ffffff','#1b3a5c',40).t; const sm=new THREE.Mesh(new THREE.PlaneGeometry(26,3),new THREE.MeshStandardMaterial({map:sign,emissive:0xffffff,emissiveMap:sign,emissiveIntensity:.5}));
+  sm.position.set(ax(440),8,az(0)); sm.rotation.y=Math.PI/2; APT.add(sm); for(const s of [-1,1]) abox(440,4,s*13,.6,8,.6,AM.dark); abox(440,9.7,0,.8,.6,28,AM.dark,false); }
+// ---------- jet hangar + the jet spawner pad ----------
+const JET_PAD={x:ax(-330),z:az(186)};
+{ abox(-330,9,148,64,18,44,AM.hangar);
+  const roof=new THREE.Mesh(new THREE.CylinderGeometry(32,32,44,24,1,true,0,Math.PI),AM.hangar); roof.rotation.set(Math.PI/2,0,Math.PI/2); roof.scale.set(1,1,.35); roof.position.set(ax(-330),18,az(148)); APT.add(roof);
+  abox(-330,7,170.3,40,14,.5,AM.dark,false);
+  const sign=signTex('LAX JET HANGAR','#ffffff','#7a1010',52).t; const sm=new THREE.Mesh(new THREE.PlaneGeometry(22,3),new THREE.MeshStandardMaterial({map:sign,emissive:0xffffff,emissiveMap:sign,emissiveIntensity:.6}));
+  sm.position.set(ax(-330),16,az(170.7)); APT.add(sm);
+  flat(-330,205,96,74,AM.apron,.018); flat(-330,232,13,40,AM.twy,.022); AIR_RECTS.push([ax(-378),az(168),96,74,'#8d8f8c']);
+  textPlate('JET',-330,186,10,5,Math.PI,'#ffd23f'); }
+const padRing=new THREE.Mesh(new THREE.RingGeometry(5.2,6.2,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x33ff88,transparent:true,opacity:.85}));
+padRing.position.set(JET_PAD.x,.08,JET_PAD.z); scene.add(padRing);
+// ---------- cargo, perimeter fence, grass ----------
+for(const [x,z,w,d] of [[300,170,60,26],[360,170,40,26],[-380,-150,50,30]]) abox(x,6,z,w,12,d,AM.hangar);
+for(const [x,z,w,d] of [[0,-338,900,1],[0,338,900,1],[-452,0,1,680]]) box(APT,ax(x),1.2,az(z),w,2.4,d,AM.fence);
+for(const s of [-1,1]) box(APT,ax(452),1.2,az(s*(30+155)),1,2.4,310,AM.fence);
+// ---------- parked airliners at the gates ----------
+const LIVERIES=[[0x1f4e9a,'PACIFICA'],[0xc8102e,'AERO SOL'],[0x0b7a75,'BLUEJAY'],[0xf2a900,'SUNLINE'],[0x5b2a86,'NOVA AIR'],[0x111111,'METRO JET']];
+const AL_M={white:mat(0xf4f5f6,.4,.2),grey:mat(0x9aa0a6,.4,.6),win:mat(0x223344,.2,.5),tails:{}};
+function makeAirliner(col,bake){
+  const g=new THREE.Group(), white=AL_M.white, tail=AL_M.tails[col]||(AL_M.tails[col]=mat(col,.45,.2)), grey=AL_M.grey, win=AL_M.win;
+  const f=new THREE.Mesh(new THREE.CylinderGeometry(2,2,30,16),white); f.rotation.x=Math.PI/2; g.add(f);
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(2,16,10,0,Math.PI*2,0,Math.PI/2),white); nose.rotation.x=Math.PI/2; nose.position.z=15; g.add(nose);
+  const back=new THREE.Mesh(new THREE.ConeGeometry(2,7,16),white); back.rotation.x=-Math.PI/2; back.position.z=-18.5; g.add(back);
+  box(g,0,.9,13.5,2.6,.7,1.2,win);                                    // cockpit windows
+  box(g,0,-.5,0,.4,.4,26,tail);                                       // cheat line
+  const wing=new THREE.Mesh(new THREE.BoxGeometry(34,.5,6.5),white); wing.position.set(0,-.8,1); g.add(wing);
+  for(const s of [-1,1]){ const e=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,4.2,14),grey); e.rotation.x=Math.PI/2; e.position.set(s*7,-2.2,3.2); g.add(e); }
+  box(g,0,4.6,-17,.5,7,4.6,tail); box(g,0,1.4,-18,12,.4,3.2,white);
+  box(g,0,-2.9,9,.4,1.8,.4,grey); for(const s of [-1,1]) box(g,s*3,-2.9,0,.5,1.8,.5,grey);
+  if(!bake) mergeCarBody(g); g.position.y=3.6; return g;
+}
+function bakeAirliner(g){ g.updateMatrix(); for(const c of [...g.children]){ c.applyMatrix4(g.matrix); APT.add(c); } }
+TERMINALS.forEach(([n,x,z],i)=>{ const s=Math.sign(z);
+  for(const gz of [41,63]) for(const gx of [-1,1]){ if((i+gz+gx)%3===0) continue;
+    const L=LIVERIES[(i*3+gz+gx+6)%LIVERIES.length], p=makeAirliner(L[0],true);
+    p.position.set(ax(x+gx*30),3.6,az(z+s*gz)); p.rotation.y=gx>0?-Math.PI/2:Math.PI/2; bakeAirliner(p); addCol(ax(x+gx*30),az(z+s*gz),30,5,6); } });
+for(let i=0;i<4;i++){ const p=makeAirliner(LIVERIES[i][0],true); p.position.set(ax(-200),3.6,az(-110+i*72)); p.rotation.y=Math.PI/2; bakeAirliner(p); }
+// an airliner that takes off from 25R heading west every so often
+const TAKEOFF={plane:makeAirliner(0x1f4e9a),t:-20}; scene.add(TAKEOFF.plane); TAKEOFF.plane.visible=false;
+function updateAirport(dt){
+  const vis=JET.inside||Math.hypot(camera.position.x-AX,camera.position.z-AZ)<1250;
+  if(APT.visible!==vis){ APT.visible=vis; padRing.visible=vis; PYLONS.forEach(p=>p.visible=vis); }
+  if(!vis) return;
+  // pylons slowly cycle colours like the real ones
+  const T=performance.now()/1000;
+  PYLONS.forEach((p,i)=>{ p.material.emissive.setHSL(((T*.03+i*.04)%1),.8,.55); p.material.emissiveIntensity=.35+night*1.4; });
+  padRing.material.opacity=.55+Math.sin(T*4)*.3; padRing.rotation.y+=dt*.4;
+  TAKEOFF.t+=dt; const P=TAKEOFF.plane;
+  if(TAKEOFF.t>0){ const t=TAKEOFF.t, x=ax(360)-(t<14?6*t*t/2:6*14*14/2+84*(t-14)), y=t<14?3.6:3.6+Math.pow(t-14,1.6)*1.8;
+    P.visible=true; P.position.set(x,y,az(250)); P.rotation.set(t<14?0:-Math.min(.22,(t-14)*.06),-Math.PI/2,0);
+    if(t>40){ P.visible=false; TAKEOFF.t=-rr(50,90); }
+    if(t<20&&Math.hypot(x-camWorld.x,P.position.z-camWorld.z)<260&&Math.random()<dt*3) sfxNoise(.12,.4,200); }
+}
+// minimap tarmac + location names
+function drawAirportMap(){ for(const r of AIR_RECTS){ mctx.fillStyle=r[4]; mctx.fillRect(r[0],r[1],r[2],r[3]); } }
+// road from the city: south from the end of the grid street at x=-420, then west along Century Blvd
+roadPiece(-420,(590+1090)/2,14,500,.02); roadPiece((-420+ax(450))/2,1080,(-413)-ax(450),14,.02);
+for(let z=600;z<1074;z+=9) flat(-420-AX,z-AZ,.22,4.5,AM.yellow,.05);
+for(let x=ax(452);x<-428;x+=9) flat(x-AX,0,4.5,.22,AM.white,.05);
+flushRoads();
+mergeCarBody(APT);
+
+// =====================================================================
+// FIGHTER JETS — spawn one free at the LAX Jet Hangar pad (E), fly with the mouse,
+// cannon (left click) + homing missiles (right click / Q). F = get out / eject.
+// =====================================================================
+function makeJetModel(col=0x5d6670){
+  const g=new THREE.Group(), body=new THREE.Group(); g.add(body);
+  const skin=mat(col,.45,.55,{envMap:envTex,envMapIntensity:.8}), dark=mat(0x23272b,.5,.5), canopyM=mat(0x1a2430,.05,.9,{envMap:envTex,envMapIntensity:2,transparent:true,opacity:.85}), noz=mat(0x3a3a3a,.35,.9);
+  const fus=new THREE.Mesh(new THREE.CylinderGeometry(.95,1.15,10,14),skin); fus.rotation.x=Math.PI/2; body.add(fus);
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(.95,4.2,14),skin); nose.rotation.x=Math.PI/2; nose.position.z=7.1; body.add(nose);
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(.28,1.2,10),dark); tip.rotation.x=Math.PI/2; tip.position.z=9.4; body.add(tip);
+  const can=new THREE.Mesh(new THREE.SphereGeometry(.85,16,10),canopyM); can.scale.set(.8,.75,2.6); can.position.set(0,.85,3.6); body.add(can);
+  for(const s of [-1,1]){                                                     // swept delta wings
+    const sh=new THREE.Shape(); sh.moveTo(0,3); sh.lineTo(s*6.4,-2.6); sh.lineTo(s*6.4,-3.6); sh.lineTo(0,-3.8); sh.closePath();
+    const w=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:.18,bevelEnabled:false}),skin); w.rotation.x=Math.PI/2; w.position.y=-.1; body.add(w);
+    const hs=new THREE.Shape(); hs.moveTo(0,-3.4); hs.lineTo(s*3.2,-5.8); hs.lineTo(s*3.2,-6.4); hs.lineTo(0,-6.2); hs.closePath();
+    const h=new THREE.Mesh(new THREE.ExtrudeGeometry(hs,{depth:.14,bevelEnabled:false}),skin); h.rotation.x=Math.PI/2; h.position.y=0; body.add(h);
+    const fin=new THREE.Mesh(new THREE.BoxGeometry(.16,2.6,2.6),skin); fin.position.set(s*1.1,1.6,-4.4); fin.rotation.set(-.35,0,s*.38); body.add(fin);
+    const inl=new THREE.Mesh(new THREE.BoxGeometry(.7,.9,3.2),dark); inl.position.set(s*1.25,-.35,1.2); body.add(inl);
+    const mis=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,2.6,8).rotateX(Math.PI/2),mat(0xe8e8e8,.4,.3)); mis.position.set(s*4,-.45,-1.4); body.add(mis);
+  }
+  const nz=new THREE.Mesh(new THREE.CylinderGeometry(.85,.7,1.2,14),noz); nz.rotation.x=Math.PI/2; nz.position.z=-5.5; body.add(nz);
+  for(const [x,z] of [[0,4.6],[-1.4,-.8],[1.4,-.8]]) box(body,x,-1.35,z,.18,1.3,.18,dark);      // landing gear
+  const flame=new THREE.Mesh(new THREE.ConeGeometry(.65,4,12,1,true),new THREE.MeshBasicMaterial({color:0xffa040,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));
+  flame.rotation.x=-Math.PI/2; flame.position.z=-8; body.add(flame);
+  const pilot=new THREE.Mesh(new THREE.SphereGeometry(.32,10,8),mat(0x22262b,.5)); pilot.position.set(0,.95,3.4); body.add(pilot);
+  body.traverse(o=>{ if(o.isMesh){ o.castShadow=true; } });
+  return {g,body,flame,pilot};
+}
+const JET={spawned:false,inside:false,m:null,g:null,pos:new THREE.Vector3(),fwd:new THREE.Vector3(0,0,1),yaw:0,pitch:0,roll:0,speed:0,throttle:0,
+  grounded:true,health:500,gunCD:0,misCD:0,missiles:8,misReload:0,lock:null,lockT:0,ghost:false,alt:0,boost:false,warnT:0};
+const PARA={on:false,canopy:null};
+const JET_GEAR=1.75;
+function spawnJet(){
+  if(!JET.m){ JET.m=makeJetModel(); JET.g=JET.m.g; scene.add(JET.g); JET.pos=JET.g.position; }
+  JET.pos.set(JET_PAD.x,JET_GEAR,JET_PAD.z); JET.yaw=0; JET.pitch=0; JET.roll=0; JET.speed=0; JET.throttle=0;   // nose south, toward runway 25R
+  JET.grounded=true; JET.health=500; JET.missiles=8; JET.ghost=false; JET.spawned=true; JET.g.visible=true;
+  camYaw=JET.yaw; camPitch=.1; sfxBeep(500,.2,.1);
+}
+function enterJet(){
+  if(player.vehicle||PH.inside||RIDE.on) return;
+  JET.inside=true; player.obj.visible=false; camYaw=JET.yaw;
+  toast('✈️ JET: W/S throttle · Space afterburner · mouse steers · A/D roll · past 150 km/h pull UP to take off · click = cannon · right click / Q = missile · F = eject','#7ef0a0');
+}
+function leaveJet(){
+  JET.inside=false; player.obj.visible=true;
+  const p=JET.pos;
+  if(JET.grounded&&JET.speed<8){ const s=Math.sin(JET.yaw+Math.PI/2), c=Math.cos(JET.yaw+Math.PI/2); player.obj.position.set(p.x+s*4,groundY(p.x+s*4,p.z+c*4),p.z+c*4); player.vel.set(0,0,0); return; }
+  // eject! the jet flies on without you and crashes somewhere
+  player.obj.position.set(p.x,p.y+3,p.z); player.vel.set(0,0,0); JET.ghost=true;
+  startPara(); toast('EJECTED! Parachute open — WASD to steer','#ffd23f'); sfxNoise(.5,.4,600);
+}
+function startPara(){
+  if(!PARA.canopy){ const m=new THREE.Mesh(new THREE.SphereGeometry(3.2,16,8,0,Math.PI*2,0,Math.PI/2.4),new THREE.MeshStandardMaterial({color:0xff6a1a,side:THREE.DoubleSide,roughness:.8}));
+    m.scale.y=.45; PARA.canopy=m; scene.add(m); }
+  PARA.on=true; PARA.canopy.visible=true;
+}
+function updatePara(dt){
+  const o=player.obj.position, gy=groundY(o.x,o.z);
+  const fw=(keys.KeyW?1:0)-(keys.KeyS?1:0), st=(keys.KeyD?1:0)-(keys.KeyA?1:0), sy=Math.sin(camYaw), cy=Math.cos(camYaw);
+  o.x+=(sy*fw-cy*st)*7*dt; o.z+=(cy*fw+sy*st)*7*dt; o.y-=8*dt; player.facing=camYaw; player.obj.rotation.y=camYaw;
+  PARA.canopy.position.set(o.x,o.y+5.2,o.z); PARA.canopy.rotation.z=Math.sin(gameTime*1.3)*.08;
+  if(o.y<=gy+.05||pointInBuilding(o.x,o.y,o.z)){ o.y=Math.max(gy,o.y); PARA.on=false; PARA.canopy.visible=false; toast('Landed','#7ef0a0'); }
+}
+function jetCrash(why){
+  const p=JET.pos; explodeAt(p.x,p.y,p.z,16,160,true); explodeAt(p.x+rr(-4,4),p.y+2,p.z+rr(-4,4),10,60,false); shake=Math.max(shake,1.4);
+  if(JET.inside){ JET.inside=false; player.obj.visible=true; player.obj.position.set(p.x,groundY(p.x,p.z),p.z); hurtPlayer(9999); }
+  JET.spawned=false; JET.ghost=false; JET.g.visible=false; JET.lock=null; ui.lock.style.display='none';
+  if(why) toast(why,'#ff7070');
+}
+function damageJet(dmg,who){
+  if(!JET.spawned) return; JET.health-=dmg; sparks(JET.pos.x,JET.pos.y,JET.pos.z,5);
+  if(JET.health<=0) jetCrash(`${who||'Something'} shot down your jet!`);
+}
+// targets: police heli, cop cars & SWAT vans, cops on foot, other players (not allies), any vehicle
+function jetTargets(){
+  const T=[];
+  if(heli.state==='active'||heli.state==='leave') T.push({p:heli.pos,k:'heli'});
+  for(const v of vehicles) if(v.mode!=='hidden'&&v.mode!=='wreck') T.push({p:v.pos,k:v.police?'cop':'car',v});
+  for(const u of units) if(u.state==='active') T.push({p:u.obj.position,k:'unit'});
+  for(const id in ONLINE.players){ if(isAlly(id)) continue; const P=ONLINE.players[id];
+    if(P.jet) T.push({p:P.jet.g.position,k:'player',uid:id}); else if(P.heli) T.push({p:P.heli.g.position,k:'player',uid:id}); else if(P.h&&P.h.group.visible) T.push({p:P.h.group.position,k:'player',uid:id}); }
+  return T;
+}
+const _jd=new THREE.Vector3(), _jo=new THREE.Vector3();
+function findLock(){
+  aimRay(_jo,_jd); let best=null, bs=1e9;
+  for(const t of jetTargets()){ _v1.subVectors(t.p,_jo); const d=_v1.length(); if(d<15||d>900) continue;
+    const ang=Math.acos(clamp(_v1.dot(_jd)/d,-1,1)); if(ang>.3) continue;
+    const pri={heli:0,player:0,cop:.15,unit:.2,car:.35}[t.k]; const sc=ang+pri+d/4000; if(sc<bs){ bs=sc; best=t; } }
+  return best;
+}
+const MISSILES=[];
+function fireMissile(){
+  if(JET.misCD>0||JET.missiles<=0){ if(JET.missiles<=0&&JET.misCD<=0){ toast('Missiles reloading…','#ffd23f'); JET.misCD=.8; } return; }
+  JET.misCD=.45; JET.missiles--; const side=JET.missiles%2?1:-1;
+  const g=JET.g; g.updateMatrixWorld(true);
+  const from=new THREE.Vector3(side*4,-.5,-1).applyMatrix4(g.matrixWorld);
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,2.6,8).rotateX(Math.PI/2),mat(0xeeeeee,.4,.3)); m.position.copy(from); scene.add(m);
+  aimRay(_jo,_jd);
+  const vel=_jd.clone().multiplyScalar(Math.max(JET.speed,40)+60);
+  MISSILES.push({m,vel,life:7,tgt:JET.lock,arm:.15}); sfxNoise(.5,.6,420); shake=Math.max(shake,.15);
+}
+function updateMissiles(dt){
+  for(let i=MISSILES.length-1;i>=0;i--){ const M2=MISSILES[i], p=M2.m.position;
+    M2.life-=dt; M2.arm-=dt;
+    if(M2.tgt){ _v1.subVectors(M2.tgt.p,p); const d=_v1.length(); _v1.normalize(); const sp=M2.vel.length(); M2.vel.lerp(_v1.multiplyScalar(sp),Math.min(1,dt*3.2)).setLength(Math.min(240,sp+dt*90)); }
+    else M2.vel.setLength(Math.min(240,M2.vel.length()+dt*90));
+    let hit=M2.life<=0;
+    const steps=4;
+    for(let s=0;s<steps&&!hit;s++){ p.addScaledVector(M2.vel,dt/steps);
+      if(p.y<=groundY(p.x,p.z)+.2||pointInBuilding(p.x,p.y,p.z)) hit=true;
+      if(M2.arm<=0){ for(const t of jetTargets()){ if(t.p.distanceToSquared(p)<(t.k==='heli'||t.k==='player'?36:16)){ hit=true; break; } } }
+    }
+    M2.m.lookAt(_v2.copy(p).add(M2.vel));
+    emit(p.x,p.y,p.z,rr(-.4,.4),rr(0,.6),rr(-.4,.4),0xdddddd,.5,1.1,1.6,-.2,.55);
+    if(hit){ explodeAt(p.x,p.y,p.z,14,280,true);
+      if(heli.state==='active'||heli.state==='leave'){ if(heli.pos.distanceTo(p)<16) damageHeli(400,true); }
+      if(ONLINE.joined) for(const id in ONLINE.players){ const P=ONLINE.players[id]; if(isAlly(id)) continue;
+        if(P.jet&&P.jet.g.position.distanceTo(p)<16) sendInbox(id,{type:'hit',dmg:250,kind:'jet'});
+        if(P.heli&&P.heli.g.position.distanceTo(p)<16) sendInbox(id,{type:'hit',dmg:250,kind:'heli'}); }
+      addHeat(8); scene.remove(M2.m); MISSILES.splice(i,1); }
+  }
+}
+function jetGun(){
+  if(JET.gunCD>0) return; JET.gunCD=.055;
+  const g=JET.g; g.updateMatrixWorld(true); _v1.set(.6,0,7).applyMatrix4(g.matrixWorld);
+  aimRay(_aimO,_cd); _aimO.addScaledVector(_cd,30);
+  const d=_v3.copy(_cd).add(_v2.set(rr(-1,1),rr(-1,1),rr(-1,1)).multiplyScalar(.01)).normalize();
+  const hit=raycastAll(_aimO,d,700);
+  tracer(_v1,hit.point); sfxNoise(.25,.05,1800); shake=Math.max(shake,.04);
+  if(hit.type){ applyHit(hit,45,d); if(hit.type==='rjet'){} }
+  else if(hit.point&&hit.point.y<groundY(hit.point.x,hit.point.z)+1) sparks(hit.point.x,hit.point.y,hit.point.z,2);
+  if(heli.state==='active'&&!hit.type){ _v1.subVectors(heli.pos,_aimO); const t=_v1.dot(d); if(t>0&&t<700&&_v1.lengthSq()-t*t<16) damageHeli(30,true); }
+  scareFrom(JET.pos,80); addHeat(.6);
+}
+let _misLatch=false;
+function updateJet(dt){
+  const P=JET, gy=groundY(P.pos.x,P.pos.z);
+  const pilot=P.inside;
+  // controls
+  if(pilot){
+    const thr=(keys.KeyW?1:0)-(keys.KeyS?1:0); P.throttle=clamp(P.throttle+thr*dt*.7,0,1);
+    P.boost=!!keys.Space&&P.throttle>.3;
+  } else { P.throttle=P.ghost?.6:0; P.boost=false; }
+  const targetSpeed=P.throttle*125+(P.boost?75:0);
+  P.speed+=(targetSpeed-P.speed)*Math.min(1,dt*(P.speed<targetSpeed?(P.boost?.9:.45):(P.grounded?.9:.18)));
+  if(!P.grounded) P.speed-=Math.sin(P.pitch)*9.8*dt*.8;                     // climbing costs speed, diving gains it
+  P.speed=Math.max(0,P.speed);
+  const roll=pilot?(keys.KeyD?1:0)-(keys.KeyA?1:0):0;
+  let wantYaw=camYaw, wantPitch=-camPitch+.12;
+  if(!pilot){ wantYaw=P.yaw; wantPitch=P.ghost?-.25:0; }
+  const auth=clamp((P.speed-20)/60,0,1)*1.25+.15;
+  if(P.grounded){
+    P.yaw+=clamp(angDiff(P.yaw,wantYaw),-1,1)*dt*clamp(P.speed/10,0,1)*1.4;
+    if(P.speed>42&&wantPitch>.08){ P.grounded=false; P.pitch=.08; toast('Wheels up!','#7ef0a0'); }   // ~150 km/h rotate
+    P.pitch=P.grounded?0:P.pitch;
+  } else {
+    P.yaw+=clamp(angDiff(P.yaw,wantYaw)*2.2,-1,1)*dt*auth*1.3 + roll*dt*auth*.5;
+    P.pitch+=clamp((clamp(wantPitch,-1.3,1.3)-P.pitch)*2.5,-1,1)*dt*auth*1.2;
+    if(P.speed<34){ P.pitch-=dt*.6*(1-P.speed/34); if(pilot&&(P.warnT-=dt)<0){ toast('STALL — dive or add throttle!','#ff7070'); P.warnT=3; } }  // stall: nose drops
+  }
+  const turn=angDiff(P.yaw,wantYaw);
+  P.roll+=((P.grounded?0:clamp(-turn*1.6,-1.1,1.1)+roll*-.9)-P.roll)*Math.min(1,dt*3);
+  const cp=Math.cos(P.pitch);
+  P.fwd.set(Math.sin(P.yaw)*cp,Math.sin(P.pitch),Math.cos(P.yaw)*cp);
+  const sink=P.grounded?0:Math.max(0,(32-P.speed))*.35;
+  const nx=P.pos.x+P.fwd.x*P.speed*dt, nz=P.pos.z+P.fwd.z*P.speed*dt; let ny=P.pos.y+(P.fwd.y*P.speed-sink)*dt;
+  // world limits: turn back at the edge of the map
+  if(Math.abs(nx)>2700||Math.abs(nz)>2700){ P.yaw+=angDiff(P.yaw,Math.atan2(-nx,-nz))*dt*1.5; if(pilot&&(P.warnT-=dt)<0){ toast('Edge of the map — turning back','#ffd23f'); P.warnT=3; } }
+  ny=Math.min(ny,700);
+  // collisions
+  if(pointInBuilding(nx,ny,nz)||pointInBuilding(nx,ny+1.2,nz)){
+    if(P.grounded&&P.speed<12){ P.speed=0; }
+    else { P.pos.set(nx,ny,nz); jetCrash(pilot?'You crashed into a building!':null); return; }
+  } else { P.pos.x=nx; P.pos.z=nz; P.pos.y=ny; }
+  const gnd=groundY(P.pos.x,P.pos.z)+JET_GEAR;
+  if(!P.grounded&&P.pos.y<=gnd){
+    if(P.pitch>-.2&&P.speed<95&&Math.abs(P.roll)<.5&&!P.ghost){ P.grounded=true; P.pos.y=gnd; P.pitch=0; if(pilot) toast('Touchdown — nice landing','#7ef0a0'); }
+    else { P.pos.y=gnd; jetCrash(pilot?'You crashed into the ground!':null); return; }
+  }
+  if(P.grounded){ P.pos.y=gnd; if(gnd>JET_GEAR+.5&&P.speed>15){ jetCrash(pilot?'Crashed!':null); return; } }
+  P.alt=P.pos.y-gy;
+  const g=P.g; g.rotation.order='YXZ'; g.rotation.set(-P.pitch,P.yaw,P.roll);
+  P.m.flame.visible=P.speed>3; P.m.flame.scale.set(1,(P.boost?1.8:.4+P.throttle*.7)*(1+Math.random()*.15),1);
+  P.m.flame.material.color.setHex(P.boost?0x9fc8ff:0xffa040); P.m.pilot.visible=pilot;
+  if(!pilot) return;
+  player.obj.position.copy(P.pos); player.vel.set(P.fwd.x*P.speed,0,P.fwd.z*P.speed);
+  // weapons
+  P.gunCD-=dt; P.misCD-=dt;
+  if(P.missiles<8){ P.misReload+=dt; if(P.misReload>4){ P.misReload=0; P.missiles++; } }
+  if(firing&&!cutscene) jetGun();
+  const wantMis=aiming||keys.KeyQ; if(wantMis&&!_misLatch&&!cutscene) fireMissile(); _misLatch=wantMis;
+  // missile lock box
+  P.lockT-=dt; if(P.lockT<=0){ P.lockT=.15; P.lock=findLock(); }
+  if(P.lock){ _v1.copy(P.lock.p).project(camera); if(_v1.z<1){ ui.lock.style.display='block'; ui.lock.style.left=((_v1.x+1)/2*innerWidth)+'px'; ui.lock.style.top=((1-_v1.y)/2*innerHeight)+'px'; } else ui.lock.style.display='none'; }
+  else ui.lock.style.display='none';
+  if(!P.grounded) scareFrom(P.pos,P.alt<40?60:20);
+  // engine sound: reuse the car engine voice
+  // see further when flying
+  scene.fog.far=Math.max(scene.fog.far,560+P.alt*3); scene.fog.near=Math.max(scene.fog.near,Math.min(400,P.alt*1.5));
+}
+function updateJetIdle(dt){
+  if(JET.spawned&&!JET.inside) updateJet(dt);
+  updateMissiles(dt);
+  const far=JET.inside?3200:1200; if(camera.far!==far){ camera.far=far; camera.updateProjectionMatrix(); }
+  if(!JET.inside&&ui.lock.style.display!=='none') ui.lock.style.display='none';
+}
+function jetCam(dt){
+  const p=JET.pos, pa=-camPitch+.12, cp=Math.cos(pa);
+  _dir.set(Math.sin(camYaw)*cp,Math.sin(pa),Math.cos(camYaw)*cp);
+  const dist=20+JET.speed*.04;
+  _des.copy(p).addScaledVector(_dir,-dist); _des.y+=4.5;
+  _des.y=Math.max(_des.y,groundY(_des.x,_des.z)+1);
+  camera.position.lerp(_des,1-Math.exp(-12*dt));
+  if(shake>0){camera.position.x+=rr(-1,1)*shake*.3;camera.position.y+=rr(-1,1)*shake*.3;shake*=Math.exp(-6*dt);if(shake<.01)shake=0;}
+  _tgt.copy(p).addScaledVector(_dir,300); camera.lookAt(_tgt);
+  const fov=70+Math.min(16,JET.speed*.08)+(JET.boost?6:0);
+  if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*5);camera.updateProjectionMatrix();}
+}
+function jetKey(){
+  if(JET.inside){ leaveJet(); return true; }
+  const p=player.obj.position;
+  if(JET.spawned&&!JET.ghost&&JET.grounded&&Math.hypot(JET.pos.x-p.x,JET.pos.z-p.z)<9){ enterJet(); return true; }
+  return false;
+}
+function nearJetPad(){ const p=player.obj.position; return !interior&&Math.hypot(JET_PAD.x-p.x,JET_PAD.z-p.z)<7; }
+function useJetPad(){ if(PH.inside||player.vehicle) return; spawnJet(); enterJet(); }
+// remote players' jets
+function syncRemoteJet(P,d,dt){
+  const jv=d.jet;
+  if(jv&&!P.jet){ P.jet=makeJetModel(0x7a1c1c); scene.add(P.jet.g); P.jet.g.position.set(jv.x,jv.y,jv.z); const tg=nameTag(d.n+"'s jet"); tg.position.y=3.4; P.jet.g.add(tg); }
+  if(!jv&&P.jet){ scene.remove(P.jet.g); P.jet=null; }
+  if(P.jet){ const g=P.jet.g; _v1.set(jv.x,jv.y,jv.z); if(g.position.distanceTo(_v1)>120) g.position.copy(_v1); else g.position.lerp(_v1,Math.min(1,dt*8));
+    g.rotation.order='YXZ'; g.rotation.set(-jv.p,jv.ry,jv.r); P.jet.flame.visible=jv.s>3; P.jet.pilot.visible=true; }
+}
+
+// =====================================================================
 // MAIN LOOP
 // =====================================================================
 function update(dt){
@@ -5780,10 +6204,11 @@ function update(dt){
     reloadT-=dt;
     if(reloadT<=0){const k=inv.cur, take=Math.min(magSize(k)-inv.clip[k],inv.ammo[k]); inv.clip[k]+=take; inv.ammo[k]-=take; sfxBeep(700,.05,.06);}
   }
-  if((firing||PAD.fire)&&!cutscene&&!duck&&!wheelOpen&&!PH.inside){ const w=WEAPONS[inv.cur]; if(w.auto||!fireLatch){ if(tryFire()) fireLatch=true; } }
+  if((firing||PAD.fire)&&!cutscene&&!duck&&!wheelOpen&&!PH.inside&&!JET.inside){ const w=WEAPONS[inv.cur]; if(w.auto||!fireLatch){ if(tryFire()) fireLatch=true; } }
   else fireLatch=false;
   let vF=0;
-  if(player.vehicle) vF=updatePlayerCar(player.vehicle,dt); else if(PH.inside) updatePlayerHeli(dt); else if(RIDE.on) updateRide(dt); else updatePlayerFoot(dt);
+  if(player.vehicle) vF=updatePlayerCar(player.vehicle,dt); else if(PH.inside) updatePlayerHeli(dt); else if(JET.inside) updateJet(dt); else if(PARA.on) updatePara(dt); else if(RIDE.on) updateRide(dt); else updatePlayerFoot(dt);
+  updateJetIdle(dt); updateAirport(dt);
   if(!cutscene&&player.health<player.maxHealth&&gameTime-player.lastHurt>5) player.health=Math.min(player.maxHealth,player.health+4*dt);
   for(const v of vehicles) if(v.mode!=='hidden'&&v!==player.vehicle) updateAIVehicle(v,dt);
   for(const v of vehicles) if(v.mode!=='hidden'&&v.mode!=='lane') collideVehicleWorld(v);
@@ -5847,7 +6272,7 @@ addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
-window.__game={WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
+window.__game={JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
   addHeat,toggleVehicle,buy,equip,tryFire,get quest(){return quest},openShop,closeShop,setAim:a=>{aiming=a},setYaw:(y,p)=>{camYaw=y;camPitch=p},raycastAll,camera,setDay:t=>{dayT=t},DOORS,STAFF,enterBuilding,exitBuilding,get interior(){return interior},get rob(){return rob},interiorUse,setYawOnly:y=>{camYaw=y},pedReact,VR,PAD,renderer,hurtPlayer,get DEAL(){return DEAL},punch,get CJ(){return CJ},CAR_TYPES,createVehicle,placeParked,carGeo,get camMode(){return camMode},get cover(){return cover},get stealth(){return stealth},get grenades(){return grenades},set grenades(n){grenades=n},special,get wheelOpen(){return wheelOpen},get imenuOpen(){return imenuOpen},get lightsMode(){return lightsMode},get duck(){return duck},get aiming(){return aiming},get camYaw(){return camYaw}};
 </script>
 </body>
