@@ -90,7 +90,7 @@ border-radius:14px;padding:22px 26px;text-align:left}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v3.4 · LAX & JETS</span></div>
+  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v3.5 · REAL WORLD</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div style="margin:4px 0 18px"><button id="start">START GAME</button></div>
   <div class="sub" style="font-size:13px;margin-top:-6px">Earn cash, buy guns, run quests at the yellow beams — and survive 5 stars.</div>
@@ -893,6 +893,29 @@ function buildStreetFurniture(){
   instanced(unitBox,glass,shelters);
 }
 // signal cycle: north-south green 12 s, yellow 3 s, all-red 1 s, then east-west
+function sigState(alongZ){ const t=gameTime%32; return alongZ?(t<12?'g':t<15?'y':'r'):(t>=16&&t<28?'g':t>=28&&t<31?'y':'r'); }
+function sigLeft(alongZ){ const t=gameTime%32; return alongZ?12-t:28-t; }
+// distance to the stop line of the next signal ahead (or null outside the grid)
+function stopLineAhead(x,z,h){
+  const d=DIRS[h], alongZ=h%2===0, p=alongZ?z:x, q=alongZ?x:z, s=alongZ?d[1]:d[0];
+  if(Math.abs(q)>HALF+ROAD_HALF) return null;
+  const k=s>0?Math.ceil((p+15-.01)/BLOCK):Math.floor((p-15+.01)/BLOCK), c=k*BLOCK;
+  if(Math.abs(c)>HALF) return null;
+  return {d:s*(c-s*15-p),alongZ};
+}
+let ticketT=0, _lastStop=null;
+function trafficLaw(dt){
+  ticketT-=dt; const v=player.vehicle; if(!v||stars>0||ticketT>0||interior) return;
+  const sp=v.vel.length(); if(sp<6) { _lastStop=null; return; }
+  const h=((Math.round(v.heading/(Math.PI/2))%4)+4)%4, sl=stopLineAhead(v.pos.x,v.pos.z,h);
+  let crime=null;
+  if(sl&&_lastStop&&_lastStop.d>0&&sl.d<=0&&sl.d>-12&&sigState(sl.alongZ)==='r') crime='ran a red light';
+  _lastStop=sl;
+  if(!crime&&sp>36&&Math.abs(v.pos.x)<HALF&&Math.abs(v.pos.z)<HALF) crime='was speeding';
+  if(!crime) return;
+  for(const c of [...copCars,...swatVans]) if(c.mode!=='hidden'&&c.pos.distanceTo(v.pos)<55&&clearLine(c.pos,v.pos)){
+    addHeat(35); ticketT=15; toast(`🚨 A cop saw you — you ${crime}!`,'#5aa0ff'); return; }
+}
 function updateTrafficLights(){
   if(!TL_MATS.nsr) return;
   const t=gameTime%32, ns=t<12?'g':t<15?'y':'r', ew=t>=16&&t<28?'g':t>=28&&t<31?'y':'r';
@@ -1207,6 +1230,9 @@ function chooseToward(t){
     return best;
   };
 }
+function inPlayerView(x,z){ const dx=x-camera.position.x, dz=z-camera.position.z, d=Math.hypot(dx,dz); if(d>190) return false;
+  camera.getWorldDirection(_viewD); const hl=Math.hypot(_viewD.x,_viewD.z)||1; return (dx*_viewD.x+dz*_viewD.z)/(d*hl)>.45||d<30; }
+const _viewD=new THREE.Vector3();
 function randomLanePoint(Lo,near=null,minD=0,maxD=1e9){
   for(let t=0;t<80;t++){
     const h=Math.floor(rand()*4), ax=h%2===0?1:0, perp=1-ax, d=DIRS[h], r=[-d[1],d[0]];
@@ -1214,7 +1240,7 @@ function randomLanePoint(Lo,near=null,minD=0,maxD=1e9){
     const along=-HALF+Math.floor(rand()*NB)*BLOCK+rr(20,64);
     const pos=[0,0]; pos[perp]=road+r[perp]*Lo; pos[ax]=along;
     if(Math.abs(pos[perp])>HALF+ROAD_HALF) continue;
-    if(near){const dd=Math.hypot(pos[0]-near.x,pos[1]-near.z); if(dd<minD||dd>maxD) continue;}
+    if(near){const dd=Math.hypot(pos[0]-near.x,pos[1]-near.z); if(dd<minD||dd>maxD) continue; if(t<60&&inPlayerView(pos[0],pos[1])) continue;}
     return {x:pos[0],z:pos[1],h};
   }
   return null;
@@ -1388,20 +1414,7 @@ const MODEL_URLS=['https://raw.githubusercontent.com/mrdoob/three.js/r170/exampl
   'https://threejs.org/examples/models/gltf/'];
 let MODELS=null;
 const realHumans=[];
-// Rocketbox people (3ds Max Biped rig, e.g. "Bip01 L Thigh") get the Mixamo names the rest of the code uses,
-// so aiming, hands-up, phone and sitting poses work on them too. Finger0 = thumb; Finger1, Finger11, Finger12 = joints 1-3.
-const BIPED_KEY={Pelvis:'Hips',Spine:'Spine',Spine1:'Spine1',Spine2:'Spine2',Neck:'Neck',Head:'Head',
-  L_Clavicle:'LeftShoulder',L_UpperArm:'LeftArm',L_Forearm:'LeftForeArm',L_Hand:'LeftHand',
-  R_Clavicle:'RightShoulder',R_UpperArm:'RightArm',R_Forearm:'RightForeArm',R_Hand:'RightHand',
-  L_Thigh:'LeftUpLeg',L_Calf:'LeftLeg',L_Foot:'LeftFoot',L_Toe0:'LeftToeBase',
-  R_Thigh:'RightUpLeg',R_Calf:'RightLeg',R_Foot:'RightFoot',R_Toe0:'RightToeBase'};
-const FINGERS=['Thumb','Index','Middle','Ring','Pinky'];
-const boneKey=n=>{
-  const m=/^Bip01_(.+)$/.exec(n); if(!m) return n.replace(/^mixamorig/,'');
-  if(BIPED_KEY[m[1]]) return BIPED_KEY[m[1]];
-  const f=/^([LR])_Finger(\d)(\d?)$/.exec(m[1]);
-  return f?(f[1]==='L'?'Left':'Right')+'Hand'+FINGERS[+f[2]]+(f[3]===''?1:+f[3]+1):n;
-};
+const boneKey=n=>n.replace(/^mixamorig/,'');
 function grayTexture(tex){ // desaturate + normalise a texture so it can be tinted to any colour while keeping fabric detail
   if(!tex||!tex.image) return tex;
   const img=tex.image, w=img.width, h=img.height;
@@ -1504,16 +1517,9 @@ function bakeRetarget(src,tgt){
   tgt.scene.updateMatrixWorld(true);
   return out;
 }
-// Street people from Microsoft Rocketbox (MIT licence, people/LICENSE-Rocketbox.txt): scanned faces and clothes, and their
-// own motion-captured idle, talk and phone clips. Converted from FBX to GLB (textures 1024 px). Optional: if they don't
-// load in time, the street uses the three.js models like before.
-const RB_PEOPLE=[['Female_Adult_02','f'],['Female_Adult_17','f'],['Business_Female_03','f'],['Male_Adult_06','m'],['Male_Adult_12','m'],['Business_Male_02','m']];
-const RB_CLIPS=['idle_neutral_01','idle_look_around_01','idle_waiting_01','gestic_talk_neutral_01','gestic_laugh_low','cell_phone_textmessage'];
-const RB_IDLES=['idle_neutral_01','idle_look_around_01','idle_waiting_01'];
 async function loadModels(){
   const loader=new GLTFLoader();
-  const nFiles=3+RB_PEOPLE.length+RB_CLIPS.length*2;
-  const prog={}, show=()=>{ const v=Object.values(prog); const pct=Math.round(v.reduce((a,b)=>a+b,0)/nFiles*100);
+  const prog={}, show=()=>{ const v=Object.values(prog); const pct=Math.round(v.reduce((a,b)=>a+b,0)/3*100);
     const btn=document.querySelector('#start'); if(btn.disabled) btn.textContent='LOADING PEOPLE… '+pct+'%'; };
   const get=async f=>{ // try each mirror, twice, before giving up on this one model
     for(let attempt=0;attempt<2;attempt++) for(const base of MODEL_URLS){
@@ -1522,9 +1528,6 @@ async function loadModels(){
     }
     return null;
   };
-  const rbGet=f=>loader.loadAsync('people/'+f,e=>{ if(e.total){prog[f]=e.loaded/e.total; show();} }).catch(e=>{ console.warn('Rocketbox',f,'failed',e); return null; });
-  const rbP=Promise.all([Promise.all(RB_PEOPLE.map(([n])=>rbGet('avatars/'+n+'.glb'))),
-    Promise.all(['f','m'].flatMap(g=>RB_CLIPS.map(c=>rbGet(`anims/${g}_${c}.glb`).then(x=>[g+'_'+c,x&&x.animations[0]]))))]);
   const [sol,mich,rpm0]=await Promise.all([get('Soldier.glb'),get('Michelle.glb'),get('readyplayer.me.glb')]);
   if(!sol) throw new Error('animation source missing');
   if(!mich&&!rpm0) throw new Error('no human models');
@@ -1540,19 +1543,6 @@ async function loadModels(){
   out.rpm=rpmIsMich?out.michelle:{scene:rpm.scene,clips:bakeRetarget(src,{scene:rpm.scene,anims:rpm.animations}),gray};
   if(!out.michelle) out.michelle=out.rpm;
   out.soldier={scene:sol.scene,clips:prepClips(sol.animations,false)};
-  try{ // Rocketbox street people: walk and run baked from the Soldier like the other models; idle, talk, phone are their own
-    const rb=await Promise.race([rbP,new Promise(r=>setTimeout(()=>r(null),45000))]);
-    if(!rb) throw new Error('timeout');
-    const [avs,clipList]=rb, clips=Object.fromEntries(clipList.filter(c=>c[1])), people=[];
-    avs.forEach((g,i)=>{ if(!g) return;
-      const sex=RB_PEOPLE[i][1], names=new Set(); g.scene.traverse(o=>{ if(o.isBone) names.add(o.name); });
-      const own={};
-      for(const c of RB_CLIPS){ const cl=clips[sex+'_'+c]; if(!cl) continue; const x=cl.clone(); x.tracks=x.tracks.filter(t=>names.has(t.name.split('.')[0])); own[c]=x; }
-      const baked=bakeRetarget(src,{scene:g.scene,anims:[]});
-      people.push({scene:g.scene,female:sex==='f',clips:baked,own});
-    });
-    if(people.length) out.rb=people;
-  }catch(e){ console.warn('Rocketbox people unavailable, street uses the other models:',e); }
   try{ // optional: scanned human face (Lee Perry-Smith head scan, CC-BY 3.0, from the three.js examples)
     const F=MODEL_URLS[0]+'LeePerrySmith/', tl=new THREE.TextureLoader(); tl.setCrossOrigin('anonymous');
     const [lps,col,nrm]=await Promise.all([loader.loadAsync(F+'LeePerrySmith.glb'),tl.loadAsync(F+'Map-COL.jpg'),tl.loadAsync(F+'Infinite-Level_02_Tangent_SmoothUV.jpg')]);
@@ -1592,56 +1582,7 @@ function attachFace(head,root,skinTint,o){
   root.traverse(c=>{ if(c.isMesh&&/^(Wolf3D_Head|EyeLeft|EyeRight|Wolf3D_Teeth)$/.test(c.name)) c.visible=false; });
   return m;
 }
-function makeRbHuman(o){ // a Rocketbox person (used for street pedestrians)
-  const list=MODELS.rb.filter(p=>p.female===!!o.female), base=pick(list.length?list:MODELS.rb);
-  const g=new THREE.Group(), body=new THREE.Group(); g.add(body);
-  const inner=new THREE.Group(); body.add(inner);
-  const model=SkeletonUtils.clone(base.scene); inner.add(model);
-  const B={};
-  model.traverse(c=>{
-    if(c.isBone) B[boneKey(c.name)]=c;
-    if(c.isMesh){ c.castShadow=true; c.receiveShadow=true; c.frustumCulled=false;
-      c.material=Array.isArray(c.material)?c.material.map(m=>rbMat(base,m)):rbMat(base,c.material); }
-  });
-  model.updateMatrixWorld(true); // face +z, feet on the ground, about 1.74 m (× personal height) tall
-  const lL=B.LeftUpLeg.getWorldPosition(new THREE.Vector3()), rL=B.RightUpLeg.getWorldPosition(new THREE.Vector3());
-  const right=rL.sub(lL); right.y=0; right.normalize();
-  const fwd=new THREE.Vector3(0,1,0).cross(right);
-  inner.rotation.y=-Math.atan2(fwd.x,fwd.z); inner.updateMatrixWorld(true);
-  const box=new THREE.Box3().setFromObject(model), sc=1.74*(o.height||1)/Math.max(.5,box.max.y-box.min.y);
-  inner.scale.setScalar(sc); inner.position.y=-box.min.y*sc;
-  const hands=[B.RightHand,B.LeftHand].map(b=>{const h=boneHolder(b,g); h.rotation.x=Math.PI; return h;});
-  const mixer=new THREE.AnimationMixer(model), acts={};
-  const idle=pick(RB_IDLES.map(k=>base.own[k]).filter(Boolean))||base.clips.idle;
-  for(const [k,clip] of [['idle',idle],['walk',base.clips.walk],['run',base.clips.run]]){ if(!clip) continue;
-    const a=mixer.clipAction(clip); a.play(); a.setEffectiveWeight(k==='idle'?1:0); a.time=rand()*clip.duration; acts[k]=a; }
-  const h={real:true,rb:true,kind:'rb',group:g,body,inner,model,B,mixer,acts,own:base.own,hands,amt:0,speed:0,sm:0,seed:rand()*10};
-  realHumans.push(h);
-  return h;
-}
-// Their glTF materials are MeshPhysicalMaterial (specular extension), which renders pitch black in this scene (no
-// scene.environment). Use the same kind of material as the rest of the city, shared by everyone made from one model.
-function rbMat(base,m){
-  base.mats=base.mats||new Map();
-  let x=base.mats.get(m.uuid);
-  if(!x){
-    const cut=m.alphaTest>0; // hair, eyelashes: plain cut-out
-    x=new THREE.MeshStandardMaterial({map:m.map,normalMap:m.normalMap,roughness:m.roughness??.7,metalness:0,
-      envMap:envTex,envMapIntensity:.8,alphaTest:cut?.5:0,side:cut?THREE.DoubleSide:THREE.FrontSide});
-    x.name=m.name; base.mats.set(m.uuid,x);
-  }
-  return x;
-}
-function rbPlay(h,name){ // play one of a Rocketbox person's own clips (talking, phone, looking around); false if there is none
-  if(!h||!h.rb) return false;
-  const clip=h.own&&h.own[name]; if(!clip) return false;
-  rbStop(h);
-  const a=h.mixer.clipAction(clip); a.reset(); a.setEffectiveWeight(1); a.fadeIn(.4); a.play(); h.special=a;
-  return true;
-}
-function rbStop(h){ if(!h||!h.special) return; h.special.fadeOut(.4); h.fading=h.special; h.special=null; }
 function makeRealHuman(o){
-  if(o.ped&&MODELS.rb) return makeRbHuman(o);
   const kind=o.outfit==='swat'?'soldier':(o.female?'michelle':'rpm');
   const base=MODELS[kind], look=(kind==='rpm'&&MODELS.rpm===MODELS.michelle)?'michelle':kind;
   const g=new THREE.Group(), body=new THREE.Group(); g.add(body);
@@ -1713,11 +1654,9 @@ function updateRealHumans(dt0){
     const moving=Math.min(1,h.sm*2), run=h.speed>2.8?1:0;
     h.runW=(h.runW??0)+(run-(h.runW??0))*Math.min(1,dt*6);
     const A=h.acts;
-    if(h.fading&&h.fading.getEffectiveWeight()<=0){ h.fading.stop(); h.fading=null; }
-    const own=1-(h.special?h.special.getEffectiveWeight():h.fading?h.fading.getEffectiveWeight():0); // Rocketbox clip playing: idle/walk/run step back
-    if(A.idle) A.idle.setEffectiveWeight((1-moving)*own);
-    if(A.walk){A.walk.setEffectiveWeight(moving*(1-h.runW)*own); A.walk.timeScale=clamp(h.speed/1.45,.6,2.2);}
-    if(A.run){A.run.setEffectiveWeight(moving*h.runW*own); A.run.timeScale=clamp(h.speed/5,.8,2);}
+    if(A.idle) A.idle.setEffectiveWeight(1-moving);
+    if(A.walk){A.walk.setEffectiveWeight(moving*(1-h.runW)); A.walk.timeScale=clamp(h.speed/1.45,.6,2.2);}
+    if(A.run){A.run.setEffectiveWeight(moving*h.runW); A.run.timeScale=clamp(h.speed/5,.8,2);}
     h.mixer.update(dt);
   }
 }
@@ -1799,7 +1738,7 @@ const CAR_TYPES={
   swat:{name:'SWAT Truck',         L:5.50,W:2.30,gc:.34,belt:1.30,roofH:2.40,nose:1.15,tail:1.25,hood:1.05,rakeF:.55,roof:3.3,rakeR:.05,rear:'van',wr:.46,max:34,acc:16,colors:[0x1b1f25]}
 };
 for(const k in CAR_TYPES){ const T=CAR_TYPES[k]; T.l=T.L; T.w=T.W; T.h=T.belt; }
-const CAR_PRICE={compact:4000,sedan:6000,van:7000,pickup:8500,suv:9000,electric:12000,muscle:15000,luxury:20000,sports:35000,super:75000};
+const CAR_PRICE={compact:21000,sedan:28000,van:39000,pickup:42000,suv:46000,electric:41000,muscle:56000,luxury:88000,sports:115000,super:260000}; // ~real US sticker prices
 const DEALER_STOCK={premium:['super','sports','luxury','electric','muscle'],everyday:['compact','sedan','suv','pickup','van']};
 const wheelGeo=new THREE.CylinderGeometry(1,1,.26,22).rotateZ(Math.PI/2), hubGeo=new THREE.CylinderGeometry(.16,.16,.3,10);
 const RIM_GEO={};
@@ -1999,7 +1938,7 @@ function spawnPed(p,away){
   p.model.body.rotation.set(0,0,0); p.model.body.position.set(0,0,0); if(p.model.hips) p.model.hips.position.y=.94; p.obj.visible=true;
 }
 for(let i=0;i<N_PEDS;i++){
-  const per=randomPerson(); per.ped=true; const hm=makeHuman(per);
+  const per=randomPerson(), hm=makeHuman(per);
   scene.add(hm.group);
   peds.push({female:per.female,obj:hm.group,model:hm,state:'walk',lane:null,speed:rr(1.2,1.7),phase:rand()*6,panic:0,
     vel:new THREE.Vector3(),spin:new THREE.Vector3(),deadT:0,runDir:new THREE.Vector3(),runT:0,health:100,dead:false});
@@ -2303,6 +2242,21 @@ const isPaused=()=>menuPaused||shopOpen;
 
 function focusPos(){ if(interior) return interior.outside; return player.vehicle?player.vehicle.pos:player.obj.position; }
 function addHeat(n,quiet){heat=clamp(heat+n,0,560);if(n>0){lastCrime=gameTime; if(!quiet&&typeof crimeSeen==='function') crimeSeen(focusPos());}}
+const GRAVITY=9.81;
+// landing hard hurts: about a 3 m drop is safe, ~8 m breaks bones, ~20 m+ is usually fatal
+function landImpact(v){
+  if(v<7.7||cutscene) return;
+  const dmg=Math.pow(v-7.7,1.5)*4.5;
+  hurtPlayer(dmg); shake=Math.max(shake,Math.min(1.2,v*.05)); sfxNoise(.5,.25,300);
+  if(player.health>0) toast(dmg>40?'You broke your leg in the fall':'Hard landing','#ff9a70');
+  player.stun=Math.max(player.stun||0,Math.min(2,v*.08));
+}
+// crashing hurts the people inside, not just the car (seatbelt on: small hits are fine)
+function crashHurt(v,impact){
+  if(v!==player.vehicle||impact<11||cutscene) return;
+  const dmg=Math.pow(impact-11,1.35)*1.8*(duck?.8:1);
+  hurtPlayer(dmg); if(impact>22) toast('Bad crash — you\'re hurt','#ff9a70');
+}
 function hurtPlayer(n){
   if(cutscene) return;
   if(cover&&!aiming) n*=.35; if(duck&&player.vehicle) n*=.3;
@@ -2373,12 +2327,12 @@ function panicNear(pos,r){
 // =====================================================================
 const WEAPONS={
   fists:{name:'Fists',price:0,dmg:25,rate:2.6,mag:0,melee:true,icon:'👊'},
-  pistol:{name:'Pistol',price:250,dmg:30,rate:4,mag:12,reload:1.1,spread:.012,ammoPrice:40,ammoPack:36,range:150,len:.35,snd:[.35,.14,1900],icon:'🔫',car:true},
-  smg:{name:'SMG',price:900,dmg:17,rate:12,mag:30,reload:1.4,spread:.035,auto:true,ammoPrice:70,ammoPack:90,range:120,len:.5,snd:[.25,.08,2300],icon:'🔫',car:true},
-  shotgun:{name:'Shotgun',price:1500,dmg:15,pellets:8,rate:1.3,mag:6,reload:2,spread:.08,ammoPrice:60,ammoPack:18,range:45,len:.75,snd:[.65,.3,1100],icon:'💥'},
-  rifle:{name:'Assault Rifle',price:2800,dmg:32,rate:9,mag:30,reload:1.8,spread:.016,auto:true,ammoPrice:100,ammoPack:90,range:200,len:.8,snd:[.38,.12,1600],icon:'🎯'},
-  sniper:{name:'Sniper Rifle',price:4500,dmg:160,rate:.9,mag:5,reload:2.4,spread:.002,ammoPrice:120,ammoPack:15,range:500,len:1.05,snd:[.7,.5,1300],zoom:true,icon:'🔭'},
-  rpg:{name:'Rocket Launcher',price:9000,dmg:220,rate:.7,mag:1,reload:2.4,spread:0,ammoPrice:300,ammoPack:4,range:300,len:1.1,snd:[.5,.6,500],rocket:true,icon:'🚀'}
+  pistol:{name:'Pistol',price:500,dmg:30,rate:4,mag:12,reload:1.1,spread:.012,ammoPrice:30,ammoPack:50,range:150,len:.35,snd:[.35,.14,1900],icon:'🔫',car:true},
+  smg:{name:'SMG',price:1600,dmg:17,rate:12,mag:30,reload:1.4,spread:.035,auto:true,ammoPrice:45,ammoPack:90,range:120,len:.5,snd:[.25,.08,2300],icon:'🔫',car:true},
+  shotgun:{name:'Shotgun',price:650,dmg:15,pellets:8,rate:1.3,mag:6,reload:2,spread:.08,ammoPrice:25,ammoPack:25,range:45,len:.75,snd:[.65,.3,1100],icon:'💥'},
+  rifle:{name:'Assault Rifle',price:1400,dmg:32,rate:9,mag:30,reload:1.8,spread:.016,auto:true,ammoPrice:60,ammoPack:90,range:200,len:.8,snd:[.38,.12,1600],icon:'🎯'},
+  sniper:{name:'Sniper Rifle',price:3800,dmg:160,rate:.9,mag:5,reload:2.4,spread:.002,ammoPrice:80,ammoPack:20,range:500,len:1.05,snd:[.7,.5,1300],zoom:true,icon:'🔭'},
+  rpg:{name:'Rocket Launcher',price:15000,dmg:220,rate:.7,mag:1,reload:2.4,spread:0,ammoPrice:1200,ammoPack:2,range:300,len:1.1,snd:[.5,.6,500],rocket:true,icon:'🚀'}
 };
 const WEAPON_ORDER=['fists','pistol','smg','shotgun','rifle','sniper','rpg'];
 const inv={owned:{fists:true},clip:{},ammo:{},cur:'fists'};
@@ -2574,7 +2528,7 @@ function tryFire(){
       const d=_v3.copy(_cd).add(_v2.set(rr(-1,1),rr(-1,1),rr(-1,1)).multiplyScalar(w.spread*spreadK)).normalize();
       const hit=raycastAll(_aimO,d,w.range);
       tracer(_mz,hit.point); heistShot(_mz,hit.point);
-      if(hit.type) applyHit(hit,w.dmg*dmgMult(),d);
+      if(hit.type) applyHit(hit,w.dmg*dmgMult()*clamp(1-(hit.t/w.range-.5),.5,1),d);
     }
   }
   scareFrom(player.obj.position,45);
@@ -2770,8 +2724,8 @@ function imenuItems(){
                        :{t:PH.downT>0?`🚁 Helicopter repairing (${Math.ceil(PH.downT)} s)`:'🚁 Spawn my helicopter',f:()=>{ if(PH.downT>0) return; spawnMyHeli(); closeIMenu(); }})
            :{t:`🚁 Buy helicopter with gun — $${HELI_PRICE.toLocaleString()}`,f:()=>{ if(cash<HELI_PRICE){ toast(`You need $${HELI_PRICE.toLocaleString()} (you have $${Math.floor(cash).toLocaleString()})`,'#ff7070'); return; }
              cash-=HELI_PRICE; SAVE.heli=true; saveNow(); toast('Helicopter bought! It\'s yours forever','#7ef0a0'); spawnMyHeli(); closeIMenu(); }},
-  {t:'✈️ Taxi to LAX jet hangar — $200',f:()=>{ if(interior||player.vehicle||PH.inside||JET.inside){ toast('Get out on foot first','#ffd23f'); return; } if(cash<200){ toast('You need $200','#ff7070'); return; }
-    cash-=200; player.obj.position.set(JET_PAD.x+8,0,JET_PAD.z-4); player.vel.set(0,0,0); camYaw=0; toast('Welcome to LAX! Step on the green ring and press E for a jet','#7ef0a0'); closeIMenu(); }},
+  {t:'✈️ Rideshare to LAX — $48',f:()=>{ if(interior||player.vehicle||PH.inside||JET.inside){ toast('Get out on foot first','#ffd23f'); return; } if(cash<48){ toast('You need $48','#ff7070'); return; }
+    cash-=48; player.obj.position.set(JET_PAD.x+8,0,JET_PAD.z-4); player.vel.set(0,0,0); camYaw=0; toast('Welcome to LAX! Step on the green ring and press E for a jet','#7ef0a0'); closeIMenu(); }},
   {t:`🚗 My cars (${SAVE.cars.length})`,f:()=>{ imenuMode='cars'; imenuIdx=0; drawIMenu(); }},
   ...(quest?[{t:'Abandon quest: '+quest.def.title,f:()=>{ failQuest('Abandoned'); closeIMenu(); }}]:[]),
   {t:'Camera view: '+CAM_NAMES[camMode],f:()=>{ cycleCam(); drawIMenu(); }},
@@ -3882,8 +3836,13 @@ function updateLaneVehicle(v,dt){
     for(const u of units) if(u.state==='active'||u.state==='return') check(u.obj.position.x,u.obj.position.z,1.8);
     if(!player.vehicle) check(player.obj.position.x,player.obj.position.z,1.8);
     if(minAhead<16) target=Math.min(target,Math.max(0,(minAhead-5.5)*1.6));
-    if(target<1&&v.laneSpeed<1){v.wait+=dt;if(v.wait>4){v.ignore=1.5;v.wait=0;}} else v.wait=0;
+    if(target<1&&v.laneSpeed<1){ const sl=stopLineAhead(ln.x,ln.z,ln.h); const atLight=sl&&sl.d>-1&&sl.d<4&&sigState(sl.alongZ)!=='g';
+      if(!atLight){ v.wait+=dt; if(v.wait>4){v.ignore=1.5;v.wait=0;} } } else v.wait=0;
   }
+  // stop for red lights (and for yellow when there's room to stop), like real drivers
+  if(!(v.police&&stars>0)){ const sl=stopLineAhead(ln.x,ln.z,ln.h);
+    if(sl&&sl.d>-1&&sl.d<40){ const st=sigState(sl.alongZ), canStop=sl.d>v.laneSpeed*v.laneSpeed/12;
+      if(st==='r'||(st==='y'&&canStop)||(st==='g'&&sigLeft(sl.alongZ)<1.5&&canStop)) target=Math.min(target,Math.max(0,(sl.d-.5)*1.3)); } }
   const ax=ln.h%2===0?1:0, p=ax===0?ln.x:ln.z;
   if(ln.nextH!==ln.h&&(ln.turnAt-p)*DIRS[ln.h][ax]<14) target=Math.min(target,7);
   const prev=v.laneSpeed;
@@ -3966,7 +3925,7 @@ function collideVehicleWorld(v){
     if(vn<0){
       v.vel.x-=vn*hit.nx*1.35; v.vel.z-=vn*hit.nz*1.35;
       if(-vn>5){
-        damageVehicle(v,-vn*1.6);
+        damageVehicle(v,-vn*1.6); crashHurt(v,-vn);
         sparks(v.pos.x-hit.nx*rad,.8,v.pos.z-hit.nz*rad);
         if(v===player.vehicle){shake=Math.min(1.2,shake-vn*.04);sfxNoise(Math.min(.8,-vn*.03),.35,600);}
       }
@@ -4000,7 +3959,7 @@ function collideVehicles(){
         b.vel.x+=best.nx*jj*wb; b.vel.z+=best.nz*jj*wb;
         if(impact>4){
           const pv=player.vehicle, pl=pv===a||pv===b;
-          damageVehicle(a,impact*1.2,pl&&pv!==a); damageVehicle(b,impact*1.2,pl&&pv!==b);
+          damageVehicle(a,impact*1.2,pl&&pv!==a); damageVehicle(b,impact*1.2,pl&&pv!==b); crashHurt(a,impact); crashHurt(b,impact);
           sparks(best.x,.9,best.z,10);
           if(pl){
             shake=Math.min(1.2,shake+impact*.04); sfxNoise(Math.min(.9,impact*.035),.4,650);
@@ -4171,6 +4130,11 @@ function updatePed(p,dt){
     if(carHitsPoint(v,ahx,ahz,.2)){blocked=true;break;}
   }
   if(p.panic>0) p.panic-=dt;
+  if(!blocked&&p.panic<=0){ const alongZ=p.lane.h%2===0, d0=DIRS[p.lane.h], pp=alongZ?o.position.z:o.position.x, qq=alongZ?o.position.x:o.position.z, s0=alongZ?d0[1]:d0[0];
+    if(Math.abs(qq)<=HALF+ROAD_HALF+5){ const k=s0>0?Math.ceil((pp+ROAD_HALF)/BLOCK):Math.floor((pp-ROAD_HALF)/BLOCK), c=k*BLOCK, toCurb=s0*(c-s0*ROAD_HALF-pp);
+      const turnsHere=p.lane.nextH!==p.lane.h&&Math.abs(p.lane.turnAt-(c-s0*PED_LANE))<2;
+      if(Math.abs(c)<=HALF&&toCurb>0&&toCurb<.9&&!turnsHere){
+        const st=sigState(alongZ); if(st!=='g'||sigLeft(alongZ)<5) blocked=true; } } }
   const spd=blocked?0:(p.panic>0?4.3:p.speed);
   stepLane(p.lane,spd*dt,PED_LANE,chooseRandom);
   o.position.set(p.lane.x,groundY(p.lane.x,p.lane.z),p.lane.z);
@@ -4181,6 +4145,7 @@ function updatePed(p,dt){
 }
 function enemyShoot(from,to,dmg,chance){
   if(interior) return;
+  { const dd0=from.distanceTo(to); chance*=clamp(1.15-dd0/90,.08,1); if(JET.inside&&JET.alt>25) chance*=JET.speed>60?.05:.25; }
   const hit=rand()<chance*(player.stun>0?1.3:1);
   const end=_v3.copy(to);
   if(!hit){end.x+=rr(-1.6,1.6);end.y+=rr(-.6,1.6);end.z+=rr(-1.6,1.6);}
@@ -4272,11 +4237,11 @@ function updatePlayerFoot(dt){
   const k=player.onGround?(player.stun>0?2:14):2.5;
   player.vel.x+=(mx*spd-player.vel.x)*Math.min(1,k*dt);
   player.vel.z+=(mz*spd-player.vel.z)*Math.min(1,k*dt);
-  if(keys.Space&&player.onGround&&canMove){player.vel.y=7.5;player.onGround=false;}
-  player.vel.y-=22*dt;
+  if(keys.Space&&player.onGround&&canMove){player.vel.y=4.6;player.onGround=false;}
+  player.vel.y-=GRAVITY*dt;
   o.position.addScaledVector(player.vel,dt);
   const gy=groundY(o.position.x,o.position.z);
-  if(o.position.y<=gy){o.position.y=gy;player.vel.y=Math.max(0,player.vel.y);player.onGround=true;}
+  if(o.position.y<=gy){ landImpact(-player.vel.y); o.position.y=gy;player.vel.y=Math.max(0,player.vel.y);player.onGround=true;}
   else if(o.position.y>gy+.06) player.onGround=false;
   pushOutWorld(o.position,.4);
   for(const v of vehicles){
@@ -4485,7 +4450,7 @@ function updateHeat(dt){
     starEls.forEach((s,i)=>s.classList.toggle('on',i<stars));
   }
   ui.stars.classList.toggle('blink',stars>0&&!POL.seen);
-  if(stars>0&&!cutscene&&!interior){
+  if(stars>0&&!cutscene&&!interior&&!(JET.inside&&!JET.grounded)&&!(PH.inside&&PH.pos.y-groundY(PH.pos.x,PH.pos.z)>3)&&!PARA.on){
     let near=false;
     for(const v of [...copCars,...swatVans]){
       if(v.mode==='hidden'||v.mode==='wreck'||v===player.vehicle||v.crew<=0) continue;
@@ -4529,7 +4494,7 @@ function maintainWorld(){
 }
 function startCutscene(type){
   if(cutscene) return;
-  cutscene={type,t:3.4}; firing=false;
+  cutscene={type,t:3.4,stars}; firing=false;
   if(type==='wasted') onlineDied(); else { if(RIDE.on) endRide(true); if(PH.inside) leaveHeli(true); }
   if(JET.inside){ JET.inside=false; JET.ghost=true; player.obj.visible=true; } if(PARA.on){ PARA.on=false; PARA.canopy.visible=false; }
   bigText(type==='busted'?'BUSTED':'WASTED',type==='busted'?'#5aa0ff':'#ff4040');
@@ -4538,11 +4503,19 @@ function startCutscene(type){
 }
 function finishCutscene(){
   if(interior) exitBuilding(true);
-  const type=cutscene.type; cutscene=null; ui.big.style.opacity=0;
+  const type=cutscene.type, starsWas=cutscene.stars|0; cutscene=null; ui.big.style.opacity=0;
   if(player.vehicle) exitVehicle(true);
-  const loss=Math.floor(cash*(type==='busted'?.2:.1));
-  cash-=loss; if(loss>0) toast(`-$${loss}`,'#ff7070');
-  if(type==='busted'){ for(const k of WEAPON_ORDER) if(k!=='fists'&&inv.owned[k]) inv.ammo[k]=Math.floor(inv.ammo[k]/2); }
+  if(type==='busted'){
+    // booked at LAPD: bail goes up with how wanted you were, and the gun you had on you is confiscated as evidence
+    const bail=Math.min(cash,1000*Math.max(1,starsWas)+250), held=inv.cur;
+    cash-=bail;
+    if(held!=='fists'&&inv.owned[held]){ inv.owned[held]=false; inv.clip[held]=0; inv.ammo[held]=0; equip('fists'); }
+    toast(`BOOKED AT LAPD — bail $${bail.toLocaleString()}${held!=='fists'?' · your '+WEAPONS[held].name+' was confiscated':''}`,'#ff7070');
+  } else {
+    // ambulance + ER bill
+    const bill=Math.min(cash,1800+Math.round(cash*.03));
+    cash-=bill; toast(`Released from Good Samaritan Hospital — medical bill $${bill.toLocaleString()}`,'#ff7070');
+  }
   heat=0; player.health=player.maxHealth; player.stun=0; player.vel.set(0,0,0); cover=null; stealth=false; special.on=false;
   player.obj.position.copy(SPAWN); player.facing=0; camYaw=0; camPitch=.25; if(VR.on) VR.yaw=Math.PI;
   player.model.body.rotation.set(0,0,0); player.model.body.position.set(0,0,0);
@@ -4731,7 +4704,7 @@ function updateHUD(vF){
   }
   else if(!v&&!cutscene){
     const pp=player.obj.position; const dr=nearDoor();
-    if(dr) hint=`🚪 ${KC} — Enter `+dr.name; else if(nearJetPad()) hint=`✈️ ${KC} — Spawn a FIGHTER JET (free)`; else if(JET.spawned&&!JET.inside&&!JET.ghost&&JET.grounded&&Math.hypot(JET.pos.x-pp.x,JET.pos.z-pp.z)<9) hint=`✈️ ${KF} — Get in the jet`; else
+    if(dr) hint=`🚪 ${KC} — Enter `+dr.name; else if(nearJetPad()) hint=`✈️ ${KC} — Fly a FIGHTER JET  ·  $${JET_FEE.toLocaleString()} fuel & munitions`; else if(JET.spawned&&!JET.inside&&!JET.ghost&&JET.grounded&&Math.hypot(JET.pos.x-pp.x,JET.pos.z-pp.z)<9) hint=`✈️ ${KF} — Get in the jet`; else
     for(const o of vehicles){
       if(o.mode==='hidden'||o.mode==='wreck'||o.burn>0) continue;
       if(Math.hypot(o.pos.x-pp.x,o.pos.z-pp.z)<4.5){
@@ -5649,17 +5622,13 @@ function freezeIdle(h){ if(!h.real) return; for(const k in h.acts){ h.acts[k].se
 function startAct(p,type,extra={}){
   if(p.act) return;
   p.act={type,t:extra.t||rr(6,14),...extra};
-  if(type==='phone'&&rbPlay(p.model,'cell_phone_textmessage')){} // Rocketbox: looking at the phone (motion capture)
-  else if(type==='phone'||type==='call'){ if(p.model.real){ freezeIdle(p.model); posePhone(p.model); } }
+  if(type==='phone'||type==='call'){ if(p.model.real){ freezeIdle(p.model); posePhone(p.model); } }
   if(type==='chat'&&extra.face){ p.obj.rotation.y=Math.atan2(extra.face.x-p.obj.position.x,extra.face.z-p.obj.position.z); }
-  if(type==='chat') rbPlay(p.model,pick(['gestic_talk_neutral_01','gestic_talk_neutral_01','gestic_laugh_low']));
-  if(type==='look') rbPlay(p.model,'idle_look_around_01');
   if(type==='sit'){ p.obj.position.set(extra.spot.x,groundY(extra.spot.x,extra.spot.z)-.42,extra.spot.z); p.obj.rotation.y=extra.spot.ry;
     if(p.model.real){ freezeIdle(p.model); poseSit(p.model); } }
 }
 function endAct(p){
   const a=p.act; if(!a) return; p.act=null;
-  rbStop(p.model);
   if(p.model.frozen){ p.model.frozen=false; }
   if(a.inside){ p.obj.visible=true; }
   if(a.type==='sit'||a.type==='shop'||a.type==='call'){ const t=nearestPedLane(p.obj.position.x,p.obj.position.z); if(t&&p.state==='walk'){ p.state='rejoin'; p.rejoin=t; p.rejoinT=12; } }
@@ -5689,7 +5658,7 @@ function updateAct(p,dt){
     if(a.t<=0){ witnessReport(p,a.crime); endAct(p); return false; }
     animHuman(p.model,p.phase,0,0); return true;
   }
-  if(a.type==='phone'&&p.model.real&&!p.model.special) posePhone(p.model);
+  if(a.type==='phone'&&p.model.real) posePhone(p.model);
   if(a.type==='sit'&&p.model.real) poseSit(p.model);
   if(a.type!=='sit'&&a.type!=='phone') animHuman(p.model,p.phase,0,0);
   if(a.t<=0){ endAct(p); return false; }
@@ -6138,6 +6107,8 @@ function findLock(){
   return best;
 }
 const MISSILES=[];
+// opening fire from a fighter jet over a city is treated as an attack: at least 4 stars straight away
+function jetCrime(){ if(heat<300){ heat=300; lastCrime=gameTime; toast('🚨 MILITARY JET ATTACK — every unit in LA is after you','#ff5050'); } else lastCrime=gameTime; }
 function fireMissile(){
   if(JET.misCD>0||JET.missiles<=0){ if(JET.missiles<=0&&JET.misCD<=0){ toast('Missiles reloading…','#ffd23f'); JET.misCD=.8; } return; }
   JET.misCD=.45; JET.missiles--; const side=JET.missiles%2?1:-1;
@@ -6146,7 +6117,7 @@ function fireMissile(){
   const m=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,2.6,8).rotateX(Math.PI/2),mat(0xeeeeee,.4,.3)); m.position.copy(from); scene.add(m);
   aimRay(_jo,_jd);
   const vel=_jd.clone().multiplyScalar(Math.max(JET.speed,40)+60);
-  MISSILES.push({m,vel,life:7,tgt:JET.lock,arm:.15}); sfxNoise(.5,.6,420); shake=Math.max(shake,.15);
+  MISSILES.push({m,vel,life:7,tgt:JET.lock,arm:.15}); jetCrime(); sfxNoise(.5,.6,420); shake=Math.max(shake,.15);
 }
 function updateMissiles(dt){
   for(let i=MISSILES.length-1;i>=0;i--){ const M2=MISSILES[i], p=M2.m.position;
@@ -6179,7 +6150,7 @@ function jetGun(){
   if(hit.type){ applyHit(hit,45,d); if(hit.type==='rjet'){} }
   else if(hit.point&&hit.point.y<groundY(hit.point.x,hit.point.z)+1) sparks(hit.point.x,hit.point.y,hit.point.z,2);
   if(heli.state==='active'&&!hit.type){ _v1.subVectors(heli.pos,_aimO); const t=_v1.dot(d); if(t>0&&t<700&&_v1.lengthSq()-t*t<16) damageHeli(30,true); }
-  scareFrom(JET.pos,80); addHeat(.6);
+  scareFrom(JET.pos,80); addHeat(.6); jetCrime();
 }
 let _misLatch=false;
 function updateJet(dt){
@@ -6272,7 +6243,8 @@ function jetKey(){
   return false;
 }
 function nearJetPad(){ const p=player.obj.position; return !interior&&Math.hypot(JET_PAD.x-p.x,JET_PAD.z-p.z)<7; }
-function useJetPad(){ if(PH.inside||player.vehicle) return; spawnJet(); enterJet(); }
+const JET_FEE=8500; // roughly one flight hour of fuel, maintenance and munitions
+function useJetPad(){ if(PH.inside||player.vehicle) return; if(cash<JET_FEE){ toast(`A sortie costs $${JET_FEE.toLocaleString()} (fuel, maintenance & missiles) — you have $${Math.floor(cash).toLocaleString()}`,'#ff7070'); return; } cash-=JET_FEE; saveNow&&saveNow(); toast(`-$${JET_FEE.toLocaleString()} fuel & munitions`,'#ffd23f'); spawnJet(); enterJet(); }
 // remote players' jets
 function syncRemoteJet(P,d,dt){
   const jv=d.jet;
@@ -6299,7 +6271,7 @@ function update(dt){
   else fireLatch=false;
   let vF=0;
   if(player.vehicle) vF=updatePlayerCar(player.vehicle,dt); else if(PH.inside) updatePlayerHeli(dt); else if(JET.inside) updateJet(dt); else if(PARA.on) updatePara(dt); else if(RIDE.on) updateRide(dt); else updatePlayerFoot(dt);
-  updateJetIdle(dt); updateAirport(dt);
+  updateJetIdle(dt); updateAirport(dt); trafficLaw(dt);
   if(!cutscene&&player.health<player.maxHealth&&gameTime-player.lastHurt>5) player.health=Math.min(player.maxHealth,player.health+4*dt);
   for(const v of vehicles) if(v.mode!=='hidden'&&v!==player.vehicle) updateAIVehicle(v,dt);
   for(const v of vehicles) if(v.mode!=='hidden'&&v.mode!=='lane') collideVehicleWorld(v);
@@ -6363,7 +6335,7 @@ addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
-window.__game={JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
+window.__game={get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
   addHeat,toggleVehicle,buy,equip,tryFire,get quest(){return quest},openShop,closeShop,setAim:a=>{aiming=a},setYaw:(y,p)=>{camYaw=y;camPitch=p},raycastAll,camera,setDay:t=>{dayT=t},DOORS,STAFF,enterBuilding,exitBuilding,get interior(){return interior},get rob(){return rob},interiorUse,setYawOnly:y=>{camYaw=y},pedReact,VR,PAD,renderer,hurtPlayer,get DEAL(){return DEAL},punch,get CJ(){return CJ},CAR_TYPES,createVehicle,placeParked,carGeo,get camMode(){return camMode},get cover(){return cover},get stealth(){return stealth},get grenades(){return grenades},set grenades(n){grenades=n},special,get wheelOpen(){return wheelOpen},get imenuOpen(){return imenuOpen},get lightsMode(){return lightsMode},get duck(){return duck},get aiming(){return aiming},get camYaw(){return camYaw}};
 </script>
 </body>

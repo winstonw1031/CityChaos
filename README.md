@@ -3,12 +3,7 @@
 A GTA-style open-world browser game set in downtown Los Angeles, built with three.js in a single HTML file.
 
 ## Play
-**Online: https://citychaos.shifu.studio** — always the newest version of this repo (it updates about two minutes after a push to `main`).
-On that site, pressing START first asks how long you want to play (5–30 minutes, 15 by default; each account can play up to 30 minutes a day), and the first visit asks your age: players under 13 play offline only, without an account.
-
-**Offline copy:** download `city-chaos.html` and open it in Chrome or Edge (internet is still needed — it loads three.js and the character models when it starts). A file on its own has no `people/` folder next to it, and browsers don't let a local file load other files anyway, so it uses the simpler built-in people instead of the realistic street people.
-
-**Content:** violence — guns, fighting, blood, robbing banks, stealing cars and fighting the police — and online play in a shared world with other real players (there is no chat). Recommended for ages 13+.
+Download `city-chaos.html` and open it in Chrome or Edge (internet needed — it loads three.js and the character models when it starts).
 
 ## Features
 - Downtown LA street grid (Figueroa, Grand, Broadway, Wilshire, 7th…), freeway ring, landmarks, shops, hotels and banks with interiors full of staff, bosses and customers
@@ -17,12 +12,17 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 - Car dealerships — buy cars or fist-fight the owner for a free one
 - Ammu-Nation gun shop (**M** menu), weapon wheel (**Tab**), grenades, wanted levels
 - **Online bank heists**: every 3 minutes a robbery server opens (**J** to join). Everyone meets at the same bank, charges in, dodges lasers, drills the vault and splits the cash. AI crew fills empty spots.
-- **Realistic street people**: the 84 pedestrians are Microsoft Rocketbox avatars (scanned faces and clothes) with their own motion capture for standing around, talking, laughing, checking the phone and looking around. Shop staff, police and drivers use the three.js models (some with a 3D-scanned face); natural voices and street conversations
+- Realistic people with a 3D-scanned face, seated drivers in cars, natural voices and street conversations
 - **Online accounts** (username + password) with cloud saves: cash, guns, ammo, cars, helicopter and stats
-- **Everyone online, always** (ages 13+ on citychaos.shifu.studio) — no account needed: press START and you join the shared world as a guest. See and fight every other real player; kills pay $250
+- **Everyone online, always** — no account needed: press START and you join the shared world as a guest. See and fight every other real player; kills pay $250
 - **Helicopters**: buy one for $20,000 in the M menu, fly it (Space/Shift up/down) with a nose gun; other players press F to request a ride, and riders get a rocket launcher
-- **LAX airport** southwest of downtown, laid out like the real one: 4 runways (6L/24R, 6R/24L, 7L/25R, 7R/25L), Terminals 1–8 around the horseshoe, Tom Bradley International, the Theme Building, the control tower, the glowing Gateway pylons and the LAX letters on Century Blvd, parked airliners and planes taking off. Drive there down Sepulveda/Century Blvd or take the $200 taxi from the M menu
-- **Fighter jets**: step on the green ring at the LAX Jet Hangar and press E for a free jet. W/S throttle, Space afterburner, the mouse steers, pull up past 150 km/h to take off; left click = cannon, right click or Q = homing missiles (lock on to police helicopters, cop cars, SWAT and other players), F = eject with a parachute. Other online players see your jet and can shoot it down
+- **LAX airport** southwest of downtown, laid out like the real one: 4 runways (6L/24R, 6R/24L, 7L/25R, 7R/25L), Terminals 1–8 around the horseshoe, Tom Bradley International, the Theme Building, the control tower, the glowing Gateway pylons and the LAX letters on Century Blvd, parked airliners and planes taking off. Drive there down Sepulveda/Century Blvd or take a $48 rideshare from the M menu
+- **Fighter jets**: step on the green ring at the LAX Jet Hangar and press E ($8,500 per flight for fuel, maintenance and missiles). W/S throttle, Space afterburner, the mouse steers, pull up past 150 km/h to take off; left click = cannon, right click or Q = homing missiles (lock on to police helicopters, cop cars, SWAT and other players), F = eject with a parachute. Other online players see your jet and can shoot it down
+- **Real-world logic**:
+  - *Physics*: real gravity (9.81 m/s²) and a ~1 m jump; falls over ~3 m hurt and big falls can kill; hard crashes injure the driver; bullets lose damage at long range; police can barely hit a fast jet in the air
+  - *Police*: cops who see you run a red light or speed (130+ km/h) come after you; firing from a fighter jet triggers a 4-star response; you can't be arrested while flying; busted = bail ($1,000 per star) and the gun you were holding is confiscated; wasted = a hospital bill
+  - *Money*: guns, ammo and cars at roughly real US prices
+  - *Traffic & people*: cars stop at red lights and yellow lights they can stop for; pedestrians wait at the curb for the walk signal; people and cars no longer appear out of nowhere in front of you
 - **Alliances** (M menu): allies can't hurt each other
 - **Other real players show as blue dots** on the map (allies green) with blue name tags
 - **Living streets**: 84 pedestrians who chat in pairs, take phone calls, sit on benches, wait at bus stops and go shopping; **witnesses** who see a crime call 911
@@ -31,42 +31,28 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 - **Anti-cheat**: the server checks every save — money can only grow at a realistic rate, the helicopter must be paid for, and damage is capped
 
 ## Controls
-The same list is on the start menu and in the help panel (Esc).
-
 | Key | Action |
 |---|---|
-| W A S D | Move / drive |
-| Mouse | Look around (always) |
-| L-Shift | Sprint |
+| WASD / mouse | Move / look |
+| Shift | Sprint |
 | Space | Jump / handbrake |
-| L-Ctrl | Stealth (crouch) |
-| Q | Take cover |
-| F | Enter / exit vehicle (hold to carjack) |
-| E | Enter building / rob · horn |
-| Left click | Shoot / punch |
-| Right click | Aim (over the shoulder) |
-| R | Reload · punch (fists) |
-| G | Throw grenade |
+| Left click / right click | Shoot / aim |
+| F (hold) | Enter vehicle / carjack |
+| E | Use (doors, registers, vault, cash) |
+| R | Reload |
 | Tab (hold) | Weapon wheel |
-| Wheel / 1–9 | Switch weapon |
-| C | Look behind |
-| V | Camera view |
-| Caps Lock | Special ability (slow-mo) |
-| Z (hold) | Expand radar |
-| H | Headlights |
-| X | Duck (in car) |
-| M | Interaction menu · gun shop · buy / spawn helicopter ($20,000) · alliances |
+| M | Interaction menu & gun shop |
+| G | Throw grenade |
+| Q / Ctrl | Cover / stealth |
+| V / C | Camera view / look behind |
 | J / N | Join / skip a bank heist |
-| F (near a helicopter) | Fly it / ask for a ride |
-| Space / Shift | Helicopter up / down |
 | Y / U | Accept / decline ride & alliance requests |
 | **In a jet** | W/S throttle · Space afterburner · mouse steer · A/D roll · click cannon · right click / Q missile · F eject |
-| Esc / P | Help panel (frees the mouse) — press again to go back |
+| Esc | Help panel |
 
 ## Credits
 - Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0
 - Characters and animations: three.js examples (Mixamo, Ready Player Me)
-- Street people: [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) (MIT, see `people/LICENSE-Rocketbox.txt`), converted to GLB with their own idle, talking and phone motion capture
 - Online play: Firebase (accounts, live world, saves) + PeerJS fallback
 
 `database.rules.json` holds the Firebase security rules (players can only change their own save).
