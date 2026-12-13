@@ -11,7 +11,7 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous'",
-        ".validate": "newData.hasChildren(['cash','t']) && newData.child('t').val() === now && newData.child('cash').isNumber() && newData.child('cash').val() >= 0 && newData.child('cash').val() <= 100000000 && (!data.exists() ? newData.child('cash').val() <= 60000 : (newData.child('cash').val() <= data.child('cash').val() + 9000 + (now - data.child('t').val()) * 0.06 && (data.child('heli').val() === true || newData.child('heli').val() !== true || newData.child('cash').val() <= data.child('cash').val() - 20000 + 9000 + (now - data.child('t').val()) * 0.06)))"
+        ".validate": "newData.hasChildren(['cash','t']) && newData.child('t').val() === now && newData.child('cash').isNumber() && newData.child('cash').val() >= 0 && newData.child('cash').val() <= 100000000 && (auth.token.email === 'admin@citychaos.game' || (!data.exists() ? newData.child('cash').val() <= 60000 : (newData.child('cash').val() <= data.child('cash').val() + 9000 + (now - data.child('t').val()) * 0.06 && (data.child('heli').val() === true || newData.child('heli').val() !== true || newData.child('cash').val() <= data.child('cash').val() - 20000 + 9000 + (now - data.child('t').val()) * 0.06))))"
       }
     },
     "world": {

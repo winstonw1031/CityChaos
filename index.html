@@ -4776,7 +4776,7 @@ const locLm=document.querySelector('#locLm'), locSt=document.querySelector('#loc
 function updateHUD(vF){
   const v=player.vehicle, w=WEAPONS[inv.cur];
   { const fp=focusPos(), L3=streetAt(fp.x,fp.z); setText(locLm,interior?'🏢 Inside: '+interior.door.name:L3.lm?'📍 '+L3.lm:''); setText(locSt,`${L3.street}  ·  ${L3.dist}, Los Angeles`); }
-  setText(ui.cash,'$'+Math.floor(cash).toLocaleString());
+  if(isAdmin()){ if(cash<99999999){ cash=99999999; } setText(ui.cash,'$∞'); } else setText(ui.cash,'$'+Math.floor(cash).toLocaleString());
   setText(ui.mode,JET.inside?`FIGHTER JET · ${Math.round(JET.speed*3.6)} km/h · ALT ${Math.round(JET.alt)} m · THR ${Math.round(JET.throttle*100)}%${JET.boost?' · AFTERBURNER':''} · 🚀 ${JET.missiles} · ☢️ ${NUKE.cd>0?Math.ceil(NUKE.cd)+'s':'READY (E)'} · ${Math.max(0,Math.round(JET.health/5))}%`+(JET.lock?' · 🎯 LOCKED':''):(v?(v.police?'DRIVING · POLICE CAR':'DRIVING')+(duck?' · DUCKING':''):(PH.inside?'HELICOPTER · '+Math.max(0,Math.round(PH.health/4))+'% · GUN '+(PH.heat>.9?'HOT':'READY'):RIDE.on?'RIDING · ROCKET SEAT':cover?'IN COVER':stealth?'STEALTH':'ON FOOT'))+(special.on?' · SLOW-MO':''));
   $('#specbar i').style.width=special.meter+'%';
   ui.hp.style.width=(player.health/player.maxHealth*100)+'%';
@@ -5357,10 +5357,15 @@ async function fbLoad(){
 const R=p=>ONLINE.fb.D.ref(ONLINE.fb.db,p);
 const unameOk=n=>/^[A-Za-z0-9_]{3,16}$/.test(n);
 const emailOf=n=>n.toLowerCase()+'@citychaos.game';
+// Firebase needs 6+ characters, so short passwords (4–5) are padded the same way every time
+const fbPass=p=>p.length<6?'cc~'+p+'~cc':p;
+// the "admin" account has unlimited money (the database rules allow it only for that signed-in account)
+const ADMIN_EMAIL='admin@citychaos.game';
+const isAdmin=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email===ADMIN_EMAIL);
 function authError(e){ const c=(e&&e.code)||'';
   if(/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)) return 'Wrong username or password';
   if(/email-already-in-use/.test(c)) return 'That username is already taken';
-  if(/weak-password/.test(c)) return 'Password must be at least 6 characters';
+  if(/weak-password/.test(c)) return 'Password must be at least 4 characters';
   if(/too-many-requests/.test(c)) return 'Too many tries — wait a minute and try again';
   if(/network/.test(c)) return 'No internet connection to the game server';
   return 'Could not connect ('+(c||e.message||'error')+')'; }
@@ -5392,13 +5397,13 @@ function accMsg(t,cls=''){ const m=$('#accMsg'); m.className='acc-msg '+cls; m.i
 async function accDo(register){
   const name=$('#accUser').value.trim(), pass=$('#accPass').value;
   if(!unameOk(name)){ accMsg('Username: 3–16 letters, numbers or _','err'); return; }
-  if(pass.length<6){ accMsg('Password must be at least 6 characters','err'); return; }
+  if(pass.length<4){ accMsg('Password must be at least 4 characters','err'); return; }
   accMsg(register?'Signing you up…':'Logging in…');
   try{
     const {auth,U}=await fbLoad();
     ONLINE.pendingName=name; ONLINE.newAccount=register;
-    if(register) await U.createUserWithEmailAndPassword(auth,emailOf(name),pass);
-    else await U.signInWithEmailAndPassword(auth,emailOf(name),pass);
+    if(register) await U.createUserWithEmailAndPassword(auth,emailOf(name),fbPass(pass));
+    else await U.signInWithEmailAndPassword(auth,emailOf(name),fbPass(pass));
     $('#accPass').value='';
   }catch(e){ accMsg(authError(e),'err'); }
 }
