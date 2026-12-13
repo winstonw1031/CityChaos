@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>CITY CHAOS</title>
 <style>
 *{box-sizing:border-box}
@@ -83,6 +84,7 @@ border-radius:14px;padding:22px 26px;text-align:left}
 #cross:before{left:10px;top:0;width:2px;height:22px}#cross:after{top:10px;left:0;height:2px;width:22px}
 #cross.hit:before,#cross.hit:after{background:#ff3b3b}
 #reload{position:absolute;left:50%;top:calc(50% + 26px);transform:translateX(-50%);font-size:13px;font-weight:800;letter-spacing:2px;display:none}
+@media (max-height:560px){ #menu h1{font-size:42px;margin:2px 0} #menu .sub{margin:2px 0} #menuKeys{display:none} #accbox{padding:8px 12px!important;margin:6px auto!important} }
 #flash{position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 40%,#d00 120%);opacity:0;pointer-events:none;transition:opacity .25s;z-index:4}
 </style>
 </head>
@@ -90,9 +92,10 @@ border-radius:14px;padding:22px 26px;text-align:left}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v3.5 · REAL WORLD</span></div>
+  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v3.7 · MOBILE</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
-  <div style="margin:4px 0 18px"><button id="start">START GAME</button></div>
+  <div id="askdev" style="margin:4px 0 6px;font:bold 15px Arial;letter-spacing:2px;color:#ffffffcc;display:none">ARE YOU ON A COMPUTER OR A PHONE / iPAD?</div>
+  <div style="margin:4px 0 18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="start">START GAME</button><button id="startMobile" style="display:none">📱 MOBILE</button></div>
   <div class="sub" style="font-size:13px;margin-top:-6px">Earn cash, buy guns, run quests at the yellow beams — and survive 5 stars.</div>
   <div class="keys" id="menuKeys"></div>
 </div>
@@ -1599,7 +1602,9 @@ async function loadModels(){
   btn.disabled=true; btn.textContent='LOADING PEOPLE…';
   try{ MODELS=await Promise.race([loadModels(),new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),90000))]); }
   catch(e){ console.warn('Realistic people unavailable, using built-in models:',e); MODELS=null; }
-  btn.disabled=false; btn.textContent='START GAME';
+  btn.disabled=false; btn.textContent='💻 COMPUTER';
+  const mb=document.querySelector('#startMobile'); mb.style.display=''; document.querySelector('#askdev').style.display='block';
+  if(matchMedia('(pointer:coarse)').matches||'ontouchstart' in window){ mb.style.outline='3px solid #ffd23f'; mb.textContent='📱 MOBILE (recommended)'; }
 }
 const _ra=new THREE.Vector3(),_rb=new THREE.Vector3(),_rc=new THREE.Vector3(),_rq=new THREE.Quaternion(),_rq2=new THREE.Quaternion(),_rq3=new THREE.Quaternion();
 function boneHolder(bone,root){ // a child of the bone that cancels its world scale, so attachments are in metres
@@ -2853,12 +2858,13 @@ document.addEventListener('pointerlockerror',()=>{
   if(!everLocked){lockSupported=false;hidePause();}
 });
 document.addEventListener('mousedown',e=>{
+  if(MOB.on) return;
   if(e.target===canvas||!started||isPaused()||shopOpen||imenuOpen||wheelOpen||document.pointerLockElement) return;
   if(e.target.closest&&e.target.closest('button,input,a,#shop,#imenu,#pause,#reqbar,#heistbar,#menu,#accbox')) return;
   lockAgain();
 });
 canvas.addEventListener('mousedown',e=>{
-  if(!started||isPaused()) return;
+  if(!started||isPaused()||MOB.on) return;
   if(!document.pointerLockElement&&lockSupported&&!PAD.show){requestLock(); if(everLocked) return;}
   if(wheelOpen){ dragging=true; return; }
   if(e.button===0) firing=true;
@@ -2873,14 +2879,16 @@ async function goOnlineAsGuest(){
   try{ const {auth,U}=await fbLoad(); if(!auth.currentUser) await U.signInAnonymously(auth); }
   catch(e){ console.warn('guest online failed',e); toast('Could not reach the online server — playing offline','#ffd23f'); }
 }
-$('#start').onclick=()=>{
+function startGame(){
   goOnlineAsGuest();
-  setTimeout(()=>toast('🚁 Press M → Buy helicopter ($20,000) · fly with F, Space/Shift, click to shoot','#9fd8ff'),6000);
+  if(!MOB.on) setTimeout(()=>toast('🚁 Press M → Buy helicopter ($20,000) · fly with F, Space/Shift, click to shoot','#9fd8ff'),6000);
   ui.menu.style.display='none'; ui.hud.style.display='block'; started=true;
-  initAudio(); AC?.resume(); applyTouchUI(); if(!PAD.show) requestLock();
+  initAudio(); AC?.resume(); applyTouchUI(); if(!MOB.on) requestLock();
   setTimeout(()=>{ if(!everLocked) lockSupported=false; },1500);
-  toast('Head to a yellow beam for a quest ★  ·  M = menu & gun shop','#ffd23f');
-};
+  toast(MOB.on?'Left stick = move · drag the screen = look · ☰ = menu & gun shop':'Head to a yellow beam for a quest ★  ·  M = menu & gun shop','#ffd23f');
+}
+$('#start').onclick=()=>{ MOB.on=false; startGame(); };
+$('#startMobile').onclick=()=>{ MOB.on=true; startGame(); };
 $('#resume').onclick=resume;
 ui.pause.addEventListener('mousedown',e=>{ if(e.target===ui.pause) resume(); });
 
@@ -4779,7 +4787,7 @@ function updateHUD(vF){
   setText(ui.wammo,(w.melee?'∞':`${inv.clip[inv.cur]} / ${inv.ammo[inv.cur]}`)+(grenades?`  ·  💣${grenades}`:''));
   ui.cross.style.display=(!v&&(aiming||camMode===3||!w.melee))||(v&&w.car)?'block':'none';
   ui.reload.style.display=reloadT>0?'block':'none';
-  let hint=''; const KC=(VR.on||PAD.active)?'X':'E', KF=(VR.on||PAD.active)?'X':'F';
+  let hint=''; const KC=MOB.on?'USE':(VR.on||PAD.active)?'X':'E', KF=MOB.on?'CAR':(VR.on||PAD.active)?'X':'F';
   if(bustT>0) hint='🚨 COPS ARE ARRESTING YOU — MOVE!';
   else if(interior&&!cutscene){
     const pp=player.obj.position;
@@ -4838,7 +4846,122 @@ const VR={on:false,in:{},starting:false,menu:false,yaw:0,seatYaw:0,aimYaw:0,righ
 const PAD={active:false,show:false,lookBack:false,fire:false};
 const _aimO=new THREE.Vector3();
 function aimRay(o,d){ camera.getWorldPosition(o); camera.getWorldDirection(d); }
-function applyTouchUI(){}
+// =====================================================================
+// MOBILE — touch controls for phones and iPads (chosen on the start screen)
+// left stick = walk / drive / fly · drag anywhere else = look · buttons on the right
+// =====================================================================
+const MOB={on:false,stick:null,look:{},el:null,btns:{}};
+function applyTouchUI(){
+  if(!MOB.on) return;
+  PAD.active=true; lockSupported=false; document.body.classList.add('mobile');
+  try{ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); }catch(e){}
+  try{ const de=document.documentElement; (de.requestFullscreen||de.webkitRequestFullscreen)?.call(de,{navigationUI:'hide'})?.catch?.(()=>{}); screen.orientation?.lock?.('landscape')?.catch?.(()=>{}); }catch(e){}
+  buildMobileUI();
+}
+function mobKey(code,down){ dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,key:code.replace(/^Key|^Digit/,'').toLowerCase(),bubbles:true})); }
+function buildMobileUI(){
+  if(MOB.el) { MOB.el.style.display='block'; return; }
+  const st=document.createElement('style'); st.textContent=`
+body.mobile{touch-action:none;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+body.mobile #mapwrap{left:10px;bottom:auto;top:44px;transform:scale(.62);transform-origin:left top}
+body.mobile #mapwrap.big{transform:scale(1.4)}
+body.mobile #loc{left:12px;bottom:auto;top:178px;font-size:11px;max-width:46vw}
+body.mobile #mode{font-size:10px;top:10px;left:12px;letter-spacing:1px;max-width:70vw}
+body.mobile #hint{bottom:auto;top:52px;font-size:13px;white-space:normal;max-width:60vw;text-align:center}
+body.mobile #imenu{left:50%;transform:translateX(-50%);top:6vh;max-height:86vh;overflow:auto;width:min(340px,90vw)}
+body.mobile #imenu .it{padding:13px 14px}
+body.mobile #heistbar{min-width:0;font-size:11px;padding:6px 10px;top:4px}
+body.mobile #heistbar .ht{font-size:14px}
+body.mobile #heistbar button{padding:6px 10px;font-size:12px}
+#mob{position:fixed;inset:0;z-index:7;pointer-events:none;font:bold 12px Arial;color:#fff}
+#mob .stickzone{position:absolute;left:0;bottom:0;width:42vw;height:58vh;pointer-events:auto}
+#mob .base{position:absolute;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;background:#ffffff1c;border:2px solid #ffffff55;display:none}
+#mob .knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:#ffffffaa;box-shadow:0 2px 8px #0008}
+#mob .ghost{position:absolute;left:84px;bottom:84px;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;border:2px dashed #ffffff40;display:grid;place-items:center;color:#ffffff70;font-size:11px}
+#mob .b{position:absolute;pointer-events:auto;border-radius:50%;background:#0a1014aa;border:2px solid #ffffff66;display:grid;place-items:center;text-align:center;line-height:1.05;box-shadow:0 2px 6px #0007}
+#mob .b.on{background:#ffd23fcc;color:#111;border-color:#fff}
+#mob .b small{display:block;font-size:9px;font-weight:normal;opacity:.85}
+#mob .fire{width:92px;height:92px;right:34px;bottom:44px;font-size:15px;background:#c0262699}
+#mob .top{border-radius:10px;width:44px;height:38px;top:8px;font-size:16px}`;
+  document.head.appendChild(st);
+  const el=document.createElement('div'); el.id='mob'; MOB.el=el; document.body.appendChild(el);
+  el.innerHTML='<div class="stickzone"><div class="ghost">MOVE</div><div class="base"><div class="knob"></div></div></div>';
+  // buttons: [id, label, x from right, y from bottom, size, action]
+  const B=[
+    ['fire','FIRE',34,44,92],
+    ['aim','AIM',140,30,58],['jump','JUMP',146,104,58],['use','USE',96,154,58],['car','CAR',30,154,58],
+    ['reload','RELOAD',200,50,52],['run','RUN',206,124,52],['wep','WEAPON',150,190,52],['q','COVER',204,196,52],
+  ];
+  for(const [id,label,x,y,sz] of B){ const b=document.createElement('div'); b.className='b '+id; b._pos=[x,y,sz]; b.innerHTML=label; el.appendChild(b); MOB.btns[id]=b; }
+  const T=[['menu','☰',-100],['pause','❚❚',-50],['cam','🎥',0],['map','🗺️',50]];
+  for(const [id,label,x] of T){ const b=document.createElement('div'); b.className='b top'; b.style.left=`calc(50% + ${x-22}px)`; b.textContent=label; el.appendChild(b); MOB.btns[id]=b; }
+  const layout=()=>{ const k=Math.max(.68,Math.min(1.25,innerHeight/470));
+    for(const id in MOB.btns){ const b=MOB.btns[id]; if(!b._pos) continue; const [x,y,sz]=b._pos;
+      b.style.cssText=`right:${x*k}px;bottom:${y*k}px;width:${sz*k}px;height:${sz*k}px;font-size:${(sz>80?15:11)*Math.min(1,k+.1)}px`; } };
+  layout(); addEventListener('resize',layout);
+  // ---- joystick
+  const zone=el.querySelector('.stickzone'), base=el.querySelector('.base'), knob=el.querySelector('.knob'), ghost=el.querySelector('.ghost');
+  const R=56;
+  zone.addEventListener('touchstart',e=>{ e.preventDefault(); if(MOB.stick) return; const t=e.changedTouches[0];
+    MOB.stick={id:t.identifier,x:t.clientX,y:t.clientY}; { const zr=zone.getBoundingClientRect(); base.style.left=(t.clientX-zr.left)+'px'; base.style.top=(t.clientY-zr.top)+'px'; } base.style.display='block'; ghost.style.display='none'; setStick(0,0); },{passive:false});
+  const stickMove=e=>{ if(!MOB.stick) return; for(const t of e.changedTouches) if(t.identifier===MOB.stick.id){ e.preventDefault();
+      let dx=t.clientX-MOB.stick.x, dy=t.clientY-MOB.stick.y; const d=Math.hypot(dx,dy); if(d>R){ dx*=R/d; dy*=R/d; }
+      knob.style.transform=`translate(${dx}px,${dy}px)`; setStick(dx/R,dy/R); } };
+  const stickEnd=e=>{ if(!MOB.stick) return; for(const t of e.changedTouches) if(t.identifier===MOB.stick.id){ MOB.stick=null; base.style.display='none'; ghost.style.display='grid'; knob.style.transform=''; setStick(0,0); } };
+  zone.addEventListener('touchmove',stickMove,{passive:false}); zone.addEventListener('touchend',stickEnd); zone.addEventListener('touchcancel',stickEnd);
+  // ---- buttons
+  const hold=(id,down,up)=>{ const b=MOB.btns[id];
+    b.addEventListener('touchstart',e=>{ e.preventDefault(); b.classList.add('on'); down(e); if(id==='fire') startLook(e.changedTouches[0]); },{passive:false});
+    const end=e=>{ e.preventDefault(); b.classList.remove('on'); up&&up(e); if(id==='fire') for(const t of e.changedTouches) endLook(t); };
+    b.addEventListener('touchend',end,{passive:false}); b.addEventListener('touchcancel',end,{passive:false});
+    if(id==='fire') b.addEventListener('touchmove',e=>{ e.preventDefault(); },{passive:false}); };
+  hold('fire',()=>{ firing=true; },()=>{ firing=false; });
+  hold('aim',()=>{ aiming=!aiming; MOB.btns.aim.classList.toggle('on',aiming); setTimeout(()=>MOB.btns.aim.classList.toggle('on',aiming),0); });
+  hold('jump',()=>{ keys.Space=true; mobKey('Space',true); },()=>{ keys.Space=false; mobKey('Space',false); });
+  hold('run',()=>{ keys.ShiftLeft=true; },()=>{ keys.ShiftLeft=false; });
+  hold('use',()=>{ if(player.vehicle) keys.KeyE=true; else mobKey('KeyE',true); },()=>{ keys.KeyE=false; mobKey('KeyE',false); });
+  hold('car',()=>mobKey('KeyF',true),()=>mobKey('KeyF',false));
+  hold('reload',()=>mobKey('KeyR',true),()=>mobKey('KeyR',false));
+  hold('wep',()=>{ if(!isPaused()) cycleWeapon(1); });
+  hold('q',()=>{ if(JET.inside) keys.KeyQ=true; else mobKey('KeyQ',true); },()=>{ keys.KeyQ=false; mobKey('KeyQ',false); });
+  hold('menu',()=>{ if(imenuOpen) closeIMenu(); else if(!isPaused()) openIMenu(); });
+  hold('pause',()=>{ if(menuPaused) resume(); else { showPause(); pausedAt=performance.now(); } });
+  hold('cam',()=>{ if(!isPaused()) cycleCam(); });
+  hold('map',()=>$('#mapwrap').classList.toggle('big'));
+  // ---- look: drag anywhere that isn't a control
+  const uiTarget=t=>t&&t.closest&&t.closest('#mob .b,#mob .stickzone,button,input,a,#shop,#imenu,#pause,#menu,#heistbar,#reqbar,#accbox,#wheel');
+  document.addEventListener('touchstart',e=>{ if(!started||uiTarget(e.target)) return; e.preventDefault(); for(const t of e.changedTouches) startLook(t); },{passive:false});
+  document.addEventListener('touchmove',e=>{ let used=false; for(const t of e.changedTouches) if(MOB.look[t.identifier]){ moveLook(t); used=true; } if(used&&!e.target.closest?.('#mob .b')) e.preventDefault(); },{passive:false});
+  const ce=e=>{ for(const t of e.changedTouches) endLook(t); };
+  document.addEventListener('touchend',ce); document.addEventListener('touchcancel',ce);
+  // tap a menu row to pick it (also works with a mouse)
+  $('#imItems').addEventListener('click',e=>{ const rows=[...$('#imItems').children], i=rows.indexOf(e.target.closest('.it')); if(i<0) return; imenuIdx=i; const it=imenuItems(); it[i]&&it[i].f(); });
+}
+function setStick(x,y){ // x right, y down, each −1..1
+  VR.in.lx=x; VR.in.ly=y;
+  const flying=PH.inside||JET.inside||PARA.on||RIDE.on;
+  keys.KeyW=flying&&y<-.3; keys.KeyS=flying&&y>.3; keys.KeyA=flying&&x<-.3; keys.KeyD=flying&&x>.3;
+  keys.Sprint=!flying&&!player.vehicle&&Math.hypot(x,y)>.95;   // push the stick all the way to run
+}
+function startLook(t){ MOB.look[t.identifier]={x:t.clientX,y:t.clientY}; }
+function moveLook(t){ const L=MOB.look[t.identifier]; if(!L||isPaused()) return;
+  const dx=t.clientX-L.x, dy=t.clientY-L.y; L.x=t.clientX; L.y=t.clientY;
+  const sens=camera.fov/68*1.9;
+  camYaw-=dx*.0025*sens; if(camYaw>Math.PI) camYaw-=Math.PI*2; else if(camYaw<-Math.PI) camYaw+=Math.PI*2;
+  camPitch=clamp(camPitch+dy*.002*sens,-1.25,1.2); lastMouse=gameTime; }
+function endLook(t){ delete MOB.look[t.identifier]; }
+// button labels follow what you're doing (in a car, heli, jet…)
+function updateMobileUI(){
+  if(!MOB.on||!MOB.el) return; const B=MOB.btns, v=player.vehicle;
+  const set=(id,txt)=>{ if(B[id]._t!==txt){ B[id].innerHTML=txt; B[id]._t=txt; } };
+  set('use',JET.inside?'☢️<small>NUKE</small>':v?'HORN':'USE');
+  set('car',JET.inside||PH.inside?'EXIT':v?'EXIT':'CAR');
+  set('jump',PH.inside?'UP':JET.inside?'BOOST':v?'BRAKE':'JUMP');
+  set('run',PH.inside?'DOWN':'RUN');
+  set('q',JET.inside?'🚀<small>MISSILE</small>':'COVER');
+  set('fire',JET.inside||PH.inside?'FIRE':v?'FIRE':'FIRE');
+  MOB.el.style.display=(started&&!cutscene)?'block':'none';
+}
 // =====================================================================
 // ONLINE BANK HEISTS
 // Every few minutes the robbery server opens. Everyone who joins meets at the
@@ -5248,7 +5371,7 @@ accBox.innerHTML=`<div class="acc-in"><div class="acc-t">LOG IN or SIGN UP</div>
   <input id="accUser" placeholder="Username" maxlength="16" autocomplete="username">
   <input id="accPass" type="password" placeholder="Password" maxlength="64" autocomplete="current-password">
   <div><button id="accLogin">LOG IN</button><button id="accReg">SIGN UP</button></div>
-  <div class="acc-msg" id="accMsg">New here? Type a username + password and press <b>SIGN UP</b>.<br>Already have an account? Press <b>LOG IN</b>.<br><span style="color:#aaa">No account? Just press START GAME — you still play online as a guest.</span></div></div>
+  <div class="acc-msg" id="accMsg">New here? Type a username + password and press <b>SIGN UP</b>.<br>Already have an account? Press <b>LOG IN</b>.<br><span style="color:#aaa">No account? Just pick COMPUTER or MOBILE above — you still play online as a guest.</span></div></div>
   <div class="acc-out" style="display:none"><div class="acc-t">ONLINE</div><div id="accWho"></div><button id="accOut">LOG OUT</button></div>`;
 const accStyle=document.createElement('style'); accStyle.textContent=`
 #accbox{margin:0 auto 14px;width:340px;background:#0008;border:1px solid #ffffff33;border-radius:12px;padding:12px 14px;font:13px Arial;color:#fff;text-align:center}
@@ -5262,7 +5385,7 @@ const accStyle=document.createElement('style'); accStyle.textContent=`
 #reqbar .ya{background:#33d17a} #reqbar .no{background:#555;color:#fff}
 #onlinebadge{position:fixed;top:8px;right:12px;z-index:7;font:bold 12px Arial;color:#7ef0a0;background:#0008;padding:4px 9px;border-radius:8px;display:none}`;
 document.head.appendChild(accStyle);
-document.querySelector('#start').parentNode.before(accBox);
+document.querySelector('#start').parentNode.after(accBox);
 const reqBar=document.createElement('div'); reqBar.id='reqbar'; document.body.appendChild(reqBar);
 const badge=document.createElement('div'); badge.id='onlinebadge'; document.body.appendChild(badge);
 function accMsg(t,cls=''){ const m=$('#accMsg'); m.className='acc-msg '+cls; m.innerHTML=t; }
@@ -6562,7 +6685,7 @@ function update(dt){
   else fireLatch=false;
   let vF=0;
   if(player.vehicle) vF=updatePlayerCar(player.vehicle,dt); else if(PH.inside) updatePlayerHeli(dt); else if(JET.inside) updateJet(dt); else if(PARA.on) updatePara(dt); else if(RIDE.on) updateRide(dt); else updatePlayerFoot(dt);
-  updateJetIdle(dt); updateNuke(dt); updateAirport(dt); trafficLaw(dt);
+  updateJetIdle(dt); updateNuke(dt); updateMobileUI(); updateAirport(dt); trafficLaw(dt);
   if(!cutscene&&player.health<player.maxHealth&&gameTime-player.lastHurt>5) player.health=Math.min(player.maxHealth,player.health+4*dt);
   for(const v of vehicles) if(v.mode!=='hidden'&&v!==player.vehicle) updateAIVehicle(v,dt);
   for(const v of vehicles) if(v.mode!=='hidden'&&v.mode!=='lane') collideVehicleWorld(v);
@@ -6626,7 +6749,7 @@ addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
-window.__game={camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
+window.__game={MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
   addHeat,toggleVehicle,buy,equip,tryFire,get quest(){return quest},openShop,closeShop,setAim:a=>{aiming=a},setYaw:(y,p)=>{camYaw=y;camPitch=p},raycastAll,camera,setDay:t=>{dayT=t},DOORS,STAFF,enterBuilding,exitBuilding,get interior(){return interior},get rob(){return rob},interiorUse,setYawOnly:y=>{camYaw=y},pedReact,VR,PAD,renderer,hurtPlayer,get DEAL(){return DEAL},punch,get CJ(){return CJ},CAR_TYPES,createVehicle,placeParked,carGeo,get camMode(){return camMode},get cover(){return cover},get stealth(){return stealth},get grenades(){return grenades},set grenades(n){grenades=n},special,get wheelOpen(){return wheelOpen},get imenuOpen(){return imenuOpen},get lightsMode(){return lightsMode},get duck(){return duck},get aiming(){return aiming},get camYaw(){return camYaw}};
 </script>
 </body>
