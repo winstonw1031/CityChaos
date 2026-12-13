@@ -22,7 +22,7 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 - **Everyone online, always** (ages 13+ on citychaos.shifu.studio) — no account needed: press START and you join the shared world as a guest. See and fight every other real player; kills pay $250
 - **Helicopters**: buy one for $20,000 in the M menu, fly it (Space/Shift up/down) with a nose gun; other players press F to request a ride, and riders get a rocket launcher
 - **LAX airport** southwest of downtown, laid out like the real one: 4 runways (6L/24R, 6R/24L, 7L/25R, 7R/25L), Terminals 1–8 around the horseshoe, Tom Bradley International, the Theme Building, the control tower, the glowing Gateway pylons and the LAX letters on Century Blvd, parked airliners and planes taking off. Drive there down Sepulveda/Century Blvd or take a $48 rideshare from the M menu
-- **Fighter jets**: step on the green ring at the LAX Jet Hangar and press E ($8,500 per flight for fuel, maintenance and missiles). W/S throttle, Space afterburner, the mouse steers, pull up past 150 km/h to take off; left click = cannon, right click or Q = homing missiles (lock on to police helicopters, cop cars, SWAT and other players), F = eject with a parachute. Other online players see your jet and can shoot it down
+- **Fighter jets** (modeled on the F-22 Raptor at real size — diamond wings, canted twin tails, gold canopy, panel lines and two-tone grey paint; ailerons, flaperons, stabilators, rudders and thrust-vectoring nozzles move as you fly, the landing gear retracts, afterburner shock diamonds, wingtip vapour in hard turns, contrails up high, navigation lights and strobe): step on the green ring at the LAX Jet Hangar and press E ($8,500 per flight for fuel, maintenance and missiles). W/S throttle, Space afterburner, the mouse steers, pull up past 150 km/h to take off; left click = cannon, right click or Q = homing missiles (lock on to police helicopters, cop cars, SWAT and other players), E = drop a nuke (destroys everything within 150 m — including you if you're too close; 30 s to re-arm), F = eject with a parachute. Other online players see your jet and can shoot it down
 - **Real-world logic**:
   - *Physics*: real gravity (9.81 m/s²) and a ~1 m jump; falls over ~3 m hurt and big falls can kill; hard crashes injure the driver; bullets lose damage at long range; police can barely hit a fast jet in the air
   - *Police*: cops who see you run a red light or speed (130+ km/h) come after you; firing from a fighter jet triggers a 4-star response; you can't be arrested while flying; busted = bail ($1,000 per star) and the gun you were holding is confiscated; wasted = a hospital bill
@@ -65,7 +65,7 @@ The same list is on the start menu and in the help panel (Esc).
 | F (near a helicopter) | Fly it / ask for a ride |
 | Space / Shift | Helicopter up / down |
 | Y / U | Accept / decline ride & alliance requests |
-| **In a jet** | W/S throttle · Space afterburner · mouse steer · A/D roll · click cannon · right click / Q missile · F eject |
+| **In a jet** | W/S throttle · Space afterburner · mouse steer · A/D roll · click cannon · right click / Q missile · **E nuke** · F eject |
 | Esc / P | Help panel (frees the mouse) — press again to go back |
 
 ## Credits

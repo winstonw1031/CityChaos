@@ -2722,6 +2722,7 @@ function vehicleKey(){
 function contextKey(){
   if(cutscene) return;
   if(interior){ interiorUse(); return; }
+  if(JET.inside){ dropNuke(); return; }
   if(PARA.on) return;
   if(nearJetPad()){ useJetPad(); return; }
   const dr=nearDoor(); if(dr){ cover=null; enterBuilding(dr); }
@@ -4768,7 +4769,7 @@ function updateHUD(vF){
   const v=player.vehicle, w=WEAPONS[inv.cur];
   { const fp=focusPos(), L3=streetAt(fp.x,fp.z); setText(locLm,interior?'🏢 Inside: '+interior.door.name:L3.lm?'📍 '+L3.lm:''); setText(locSt,`${L3.street}  ·  ${L3.dist}, Los Angeles`); }
   setText(ui.cash,'$'+Math.floor(cash).toLocaleString());
-  setText(ui.mode,JET.inside?`FIGHTER JET · ${Math.round(JET.speed*3.6)} km/h · ALT ${Math.round(JET.alt)} m · THR ${Math.round(JET.throttle*100)}%${JET.boost?' · AFTERBURNER':''} · 🚀 ${JET.missiles} · ${Math.max(0,Math.round(JET.health/5))}%`+(JET.lock?' · 🎯 LOCKED':''):(v?(v.police?'DRIVING · POLICE CAR':'DRIVING')+(duck?' · DUCKING':''):(PH.inside?'HELICOPTER · '+Math.max(0,Math.round(PH.health/4))+'% · GUN '+(PH.heat>.9?'HOT':'READY'):RIDE.on?'RIDING · ROCKET SEAT':cover?'IN COVER':stealth?'STEALTH':'ON FOOT'))+(special.on?' · SLOW-MO':''));
+  setText(ui.mode,JET.inside?`FIGHTER JET · ${Math.round(JET.speed*3.6)} km/h · ALT ${Math.round(JET.alt)} m · THR ${Math.round(JET.throttle*100)}%${JET.boost?' · AFTERBURNER':''} · 🚀 ${JET.missiles} · ☢️ ${NUKE.cd>0?Math.ceil(NUKE.cd)+'s':'READY (E)'} · ${Math.max(0,Math.round(JET.health/5))}%`+(JET.lock?' · 🎯 LOCKED':''):(v?(v.police?'DRIVING · POLICE CAR':'DRIVING')+(duck?' · DUCKING':''):(PH.inside?'HELICOPTER · '+Math.max(0,Math.round(PH.health/4))+'% · GUN '+(PH.heat>.9?'HOT':'READY'):RIDE.on?'RIDING · ROCKET SEAT':cover?'IN COVER':stealth?'STEALTH':'ON FOOT'))+(special.on?' · SLOW-MO':''));
   $('#specbar i').style.width=special.meter+'%';
   ui.hp.style.width=(player.health/player.maxHealth*100)+'%';
   ui.armor.style.width=armor+'%';
@@ -6110,34 +6111,161 @@ mergeCarBody(APT);
 // FIGHTER JETS — spawn one free at the LAX Jet Hangar pad (E), fly with the mouse,
 // cannon (left click) + homing missiles (right click / Q). F = get out / eject.
 // =====================================================================
-function makeJetModel(col=0x5d6670){
+// F-22 Raptor–style fighter, real proportions (18.9 m long, 13.6 m span, 5.1 m tall), nose = +z
+function loftGeo(st){ // stations: [z, halfWidth(chine), top, bottom, chineY]
+  const pos=[], idx=[];
+  const prof=[[0,1],[.18,.995],[.36,.97],[.55,.9],[.72,.76],[.87,.52],[.97,.22],[1,0],[.94,-.3],[.8,-.58],[.6,-.8],[.36,-.94],[.16,-.99],[0,-1]];
+  const ring=([z,w,t,b,cy=0])=>{ const half=prof.map(([u,v])=>[u*w,(v>0?v*t:v*b)+cy*(1-Math.abs(v))]); const full=[...half,...half.slice(1,-1).reverse().map(([x,y])=>[-x,y])]; return full.map(([x,y])=>[x,y,z]); };
+  const R=st.map(ring), M=R[0].length;
+  R.forEach(r=>r.forEach(p=>pos.push(...p)));
+  for(let i=0;i<R.length-1;i++) for(let j=0;j<M;j++){ const a=i*M+j, b=i*M+(j+1)%M, c=(i+1)*M+j, d=(i+1)*M+(j+1)%M; idx.push(a,c,b, b,c,d); }
+  const last=(R.length-1)*M, ci=pos.length/3; const zl=st[st.length-1][0]; pos.push(0,0,zl); for(let j=0;j<M;j++) idx.push(last+j,last+(j+1)%M,ci);
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function plateGeo(pts,th){ // flat panel from (x,z) outline, thickness th
+  const sh=new THREE.Shape(); sh.moveTo(pts[0][0],pts[0][1]); for(const p of pts.slice(1)) sh.lineTo(p[0],p[1]); sh.closePath();
+  const g=new THREE.ExtrudeGeometry(sh,{depth:th,bevelEnabled:true,bevelThickness:th*.4,bevelSize:Math.min(.06,th*.5),bevelSegments:2}); g.rotateX(Math.PI/2); g.translate(0,th/2,0); return g;
+}
+function topUV(geo,ox=0,oz=0){ // project the skin texture from above (x: -7..7, z: -10..10)
+  const p=geo.attributes.position, uv=new Float32Array(p.count*2);
+  for(let i=0;i<p.count;i++){ uv[i*2]=(p.getX(i)+ox+7)/14; uv[i*2+1]=(p.getZ(i)+oz+10)/20; }
+  geo.setAttribute('uv',new THREE.BufferAttribute(uv,2)); return geo;
+}
+let _jetSkin=null;
+function jetSkinTex(){ // two-tone Raptor greys, panel lines with sawtooth edges, rivets, walkway & stencils
+  if(_jetSkin) return _jetSkin;
+  const S=1024, X=x=>(x+7)/14*S, Z=z=>S-(z+10)/20*S;
+  _jetSkin=ctex(S,S,(c)=>{
+    c.fillStyle='#8f969d'; c.fillRect(0,0,S,S);
+    // soft darker camouflage patches (mirror-symmetric)
+    const patch=(pts,col)=>{ for(const s of [1,-1]){ c.beginPath(); pts.forEach(([x,z],i)=>i?c.lineTo(X(s*x),Z(z)):c.moveTo(X(s*x),Z(z))); c.closePath(); c.fillStyle=col; c.filter='blur(6px)'; c.fill(); c.filter='none'; } };
+    patch([[.4,6],[1.2,3.5],[2.4,.6],[1.5,-1.5],[.3,1]],'#7c848c'); patch([[3,-1],[5.6,-2.6],[6.2,-4],[4.4,-4.4],[2.6,-3]],'#7a828a');
+    patch([[.9,-4],[2.4,-5],[2.2,-8.6],[.6,-9]],'#80888f'); patch([[0,8.6],[.5,7.4],[0,6.6]],'#7f878e');
+    for(let i=0;i<7000;i++){ c.fillStyle=`rgba(${Math.random()<.5?255:0},${Math.random()<.5?255:0},${Math.random()<.5?255:0},.035)`; c.fillRect(Math.random()*S,Math.random()*S,2,2); }  // grime
+    // panel lines
+    c.strokeStyle='rgba(40,44,48,.45)'; c.lineWidth=1.4;
+    const line=(pts)=>{ for(const s of [1,-1]){ c.beginPath(); pts.forEach(([x,z],i)=>i?c.lineTo(X(s*x),Z(z)):c.moveTo(X(s*x),Z(z))); c.stroke(); } };
+    const saw=(x0,z0,x1,z1,n)=>{ const pts=[]; for(let i=0;i<=n;i++){ const t=i/n, x=x0+(x1-x0)*t, z=z0+(z1-z0)*t; pts.push([x+(i%2?.12:0),z+(i%2?.12:0)]); } line(pts); };
+    for(const z of [7.6,5.9,3.2,.6,-2.2,-4.8,-7.2]) line([[0,z],[2.4,z-.15]]);
+    line([[.35,9],[.35,-9]]); line([[1.25,4],[1.6,-8.8]]);
+    saw(1.8,1.6,5.8,-2.6,14); saw(2.2,-1.5,6.4,-3.9,12); saw(1.8,-3.4,4.2,-4.5,8);
+    line([[6.72,-3.62],[4.2,-4.55],[1.6,-5.65]]); line([[1.3,-7.6],[4.5,-7.7]]);                // control-surface hinge lines
+    c.fillStyle='rgba(30,34,38,.35)'; for(let z=-9;z<9;z+=.22) for(const x of [.35,1.25,2.4]) for(const s of [1,-1]) c.fillRect(X(s*x)-1,Z(z)-1,2,2);  // rivets
+    // walkway + refuelling-door outline + stencils
+    c.strokeStyle='rgba(30,30,30,.4)'; c.setLineDash([6,4]); c.strokeRect(X(-.45),Z(1.2),X(.45)-X(-.45),Z(-.6)-Z(1.2)); c.setLineDash([]);
+    c.fillStyle='rgba(40,40,40,.55)'; c.font='bold 13px Arial'; c.textAlign='center';
+    for(const s of [1,-1]){ c.fillText('NO STEP',X(s*3.6),Z(-1.4)); c.fillText('NO STEP',X(s*2.6),Z(-7.9)); }
+    c.fillStyle='rgba(200,40,40,.5)'; c.fillRect(X(-.1),Z(-.1),X(.1)-X(-.1),Z(-.5)-Z(-.1));
+  });
+  _jetSkin.wrapS=_jetSkin.wrapT=THREE.ClampToEdgeWrapping; _jetSkin.anisotropy=8; return _jetSkin;
+}
+let _roundel=null, _tailCode=null;
+function roundelTex(){ if(_roundel) return _roundel;
+  _roundel=ctex(256,128,(c,W,H)=>{ c.clearRect(0,0,W,H); c.fillStyle='rgba(66,70,76,.85)'; c.fillRect(20,52,216,24); c.fillRect(20,46,216,4); c.fillRect(20,78,216,4);
+    c.beginPath(); c.arc(128,64,44,0,7); c.fill(); c.fillStyle='rgba(176,180,185,.95)';
+    c.beginPath(); for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, r=i%2?16:40; c.lineTo(128+Math.cos(a)*r,64+Math.sin(a)*r); } c.fill(); });
+  _roundel.wrapS=_roundel.wrapT=THREE.ClampToEdgeWrapping; return _roundel; }
+function tailCodeTex(){ if(_tailCode) return _tailCode;
+  _tailCode=ctex(256,256,(c,W,H)=>{ c.clearRect(0,0,W,H); c.fillStyle='rgba(60,64,70,.8)'; c.font='bold 92px Arial'; c.textAlign='center'; c.fillText('AF',128,120);
+    c.font='bold 26px Arial'; c.fillText('04-4080',128,168); c.fillStyle='rgba(60,64,70,.6)'; c.font='18px Arial'; c.fillText('LA',128,200); });
+  _tailCode.wrapS=_tailCode.wrapT=THREE.ClampToEdgeWrapping; return _tailCode; }
+// a control surface hinged along A→B, outline given in airframe (x,z) coords
+function hingedSurface(parent,A,B,pts,th,m,s){
+  const th0=Math.atan2(-(B[1]-A[1]),B[0]-A[0]), cs=Math.cos(-th0), sn=Math.sin(-th0);
+  const loc=pts.map(([x,z])=>{ const dx=x-A[0], dz=z-A[1]; return [dx*cs+dz*sn, -dx*sn+dz*cs]; });
+  const hinge=new THREE.Group(); hinge.position.set(A[0],0,A[1]); hinge.rotation.y=th0;
+  const geo=topUV(plateGeo(loc.map(([x,z])=>[x,z]),th)); // UVs are local, close enough for a small panel
+  const mesh=new THREE.Mesh(geo,m); hinge.add(mesh);
+  const side=new THREE.Group(); side.scale.x=s; side.add(hinge); parent.add(side);
+  return mesh;  // rotate mesh.rotation.x to deflect
+}
+function makeJetModel(col=0x8f969d){
   const g=new THREE.Group(), body=new THREE.Group(); g.add(body);
-  const skin=mat(col,.45,.55,{envMap:envTex,envMapIntensity:.8}), dark=mat(0x23272b,.5,.5), canopyM=mat(0x1a2430,.05,.9,{envMap:envTex,envMapIntensity:2,transparent:true,opacity:.85}), noz=mat(0x3a3a3a,.35,.9);
-  const fus=new THREE.Mesh(new THREE.CylinderGeometry(.95,1.15,10,14),skin); fus.rotation.x=Math.PI/2; body.add(fus);
-  const nose=new THREE.Mesh(new THREE.ConeGeometry(.95,4.2,14),skin); nose.rotation.x=Math.PI/2; nose.position.z=7.1; body.add(nose);
-  const tip=new THREE.Mesh(new THREE.ConeGeometry(.28,1.2,10),dark); tip.rotation.x=Math.PI/2; tip.position.z=9.4; body.add(tip);
-  const can=new THREE.Mesh(new THREE.SphereGeometry(.85,16,10),canopyM); can.scale.set(.8,.75,2.6); can.position.set(0,.85,3.6); body.add(can);
-  for(const s of [-1,1]){                                                     // swept delta wings
-    const sh=new THREE.Shape(); sh.moveTo(0,3); sh.lineTo(s*6.4,-2.6); sh.lineTo(s*6.4,-3.6); sh.lineTo(0,-3.8); sh.closePath();
-    const w=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:.18,bevelEnabled:false}),skin); w.rotation.x=Math.PI/2; w.position.y=-.1; body.add(w);
-    const hs=new THREE.Shape(); hs.moveTo(0,-3.4); hs.lineTo(s*3.2,-5.8); hs.lineTo(s*3.2,-6.4); hs.lineTo(0,-6.2); hs.closePath();
-    const h=new THREE.Mesh(new THREE.ExtrudeGeometry(hs,{depth:.14,bevelEnabled:false}),skin); h.rotation.x=Math.PI/2; h.position.y=0; body.add(h);
-    const fin=new THREE.Mesh(new THREE.BoxGeometry(.16,2.6,2.6),skin); fin.position.set(s*1.1,1.6,-4.4); fin.rotation.set(-.35,0,s*.38); body.add(fin);
-    const inl=new THREE.Mesh(new THREE.BoxGeometry(.7,.9,3.2),dark); inl.position.set(s*1.25,-.35,1.2); body.add(inl);
-    const mis=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,2.6,8).rotateX(Math.PI/2),mat(0xe8e8e8,.4,.3)); mis.position.set(s*4,-.45,-1.4); body.add(mis);
+  const tex=jetSkinTex();
+  const tint=new THREE.Color(col), base=new THREE.Color(0x8f969d); tint.setRGB(Math.min(1,tint.r/base.r),Math.min(1,tint.g/base.g),Math.min(1,tint.b/base.b));
+  const skin=new THREE.MeshStandardMaterial({color:tint,map:tex,roughness:.62,metalness:.28,envMap:envTex,envMapIntensity:.6});
+  const dark=mat(0x1d2024,.6,.4), metal=mat(0x6a6560,.35,.9), noz=mat(0x77716a,.5,.7), edge=mat(0x5d646b,.5,.3);
+  const canopyM=new THREE.MeshPhysicalMaterial({color:0xc89a3c,metalness:.6,roughness:.04,envMap:envTex,envMapIntensity:2.4,transparent:true,opacity:.88,clearcoat:1});
+  // fuselage: sharp chined nose blending into the wide, flat body
+  const fus=new THREE.Mesh(topUV(loftGeo([
+    [9.45,.02,.02,.02],[9.1,.14,.11,.09],[8.5,.33,.25,.19,-.03],[7.7,.52,.4,.29,-.06],[6.7,.74,.58,.39,-.08],[5.6,.92,.75,.48,-.1],[4.6,1.06,.86,.55,-.1],
+    [3.6,1.3,.88,.6,-.1],[2.6,1.75,.82,.68,-.12],[1.6,2.2,.76,.76,-.1],[.4,2.5,.7,.82,-.1],[-1.2,2.58,.66,.86,-.08],[-2.8,2.55,.64,.84,-.06],
+    [-4.4,2.42,.62,.78,-.05],[-6.0,2.15,.58,.68],[-7.2,1.88,.54,.6],[-8.3,1.66,.48,.5],[-9.0,1.56,.44,.46]])),skin);
+  body.add(fus);
+  // dorsal spine behind the canopy
+  const spine=new THREE.Mesh(topUV(loftGeo([[3.0,.05,.05,.05],[2.6,.5,.32,.05],[-1,.62,.26,.05],[-5.5,.5,.16,.05],[-7.5,.3,.06,.05]])),skin); spine.position.y=.62; body.add(spine);
+  // caret intakes either side of the cockpit, raked back
+  for(const s of [-1,1]){
+    const it=new THREE.Mesh(topUV(loftGeo([[3.95,.48,.56,.56],[2.6,.52,.56,.6],[.6,.5,.52,.6],[-1.8,.45,.42,.5]]),s*1.58),skin); it.position.set(s*1.58,-.06,0); it.rotation.z=s*.1; body.add(it);
+    const lip=new THREE.Mesh(new THREE.PlaneGeometry(.9,1.05),dark); lip.position.set(s*1.58,-.08,3.7); lip.rotation.set(0,0,s*.1); lip.material=new THREE.MeshBasicMaterial({color:0x0b0c0d,side:THREE.DoubleSide}); body.add(lip);
+    const bl=new THREE.Mesh(new THREE.PlaneGeometry(.05,1.0),edge); bl.position.set(s*1.1,-.06,3.6); bl.rotation.y=s*.5; body.add(bl);   // boundary-layer gap
   }
-  const nz=new THREE.Mesh(new THREE.CylinderGeometry(.85,.7,1.2,14),noz); nz.rotation.x=Math.PI/2; nz.position.z=-5.5; body.add(nz);
-  for(const [x,z] of [[0,4.6],[-1.4,-.8],[1.4,-.8]]) box(body,x,-1.35,z,.18,1.3,.18,dark);      // landing gear
-  const flame=new THREE.Mesh(new THREE.ConeGeometry(.65,4,12,1,true),new THREE.MeshBasicMaterial({color:0xffa040,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));
-  flame.rotation.x=-Math.PI/2; flame.position.z=-8; body.add(flame);
-  const pilot=new THREE.Mesh(new THREE.SphereGeometry(.32,10,8),mat(0x22262b,.5)); pilot.position.set(0,.95,3.4); body.add(pilot);
-  body.traverse(o=>{ if(o.isMesh){ o.castShadow=true; } });
-  return {g,body,flame,pilot};
+  // canopy: one-piece gold-tinted bubble with a slim frame, pilot + seat inside
+  const can=new THREE.Mesh(new THREE.SphereGeometry(1,32,16,0,Math.PI*2,0,Math.PI/2),canopyM); can.scale.set(.5,.56,2.15); can.position.set(0,.8,4.75); body.add(can);
+  const frame=new THREE.Mesh(new THREE.TorusGeometry(1,.03,6,40,Math.PI),edge); frame.scale.set(.5,.56,1); frame.position.set(0,.8,4.75); frame.rotation.y=Math.PI/2; frame.scale.set(2.15,.56,.5); body.add(frame);
+  const pilot=new THREE.Group();
+  const hel=new THREE.Mesh(new THREE.SphereGeometry(.2,14,10),mat(0x30353a,.35,.3)); hel.position.set(0,1.02,4.35); pilot.add(hel);
+  const visor=new THREE.Mesh(new THREE.SphereGeometry(.205,14,10,-.9,1.8,1.1,.7),mat(0x1a1408,.05,.9)); visor.position.copy(hel.position); visor.rotation.y=Math.PI/2; pilot.add(visor);
+  box(pilot,0,.72,4.2,.44,.42,.36,mat(0x4a5440,.85)); box(pilot,0,.95,3.98,.5,.8,.12,dark);
+  body.add(pilot);
+  // diamond wings (42° leading-edge sweep, forward-swept trailing edge) with moving flaperons/ailerons
+  const wingG=topUV(plateGeo([[1.6,2.6],[6.75,-3.35],[6.72,-3.62],[4.2,-4.55],[1.6,-5.65]],.16));
+  const stabG=topUV(plateGeo([[0,1.2],[3.2,-1.0],[3.25,-1.75],[0,-2.0]],.11));   // all-moving stabilator, pivot at the root
+  const tailG=topUV(plateGeo([[0,-4.9],[0,-7.9],[2.95,-8.15],[2.95,-7.6]],.12));
+  const rudG=plateGeo([[0,0],[0,-.75],[2.6,-.62],[2.6,0]],.1);
+  const S={ail:[],flap:[],stab:[],rud:[],noz:[]};
+  for(const s of [-1,1]){
+    const w=new THREE.Mesh(wingG,skin); w.scale.x=s; w.position.y=-.05; body.add(w);
+    S.ail.push(hingedSurface(body,[4.2,-4.55],[6.72,-3.62],[[4.2,-4.55],[6.72,-3.62],[6.8,-4.3],[4.2,-5.3]],.1,skin,s));
+    S.flap.push(hingedSurface(body,[1.6,-5.65],[4.2,-4.55],[[1.6,-5.65],[4.2,-4.55],[4.2,-5.3],[1.6,-6.4]],.12,skin,s));
+    const sp=new THREE.Group(); sp.position.set(s*1.3,-.08,-7.6); const st=new THREE.Mesh(stabG,skin); st.scale.x=s; sp.add(st); body.add(sp); S.stab.push(sp);
+    const t=new THREE.Mesh(tailG,skin); t.rotation.z=Math.PI/2; t.scale.y=s;
+    const fin=new THREE.Group(); fin.add(t); fin.position.set(s*1.75,.42,0); fin.rotation.z=-s*.47; body.add(fin);
+    const rp=new THREE.Group(); rp.position.set(0,0,-7.9); rp.rotation.z=Math.PI/2; rp.scale.y=s; const rd=new THREE.Mesh(rudG,skin); rd.position.x=.25; rp.add(rd); fin.add(rp); S.rud.push(rp);
+    const code=new THREE.Mesh(new THREE.PlaneGeometry(1.3,1.3),new THREE.MeshStandardMaterial({map:tailCodeTex(),transparent:true,roughness:.6,depthWrite:false,side:THREE.DoubleSide}));
+    code.position.set(s*.08,1.7,-6.9); code.rotation.y=s*Math.PI/2; fin.add(code);
+    const r=new THREE.Mesh(new THREE.PlaneGeometry(2.2,1.1).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({map:roundelTex(),transparent:true,roughness:.6,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+    r.position.set(s*5.0,.17,-3.75); r.rotation.y=s*.55; body.add(r);
+    // 2-D thrust-vectoring nozzles (pitch up/down with the stick)
+    const np=new THREE.Group(); np.position.set(s*.7,-.02,-8.75);
+    const n=new THREE.Mesh(new THREE.BoxGeometry(1.08,.64,1.25),noz); n.position.z=-.6; np.add(n);
+    for(const y of [.33,-.33]){ const flap=new THREE.Mesh(new THREE.BoxGeometry(1.1,.06,.7),skin); flap.position.set(0,y,-1.25); np.add(flap); }
+    const ni=new THREE.Mesh(new THREE.PlaneGeometry(.9,.5),new THREE.MeshBasicMaterial({color:0x2a140a})); ni.position.z=-1.24; ni.rotation.y=Math.PI; np.add(ni); S.noz.push({g:np,inner:ni});
+    body.add(np);
+    // navigation lights
+    const nl=new THREE.Mesh(new THREE.SphereGeometry(.08,8,6),new THREE.MeshBasicMaterial({color:s<0?0xff2020:0x20ff40})); nl.position.set(s*6.78,-.02,-3.5); body.add(nl);
+  }
+  const strobe=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),new THREE.MeshBasicMaterial({color:0xffffff})); strobe.position.set(0,.65,-8.6); body.add(strobe);
+  // landing gear (retracts after take-off)
+  const gear=new THREE.Group(); body.add(gear);
+  for(const [x,z,h] of [[0,6.2,1.55],[-1.55,-1.4,1.45],[1.55,-1.4,1.45]]){ box(gear,x,-.35-h/2,z,.13,h,.13,metal); box(gear,x+(x?-.12*Math.sign(x):0),-.55,z+.3,.07,.7,.07,metal);
+    const wh=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.26,16).rotateZ(Math.PI/2),dark); wh.position.set(x,-.42-h,z); gear.add(wh);
+    const door=new THREE.Mesh(new THREE.BoxGeometry(.04,.75,1.3),skin); door.position.set(x+(x?.3*Math.sign(x):.28),-.7,z); gear.add(door); }
+  // afterburner: twin flames with shock diamonds
+  const fg=[-1,1].map(s=>new THREE.ConeGeometry(.4,4,14,1,true).rotateX(-Math.PI/2).translate(s*.7,-.02,-2));
+  const flame=new THREE.Mesh(mergeGeometries(fg),new THREE.MeshBasicMaterial({color:0xffa040,transparent:true,opacity:.75,blending:THREE.AdditiveBlending,depthWrite:false}));
+  const dg=[]; for(const s of [-1,1]) for(let k=0;k<4;k++) dg.push(new THREE.SphereGeometry(.22-k*.03,10,6).scale(1,1,.5).translate(s*.7,-.02,-.6-k*.75));
+  const diamonds=new THREE.Mesh(mergeGeometries(dg),new THREE.MeshBasicMaterial({color:0xffe6b0,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+  flame.add(diamonds); flame.position.z=-10.0; body.add(flame);
+  body.traverse(o=>{ if(o.isMesh&&o!==flame&&o!==diamonds&&!o.material.transparent){ o.castShadow=true; } });
+  // flying surfaces, gear, lights, nozzle glow
+  const st={gear:1,blink:0};
+  function anim(dt,c){ // c = {roll, pitch, yaw (−1..1 commands), boost, throttle, gearDown}
+    const k=Math.min(1,dt*8);
+    S.ail.forEach((m,i)=>{ const v=(i?1:-1)*c.roll*.38; m.rotation.x+=(v-m.rotation.x)*k; });
+    S.flap.forEach((m,i)=>{ const v=(i?1:-1)*c.roll*.22+(c.gearDown?.35:0); m.rotation.x+=(v-m.rotation.x)*k; });
+    S.stab.forEach((p,i)=>{ const v=-c.pitch*.35+(i?-1:1)*c.roll*.12; p.rotation.x+=(v-p.rotation.x)*k; });
+    S.rud.forEach(p=>{ p.rotation.y+=((c.yaw*.4)-p.rotation.y)*k; });
+    S.noz.forEach(n=>{ n.g.rotation.x+=((-c.pitch*.3)-n.g.rotation.x)*k; n.inner.material.color.setRGB(.17+c.throttle*.6+(c.boost?.4:0),.08+c.throttle*.25,.04); });
+    st.gear+=((c.gearDown?1:0)-st.gear)*Math.min(1,dt*1.5); gear.scale.y=Math.max(.02,st.gear); gear.visible=st.gear>.05;
+    st.blink+=dt; strobe.visible=(st.blink%1.2)<.08; diamonds.visible=!!c.boost;
+  }
+  return {g,body,flame,pilot,anim,S};
 }
 const JET={spawned:false,inside:false,m:null,g:null,pos:new THREE.Vector3(),fwd:new THREE.Vector3(0,0,1),yaw:0,pitch:0,roll:0,speed:0,throttle:0,
   grounded:true,health:500,gunCD:0,misCD:0,missiles:8,misReload:0,lock:null,lockT:0,ghost:false,alt:0,boost:false,warnT:0};
 const PARA={on:false,canopy:null};
-const JET_GEAR=1.75;
+const JET_GEAR=1.95;
 function spawnJet(){
   if(!JET.m){ JET.m=makeJetModel(); JET.g=JET.m.g; scene.add(JET.g); JET.pos=JET.g.position; }
   JET.pos.set(JET_PAD.x,JET_GEAR,JET_PAD.z); JET.yaw=0; JET.pitch=0; JET.roll=0; JET.speed=0; JET.throttle=0;   // nose south, toward runway 25R
@@ -6147,7 +6275,7 @@ function spawnJet(){
 function enterJet(){
   if(player.vehicle||PH.inside||RIDE.on) return;
   JET.inside=true; player.obj.visible=false; camYaw=JET.yaw;
-  toast('✈️ JET: W/S throttle · Space afterburner · mouse steers · A/D roll · past 150 km/h pull UP to take off · click = cannon · right click / Q = missile · F = eject','#7ef0a0');
+  toast('✈️ JET: W/S throttle · Space afterburner · mouse steers · A/D roll · past 150 km/h pull UP to take off · click = cannon · right click / Q = missile · E = NUKE · F = eject','#7ef0a0');
 }
 function leaveJet(){
   JET.inside=false; player.obj.visible=true;
@@ -6291,7 +6419,12 @@ function updateJet(dt){
   if(P.grounded){ P.pos.y=gnd; if(gnd>JET_GEAR+.5&&P.speed>15){ jetCrash(pilot?'Crashed!':null); return; } }
   P.alt=P.pos.y-gy;
   const g=P.g; g.rotation.order='YXZ'; g.rotation.set(-P.pitch,P.yaw,P.roll);
-  P.m.flame.visible=P.speed>3; P.m.flame.scale.set(1,(P.boost?1.8:.4+P.throttle*.7)*(1+Math.random()*.15),1);
+  P.m.flame.visible=P.speed>3&&(P.boost||P.throttle>.55); P.m.flame.scale.set(1,1,(P.boost?1.8:.3+P.throttle*.6)*(1+Math.random()*.15));
+  P.m.flame.material.opacity=P.boost?.8:.35;
+  P.m.anim(dt,{roll:pilot?roll+clamp(-turn*1.5,-1,1)*(P.grounded?0:1):0,pitch:P.grounded?0:clamp((wantPitch-P.pitch)*2.5,-1,1),yaw:clamp(turn*2,-1,1),boost:P.boost,throttle:P.throttle,gearDown:P.grounded||(P.alt<40&&P.speed<75)});
+  // wingtip vapour in hard turns, contrails up high
+  if(!P.grounded&&P.speed>60&&(Math.abs(P.roll)>.6||Math.abs(wantPitch-P.pitch)>.35)||P.alt>450){ g.updateMatrixWorld(true);
+    for(const s of [-1,1]){ _v1.set(s*6.75,0,-3.9).applyMatrix4(g.matrixWorld); emit(_v1.x,_v1.y,_v1.z,0,0,0,0xffffff,P.alt>450?.7:.35,P.alt>450?3:.5,P.alt>450?2.2:1,0,.6); } }
   P.m.flame.material.color.setHex(P.boost?0x9fc8ff:0xffa040); P.m.pilot.visible=pilot;
   if(!pilot) return;
   player.obj.position.copy(P.pos); player.vel.set(P.fwd.x*P.speed,0,P.fwd.z*P.speed);
@@ -6327,6 +6460,72 @@ function jetCam(dt){
   const fov=70+Math.min(16,JET.speed*.08)+(JET.boost?6:0);
   if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*5);camera.updateProjectionMatrix();}
 }
+// ---------- NUKE (E in the jet): falls from the jet, one blast wipes out everything within ~150 m ----------
+const NUKE={cd:0,bombs:[],R:150,fx:[]};
+function dropNuke(){
+  if(!JET.inside) return;
+  if(NUKE.cd>0){ toast(`☢️ Nuke re-arming… ${Math.ceil(NUKE.cd)} s`,'#ffd23f'); return; }
+  if(JET.grounded){ toast('☢️ Take off first — you can\'t drop it on the runway','#ffd23f'); return; }
+  NUKE.cd=30;
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,3,14).rotateX(Math.PI/2),mat(0x4a5a3a,.5,.4)); g.add(body);
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(.55,14,8),mat(0x4a5a3a,.5,.4)); nose.position.z=1.5; g.add(nose);
+  const fins=new THREE.Mesh(new THREE.BoxGeometry(1.8,.08,.7),mat(0x333333,.5)); fins.position.z=-1.5; g.add(fins);
+  const fins2=fins.clone(); fins2.rotation.z=Math.PI/2; g.add(fins2);
+  const stripe=new THREE.Mesh(new THREE.CylinderGeometry(.56,.56,.3,14).rotateX(Math.PI/2),mat(0xf0c419,.5)); g.add(stripe);
+  g.position.set(JET.pos.x,JET.pos.y-1.6,JET.pos.z); scene.add(g);
+  NUKE.bombs.push({g,vel:JET.fwd.clone().multiplyScalar(JET.speed*.9)});
+  toast('☢️ NUKE AWAY — get clear, blast radius 150 m!','#ff5050'); sfxNoise(.6,.5,200);
+}
+function updateNuke(dt){
+  if(NUKE.cd>0) NUKE.cd-=dt;
+  for(let i=NUKE.bombs.length-1;i>=0;i--){ const b=NUKE.bombs[i], p=b.g.position;
+    b.vel.y-=9.81*dt; b.vel.multiplyScalar(1-dt*.05); p.addScaledVector(b.vel,dt);
+    b.g.lookAt(_v1.copy(p).add(b.vel));
+    if(p.y<=groundY(p.x,p.z)+.5||pointInBuilding(p.x,p.y,p.z)){ scene.remove(b.g); NUKE.bombs.splice(i,1); detonateNuke(p.x,Math.max(groundY(p.x,p.z),p.y),p.z); } }
+  for(let i=NUKE.fx.length-1;i>=0;i--){ const f=NUKE.fx[i]; f.t+=dt; const t=f.t;
+    const rise=Math.min(1,t/7), H=30+rise*320;
+    f.ball.position.y=f.y+H; f.ball.scale.setScalar(40+rise*70); f.cap.position.y=f.y+H; f.cap.scale.set(60+rise*130,28+rise*60,60+rise*130);
+    f.stem.scale.set(18+rise*14,H,18+rise*14); f.stem.position.y=f.y+H/2;
+    const glow=Math.max(0,1-t/5); f.ball.material.emissiveIntensity=3*glow; f.ball.material.opacity=Math.min(1,.4+glow);
+    f.ring.scale.setScalar(1+t*340); f.ring.material.opacity=Math.max(0,.8-t*.6);
+    const fade=t>18?Math.max(0,1-(t-18)/10):1; for(const m of [f.cap,f.stem]) m.material.opacity=.9*fade;
+    f.light.intensity=Math.max(0,1-t/3)*60000;
+    if(t>28){ for(const m of [f.ball,f.cap,f.stem,f.ring,f.light]) scene.remove(m); NUKE.fx.splice(i,1); } }
+}
+function detonateNuke(x,y,z){
+  const R=NUKE.R, c=new THREE.Vector3(x,y,z);
+  // everything inside the blast radius is destroyed outright
+  for(const p of peds) if(!p.dead&&p.obj.position.distanceTo(c)<R){ const d=p.obj.position.distanceTo(c)+.1; damagePed(p,99999,(p.obj.position.x-x)/d*25,(p.obj.position.z-z)/d*25,14,true); }
+  for(const u of units) if((u.state==='active'||u.state==='return')&&u.obj.position.distanceTo(c)<R){ const d=u.obj.position.distanceTo(c)+.1; damageUnit(u,99999,(u.obj.position.x-x)/d*25,(u.obj.position.z-z)/d*25,14,true); }
+  for(const o of vehicles) if(o.mode!=='hidden'&&o.mode!=='wreck'&&o.pos.distanceTo(c)<R){ if(o.mode==='lane'){o.mode='free';o.stall=6;} const d=o.pos.distanceTo(c)+.1; o.vel.x+=(o.pos.x-x)/d*30; o.vel.z+=(o.pos.z-z)/d*30; damageVehicle(o,99999,true); }
+  if(heli.state!=='hidden'&&heli.pos.distanceTo(c)<R+40) damageHeli(99999,true);
+  if(ONLINE.joined) for(const id in ONLINE.players){ if(isAlly(id)) continue; const P=ONLINE.players[id];
+    const q=P.jet?P.jet.g.position:P.heli?P.heli.g.position:P.car?P.car.group.position:P.pos;
+    if(Math.hypot(q.x-x,q.y-y,q.z-z)<R) for(let k=0;k<4;k++) sendInbox(id,{type:'hit',dmg:250,kind:P.jet?'jet':P.heli?'heli':'boom'}); }
+  // you too, if you're inside it
+  const me=JET.inside?JET.pos:PH.inside?PH.pos:player.vehicle?player.vehicle.pos:player.obj.position;
+  if(me.distanceTo(c)<R){ if(JET.inside) jetCrash('You were caught in your own nuke!'); else hurtPlayer(99999); }
+  else if(JET.spawned&&JET.ghost&&JET.pos.distanceTo(c)<R) jetCrash(null);
+  heat=Math.max(heat,450); lastCrime=gameTime;
+  // the look: white flash, fireball, mushroom cloud, shockwave ring
+  const dist=camera.position.distanceTo(c);
+  ui.flash.style.background='#fff'; ui.flash.style.transition='none'; ui.flash.style.opacity=Math.max(.35,1-dist/2500);
+  setTimeout(()=>{ ui.flash.style.transition='opacity 2.5s'; ui.flash.style.opacity=0; setTimeout(()=>{ ui.flash.style.background=''; ui.flash.style.transition=''; },2600); },120);
+  const trans=(col,em,op)=>new THREE.MeshStandardMaterial({color:col,emissive:em,emissiveIntensity:3,transparent:true,opacity:op,roughness:1,depthWrite:false});
+  const ball=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),trans(0xffd080,0xff7a20,1));
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(1,24,14),trans(0x7a6a5a,0x401a08,.9)); cap.material.emissiveIntensity=.6;
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.6,1,1,20,1,true),trans(0x8a7a6a,0x401a08,.9)); stem.material.emissiveIntensity=.4;
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.9,1,64).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,side:THREE.DoubleSide,depthWrite:false}));
+  const light=new THREE.PointLight(0xffc080,60000,1500,1.6);
+  for(const m of [ball,cap,stem,ring]) m.position.set(x,y,z); ring.position.y=y+1; light.position.set(x,y+60,z);
+  scene.add(ball,cap,stem,ring,light);
+  NUKE.fx.push({t:0,y,ball,cap,stem,ring,light});
+  for(let i=0;i<60;i++) emit(x,y+5,z,rr(-30,30),rr(5,40),rr(-30,30),pick([0xffb030,0xff6a10,0xffe070,0x555555]),rr(3,7),rr(2,4),3,8,.97);
+  // sound travels at 343 m/s: far away you see the flash before you hear it
+  setTimeout(()=>{ shake=Math.max(shake,Math.max(.4,3-dist/600)); sfxNoise(1.6,4,90); sfxNoise(1.2,2.5,40); }, Math.min(6000,dist/343*1000));
+  toast('☢️ DETONATION','#ff5050');
+}
 function jetKey(){
   if(JET.inside){ leaveJet(); return true; }
   const p=player.obj.position;
@@ -6339,10 +6538,11 @@ function useJetPad(){ if(PH.inside||player.vehicle) return; if(cash<JET_FEE){ to
 // remote players' jets
 function syncRemoteJet(P,d,dt){
   const jv=d.jet;
-  if(jv&&!P.jet){ P.jet=makeJetModel(0x7a1c1c); scene.add(P.jet.g); P.jet.g.position.set(jv.x,jv.y,jv.z); const tg=nameTag(d.n+"'s jet"); tg.position.y=3.4; P.jet.g.add(tg); }
+  if(jv&&!P.jet){ P.jet=makeJetModel(0x7d858d); scene.add(P.jet.g); P.jet.g.position.set(jv.x,jv.y,jv.z); const tg=nameTag(d.n+"'s jet"); tg.position.y=3.4; P.jet.g.add(tg); }
   if(!jv&&P.jet){ scene.remove(P.jet.g); P.jet=null; }
   if(P.jet){ const g=P.jet.g; _v1.set(jv.x,jv.y,jv.z); if(g.position.distanceTo(_v1)>120) g.position.copy(_v1); else g.position.lerp(_v1,Math.min(1,dt*8));
-    g.rotation.order='YXZ'; g.rotation.set(-jv.p,jv.ry,jv.r); P.jet.flame.visible=jv.s>3; P.jet.pilot.visible=true; }
+    g.rotation.order='YXZ'; g.rotation.set(-jv.p,jv.ry,jv.r); P.jet.flame.visible=jv.s>60; P.jet.pilot.visible=true;
+    P.jet.anim(dt,{roll:-jv.r,pitch:0,yaw:0,boost:jv.s>130,throttle:Math.min(1,jv.s/125),gearDown:jv.y-groundY(jv.x,jv.z)<6}); }
 }
 
 // =====================================================================
@@ -6362,7 +6562,7 @@ function update(dt){
   else fireLatch=false;
   let vF=0;
   if(player.vehicle) vF=updatePlayerCar(player.vehicle,dt); else if(PH.inside) updatePlayerHeli(dt); else if(JET.inside) updateJet(dt); else if(PARA.on) updatePara(dt); else if(RIDE.on) updateRide(dt); else updatePlayerFoot(dt);
-  updateJetIdle(dt); updateAirport(dt); trafficLaw(dt);
+  updateJetIdle(dt); updateNuke(dt); updateAirport(dt); trafficLaw(dt);
   if(!cutscene&&player.health<player.maxHealth&&gameTime-player.lastHurt>5) player.health=Math.min(player.maxHealth,player.health+4*dt);
   for(const v of vehicles) if(v.mode!=='hidden'&&v!==player.vehicle) updateAIVehicle(v,dt);
   for(const v of vehicles) if(v.mode!=='hidden'&&v.mode!=='lane') collideVehicleWorld(v);
@@ -6426,7 +6626,7 @@ addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
-window.__game={get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
+window.__game={camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
   addHeat,toggleVehicle,buy,equip,tryFire,get quest(){return quest},openShop,closeShop,setAim:a=>{aiming=a},setYaw:(y,p)=>{camYaw=y;camPitch=p},raycastAll,camera,setDay:t=>{dayT=t},DOORS,STAFF,enterBuilding,exitBuilding,get interior(){return interior},get rob(){return rob},interiorUse,setYawOnly:y=>{camYaw=y},pedReact,VR,PAD,renderer,hurtPlayer,get DEAL(){return DEAL},punch,get CJ(){return CJ},CAR_TYPES,createVehicle,placeParked,carGeo,get camMode(){return camMode},get cover(){return cover},get stealth(){return stealth},get grenades(){return grenades},set grenades(n){grenades=n},special,get wheelOpen(){return wheelOpen},get imenuOpen(){return imenuOpen},get lightsMode(){return lightsMode},get duck(){return duck},get aiming(){return aiming},get camYaw(){return camYaw}};
 </script>
 </body>
