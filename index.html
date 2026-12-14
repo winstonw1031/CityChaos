@@ -92,7 +92,7 @@ border-radius:14px;padding:22px 26px;text-align:left}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v3.8 · SKYDIVE</span></div>
+  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v3.9 · ADMIN GIFTS</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div id="askdev" style="margin:4px 0 6px;font:bold 15px Arial;letter-spacing:2px;color:#ffffffcc;display:none">ARE YOU ON A COMPUTER OR A PHONE / iPAD?</div>
   <div style="margin:4px 0 18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="start">START GAME</button><button id="startMobile" style="display:none">📱 MOBILE</button></div>
@@ -2807,10 +2807,12 @@ function wheelMouse(dx,dy){
 // ---- M: interaction menu (arrow keys + Enter, like GTA)
 let imenuMode='main';
 function imenuItems(){
+  if(imenuMode==='gift') return giftItems();
   if(imenuMode==='allies') return [...allianceItems(),{t:'← Back',f:()=>{ imenuMode='main'; imenuIdx=0; drawIMenu(); }}];
   if(imenuMode==='cars') return [...SAVE.cars.map(c=>({t:'Bring my '+CAR_TYPES[c.type].name,f:()=>{ spawnSavedCar(c); closeIMenu(); }})),
     ...(SAVE.cars.length?[]:[{t:'No cars yet — buy one at a dealership',f:()=>{}}]),{t:'← Back',f:()=>{ imenuMode='main'; imenuIdx=0; drawIMenu(); }}];
   return [
+  ...(isAdmin()?[{t:'👑 ADMIN: Gift money to a player',f:()=>{ imenuMode='gift'; GIFT.to=null; imenuIdx=0; drawIMenu(); }}]:[]),
   {t:'Ammu-Nation (gun shop)',f:()=>{ closeIMenu(); openShop(); }},
   {t:`🤝 Alliances${ONLINE.joined?' ('+Object.keys(ONLINE.allies).length+' allies)':''}`,f:()=>{ imenuMode='allies'; imenuIdx=0; drawIMenu(); }},
   SAVE.heli?(PH.spawned?{t:'🚁 Put my helicopter away',f:()=>{ despawnMyHeli(); closeIMenu(); }}
@@ -5426,7 +5428,7 @@ async function onAuth(u){
     ONLINE.name=gname; MYNAME=gname;
     try{ ONLINE.fb.D.set(R('profiles/'+u.uid),{name:gname,guest:true,created:Date.now()}); }catch(e){}
     accMsg(`Playing online as <b style="color:#ffd23f">${escapeHTML(gname)}</b> (guest).<br>Sign up to keep your progress on any computer.`,'ok');
-    ONLINE.ready=true; if(started) worldJoin(); return;
+    ONLINE.ready=true; watchGifts(); if(started) worldJoin(); return;
   }
   let name=u.email.split('@')[0];
   try{ const s=await ONLINE.fb.D.get(R('profiles/'+u.uid));
@@ -5438,8 +5440,46 @@ async function onAuth(u){
   $('#accWho').innerHTML=`Logged in as <b style="color:#ffd23f">${escapeHTML(name)}</b><br><span style="font-size:11px;color:#bbb">Loading your save…</span>`;
   await loadSave();
   $('#accWho').innerHTML=`Logged in as <b style="color:#ffd23f">${escapeHTML(name)}</b><br><span style="font-size:11px;color:#bbb">Cash $${cash.toLocaleString()} · progress saves to the cloud</span>`;
-  ONLINE.ready=true;
+  ONLINE.ready=true; watchGifts();
   if(started) worldJoin();
+}
+// ---------- gifts from the admin ----------
+// The admin adds to giftTotal/<uid> (only the admin account may write there). Each player credits whatever
+// is new since their last save, and the save rules allow exactly that much extra money.
+function watchGifts(){
+  if(ONLINE.giftOff){ try{ ONLINE.giftOff(); }catch(e){} ONLINE.giftOff=null; }
+  if(!ONLINE.uid||!ONLINE.fb) return; const uid=ONLINE.uid;
+  ONLINE.giftOff=ONLINE.fb.D.onValue(R('giftTotal/'+uid),snap=>{
+    if(ONLINE.uid!==uid) return; const total=Number(snap.val())||0, got=total-(SAVE.gifted||0);
+    if(got<=0){ return; }
+    SAVE.gifted=total; if(!isAdmin()) cash=Math.min(100000000,cash+got);
+    toast(`🎁 The admin gifted you $${got.toLocaleString()}!`,'#7ef0a0'); sfxBeep(880,.15,.1); setTimeout(()=>sfxBeep(1320,.2,.1),150);
+    saveNow();
+  },e=>console.warn('gift watch',e));
+}
+let GIFT={to:null,name:''};
+async function giftMoney(uid,name,amt){
+  if(!isAdmin()) return;
+  amt=Math.floor(amt); if(!(amt>0)||amt>100000000){ toast('Pick an amount between $1 and $100,000,000','#ff7070'); return; }
+  try{ await ONLINE.fb.D.runTransaction(R('giftTotal/'+uid),cur=>(Number(cur)||0)+amt);
+    toast(`🎁 Sent $${amt.toLocaleString()} to ${name}`,'#7ef0a0'); }
+  catch(e){ console.warn(e); toast('Gift failed — are the database rules up to date?','#ff7070'); }
+}
+async function findPlayerByName(n){
+  n=String(n||'').trim().toLowerCase(); if(!n) return null;
+  for(const id in ONLINE.players){ const P=ONLINE.players[id]; if(P.d&&P.d.n&&P.d.n.toLowerCase()===n) return {uid:id,name:P.d.n}; }
+  try{ const all=await ONLINE.fb.D.get(R('profiles')); let hit=null; all.forEach(c=>{ const v=c.val(); if(!hit&&v&&v.name&&String(v.name).toLowerCase()===n) hit={uid:c.key,name:v.name}; }); return hit; }catch(e){ return null; }
+}
+function giftItems(){
+  const back={t:'← Back',f:()=>{ if(GIFT.to){ GIFT.to=null; } else imenuMode='main'; imenuIdx=0; drawIMenu(); }};
+  if(GIFT.to){ const go=a=>()=>{ giftMoney(GIFT.to,GIFT.name,a); GIFT.to=null; closeIMenu(); };
+    return [{t:`🎁 Gift to ${GIFT.name}:`,f:()=>{}},...[1000,10000,100000,1000000,10000000].map(a=>({t:'$'+a.toLocaleString(),f:go(a)})),
+      {t:'✏️ Type an amount…',f:()=>{ const v=prompt(`How much money for ${GIFT.name}?`,'50000'); if(v===null) return; const a=Number(String(v).replace(/[$,\s]/g,'')); giftMoney(GIFT.to,GIFT.name,a); GIFT.to=null; closeIMenu(); }},back]; }
+  const items=Object.values(ONLINE.players).filter(P=>P.d&&P.d.n).map(P=>({t:`🎁 ${P.d.n}`,f:()=>{ GIFT.to=P.uid; GIFT.name=P.d.n; imenuIdx=0; drawIMenu(); }}));
+  if(!items.length) items.push({t:'(nobody else is online right now)',f:()=>{}});
+  items.push({t:'✏️ Type a username…',f:async()=>{ const n=prompt('Username to gift money to:'); if(!n) return; const p=await findPlayerByName(n);
+    if(!p){ toast(`No player called "${n}"`,'#ff7070'); return; } GIFT.to=p.uid; GIFT.name=p.name; imenuIdx=0; drawIMenu(); }});
+  items.push(back); return items;
 }
 function escapeHTML(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -5448,7 +5488,7 @@ function getSave(){
   const owned={}, ammo={}, clip={};
   for(const k in inv.owned) if(inv.owned[k]) owned[k]=true;
   for(const k in inv.ammo) ammo[k]=inv.ammo[k]|0; for(const k in inv.clip) clip[k]=inv.clip[k]|0;
-  return {v:1,cash:Math.floor(cash),armor:Math.floor(armor),grenades,owned,ammo,clip,cur:inv.cur,cars:SAVE.cars.slice(-12),heli:!!SAVE.heli,stats:SAVE.stats};
+  return {v:1,cash:Math.floor(cash),armor:Math.floor(armor),grenades,owned,ammo,clip,cur:inv.cur,cars:SAVE.cars.slice(-12),heli:!!SAVE.heli,stats:SAVE.stats,gifted:SAVE.gifted||0};
 }
 function applySave(s){
   if(!s||typeof s!=='object') return;
@@ -5459,6 +5499,7 @@ function applySave(s){
   if(s.cur&&inv.owned[s.cur]) equip(s.cur);
   SAVE.cars=Array.isArray(s.cars)?s.cars.filter(c=>c&&CAR_TYPES[c.type]):[];
   SAVE.heli=!!s.heli; SAVE.stats=Object.assign({heists:0,kills:0,deaths:0},s.stats||{});
+  SAVE.gifted=Math.max(0,Number(s.gifted)||0);
 }
 async function loadSave(){
   try{
@@ -6800,7 +6841,7 @@ addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
-window.__game={openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
+window.__game={giftItems,giftMoney,watchGifts,isAdmin,SAVE_:()=>SAVE,openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
   addHeat,toggleVehicle,buy,equip,tryFire,get quest(){return quest},openShop,closeShop,setAim:a=>{aiming=a},setYaw:(y,p)=>{camYaw=y;camPitch=p},raycastAll,camera,setDay:t=>{dayT=t},DOORS,STAFF,enterBuilding,exitBuilding,get interior(){return interior},get rob(){return rob},interiorUse,setYawOnly:y=>{camYaw=y},pedReact,VR,PAD,renderer,hurtPlayer,get DEAL(){return DEAL},punch,get CJ(){return CJ},CAR_TYPES,createVehicle,placeParked,carGeo,get camMode(){return camMode},get cover(){return cover},get stealth(){return stealth},get grenades(){return grenades},set grenades(n){grenades=n},special,get wheelOpen(){return wheelOpen},get imenuOpen(){return imenuOpen},get lightsMode(){return lightsMode},get duck(){return duck},get aiming(){return aiming},get camYaw(){return camYaw}};
 </script>
 </body>
