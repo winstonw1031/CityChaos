@@ -92,7 +92,7 @@ border-radius:14px;padding:22px 26px;text-align:left}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v3.9 · ADMIN GIFTS</span></div>
+  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v4.0 · LEADERBOARD</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div id="askdev" style="margin:4px 0 6px;font:bold 15px Arial;letter-spacing:2px;color:#ffffffcc;display:none">ARE YOU ON A COMPUTER OR A PHONE / iPAD?</div>
   <div style="margin:4px 0 18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="start">START GAME</button><button id="startMobile" style="display:none">📱 MOBILE</button></div>
@@ -2351,6 +2351,7 @@ function crashHurt(v,impact){
 }
 function hurtPlayer(n){
   if(cutscene) return;
+  if(isGod()){ player.lastHurt=gameTime; return; }   // invincible account
   if(cover&&!aiming) n*=.35; if(duck&&player.vehicle) n*=.3;
   if(armor>0){const a=Math.min(armor,n*.7); armor-=a; n-=a;}
   player.health-=n; player.lastHurt=gameTime;
@@ -2813,6 +2814,7 @@ function imenuItems(){
     ...(SAVE.cars.length?[]:[{t:'No cars yet — buy one at a dealership',f:()=>{}}]),{t:'← Back',f:()=>{ imenuMode='main'; imenuIdx=0; drawIMenu(); }}];
   return [
   ...(isAdmin()?[{t:'👑 ADMIN: Gift money to a player',f:()=>{ imenuMode='gift'; GIFT.to=null; imenuIdx=0; drawIMenu(); }}]:[]),
+  {t:'🏆 Leaderboard',f:()=>{ closeIMenu(); showLeaderboard('cash'); }},
   {t:'Ammu-Nation (gun shop)',f:()=>{ closeIMenu(); openShop(); }},
   {t:`🤝 Alliances${ONLINE.joined?' ('+Object.keys(ONLINE.allies).length+' allies)':''}`,f:()=>{ imenuMode='allies'; imenuIdx=0; drawIMenu(); }},
   SAVE.heli?(PH.spawned?{t:'🚁 Put my helicopter away',f:()=>{ despawnMyHeli(); closeIMenu(); }}
@@ -3875,7 +3877,7 @@ function damagePed(p,dmg,vx,vz,up,byPlayer){
   scareFrom(p.obj.position,22,5);
   if(p.health<=0){
     p.dead=true; knockPed(p,vx,vz,Math.max(up,2)); scream(p.obj.position,!!p.female);
-    if(byPlayer){ reward(Math.round(rr(15,45))); addHeat(40); questHook('kill','civ'); }
+    if(byPlayer){ reward(Math.round(rr(15,45))); addHeat(40); questHook('kill','civ'); SAVE.stats.kills=(SAVE.stats.kills|0)+1; }
     sfxNoise(.3,.15,500);
   }else{
     if(byPlayer) addHeat(15);
@@ -3890,7 +3892,7 @@ function damageUnit(u,dmg,vx,vz,up,byPlayer){
   if(byPlayer) addHeat(10);
   if(u.health<=0){
     u.state='dead'; u.deadT=0; u.vel.set(vx,Math.max(up,2),vz); u.spin.set(rr(-6,6),rr(-2,2),rr(-6,6)); u.obj.position.y+=.2;
-    if(byPlayer){ reward(u.kind==='swat'?150:75); addHeat(u.kind==='swat'?80:70); questHook('kill',u.kind); toast(u.kind==='swat'?'SWAT DOWN':'COP DOWN','#ffd23f'); }
+    if(byPlayer){ SAVE.stats.kills=(SAVE.stats.kills|0)+1; reward(u.kind==='swat'?150:75); addHeat(u.kind==='swat'?80:70); questHook('kill',u.kind); toast(u.kind==='swat'?'SWAT DOWN':'COP DOWN','#ffd23f'); }
   }else if(u.state==='return'){ u.state='active'; }
 }
 
@@ -4779,7 +4781,8 @@ const locLm=document.querySelector('#locLm'), locSt=document.querySelector('#loc
 function updateHUD(vF){
   const v=player.vehicle, w=WEAPONS[inv.cur];
   { const fp=focusPos(), L3=streetAt(fp.x,fp.z); setText(locLm,interior?'🏢 Inside: '+interior.door.name:L3.lm?'📍 '+L3.lm:''); setText(locSt,`${L3.street}  ·  ${L3.dist}, Los Angeles`); }
-  if(isAdmin()){ if(cash<99999999){ cash=99999999; } setText(ui.cash,'$∞'); } else setText(ui.cash,'$'+Math.floor(cash).toLocaleString());
+  if(hasInfiniteMoney()){ if(cash<99999999){ cash=99999999; } setText(ui.cash,'$∞'); }
+  if(isGod()){ player.health=100; armor=Math.max(armor,100); } else setText(ui.cash,'$'+Math.floor(cash).toLocaleString());
   setText(ui.mode,JET.inside?`FIGHTER JET · ${Math.round(JET.speed*3.6)} km/h · ALT ${Math.round(JET.alt)} m · THR ${Math.round(JET.throttle*100)}%${JET.boost?' · AFTERBURNER':''} · 🚀 ${JET.missiles} · ☢️ ${NUKE.cd>0?Math.ceil(NUKE.cd)+'s':'READY (E)'} · ${Math.max(0,Math.round(JET.health/5))}%`+(JET.lock?' · 🎯 LOCKED':''):(v?(v.police?'DRIVING · POLICE CAR':'DRIVING')+(duck?' · DUCKING':''):(PH.inside?'HELICOPTER · '+Math.max(0,Math.round(PH.health/4))+'% · GUN '+(PH.heat>.9?'HOT':'READY'):RIDE.on?'RIDING · ROCKET SEAT':cover?'IN COVER':stealth?'STEALTH':'ON FOOT'))+(special.on?' · SLOW-MO':''));
   $('#specbar i').style.width=special.meter+'%';
   ui.hp.style.width=(player.health/player.maxHealth*100)+'%';
@@ -4928,12 +4931,12 @@ body.mobile #heistbar button{padding:6px 10px;font-size:12px}
   hold('reload',()=>mobKey('KeyR',true),()=>mobKey('KeyR',false));
   hold('wep',()=>{ if(!isPaused()) cycleWeapon(1); });
   hold('q',()=>{ if(JET.inside) keys.KeyQ=true; else mobKey('KeyQ',true); },()=>{ keys.KeyQ=false; mobKey('KeyQ',false); });
-  hold('menu',()=>{ if(imenuOpen) closeIMenu(); else if(!isPaused()) openIMenu(); });
+  hold('menu',()=>{ if(LB.open) hideLeaderboard(); else if(imenuOpen) closeIMenu(); else if(!isPaused()) openIMenu(); });
   hold('pause',()=>{ if(menuPaused) resume(); else { showPause(); pausedAt=performance.now(); } });
   hold('cam',()=>{ if(!isPaused()) cycleCam(); });
   hold('map',()=>$('#mapwrap').classList.toggle('big'));
   // ---- look: drag anywhere that isn't a control
-  const uiTarget=t=>t&&t.closest&&t.closest('#mob .b,#mob .stickzone,button,input,a,#shop,#imenu,#pause,#menu,#heistbar,#reqbar,#accbox,#wheel');
+  const uiTarget=t=>t&&t.closest&&t.closest('#mob .b,#mob .stickzone,button,input,a,#shop,#imenu,#pause,#menu,#heistbar,#reqbar,#accbox,#wheel,#lboard');
   document.addEventListener('touchstart',e=>{ if(!started||uiTarget(e.target)) return; e.preventDefault(); for(const t of e.changedTouches) startLook(t); },{passive:false});
   document.addEventListener('touchmove',e=>{ let used=false; for(const t of e.changedTouches) if(MOB.look[t.identifier]){ moveLook(t); used=true; } if(used&&!e.target.closest?.('#mob .b')) e.preventDefault(); },{passive:false});
   const ce=e=>{ for(const t of e.changedTouches) endLook(t); };
@@ -5260,7 +5263,7 @@ function heistFinish(){
   const ok=player.health>0;
   const humans=Math.max(1,HEIST.crew.size+1);
   const cut=ok?Math.round(HEIST.teamPot/humans/10)*10:0;
-  if(ok&&cut>0){ reward(cut); addHeat(240); bigText(`HEIST COMPLETE  $${cut.toLocaleString()}`,'#7ef0a0');
+  if(ok&&cut>0){ SAVE.stats.heists=(SAVE.stats.heists|0)+1; reward(cut); addHeat(240); bigText(`HEIST COMPLETE  $${cut.toLocaleString()}`,'#7ef0a0');
     toast(`Team took $${HEIST.teamPot.toLocaleString()} — your cut: $${cut.toLocaleString()} · lose the cops!`,'#7ef0a0'); netSend({t:'out'}); }
   else if(ok){ bigText('HEIST FAILED — NO CASH','#ff7070'); }
   else{ toast('You got wasted — no cut this time','#ff7070'); }
@@ -5366,6 +5369,11 @@ const fbPass=p=>p.length<6?'cc~'+p+'~cc':p;
 // the "admin" account has unlimited money (the database rules allow it only for that signed-in account)
 const ADMIN_EMAIL='admin@citychaos.game';
 const isAdmin=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email===ADMIN_EMAIL);
+// accounts with unlimited money (the database rules allow it only for these signed-in accounts)
+const INFINITE_EMAILS=[ADMIN_EMAIL,'winston@citychaos.game'];
+const hasInfiniteMoney=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&INFINITE_EMAILS.includes(ONLINE.user.email));
+// "winston" can't die
+const isGod=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='winston@citychaos.game');
 function authError(e){ const c=(e&&e.code)||'';
   if(/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)) return 'Wrong username or password';
   if(/email-already-in-use/.test(c)) return 'That username is already taken';
@@ -5452,11 +5460,42 @@ function watchGifts(){
   ONLINE.giftOff=ONLINE.fb.D.onValue(R('giftTotal/'+uid),snap=>{
     if(ONLINE.uid!==uid) return; const total=Number(snap.val())||0, got=total-(SAVE.gifted||0);
     if(got<=0){ return; }
-    SAVE.gifted=total; if(!isAdmin()) cash=Math.min(100000000,cash+got);
+    SAVE.gifted=total; if(!hasInfiniteMoney()) cash=Math.min(100000000,cash+got);
     toast(`🎁 The admin gifted you $${got.toLocaleString()}!`,'#7ef0a0'); sfxBeep(880,.15,.1); setTimeout(()=>sfxBeep(1320,.2,.1),150);
     saveNow();
   },e=>console.warn('gift watch',e));
 }
+// ---------- leaderboard ----------
+function postLeaderboard(s){
+  if(!ONLINE.uid||ONLINE.guest||!ONLINE.fb) return;
+  const st=s.stats||{};
+  ONLINE.fb.D.set(R('leaderboard/'+ONLINE.uid),{n:String(ONLINE.name||'?').slice(0,20),cash:hasInfiniteMoney()?0:s.cash,kills:st.kills|0,heists:st.heists|0,vip:hasInfiniteMoney(),t:ONLINE.fb.D.serverTimestamp()}).catch(e=>console.warn('leaderboard',e));
+}
+const LB={open:false,by:'cash',el:null};
+async function showLeaderboard(by){
+  LB.by=by||LB.by;
+  if(!LB.el){ const d=document.createElement('div'); d.id='lboard'; d.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;background:#0b1117ee;border:2px solid #ffd23f;border-radius:14px;padding:16px 20px;min-width:min(380px,92vw);max-height:86vh;overflow:auto;color:#fff;font:14px Arial;box-shadow:0 10px 40px #000a';
+    document.body.appendChild(d); LB.el=d;
+    d.addEventListener('click',e=>{ const b=e.target.closest('[data-by]'); if(b){ showLeaderboard(b.dataset.by); return; } if(e.target.closest('[data-close]')) hideLeaderboard(); }); }
+  LB.open=true; LB.el.style.display='block';
+  const tabs=[['cash','💰 Richest'],['kills','💀 Most kills'],['heists','🏦 Most heists']].map(([k,l])=>`<span data-by="${k}" style="cursor:pointer;padding:5px 10px;border-radius:8px;margin-right:6px;${k===LB.by?'background:#ffd23f;color:#111;font-weight:bold':'background:#ffffff18'}">${l}</span>`).join('');
+  const head=`<div style="font:bold 22px Arial;letter-spacing:2px;color:#ffd23f;margin-bottom:10px">🏆 LEADERBOARD</div><div style="margin-bottom:12px">${tabs}</div>`;
+  const foot=`<div style="margin-top:12px;font-size:11px;color:#aaa">Only signed-up accounts are ranked · 1 / 2 / 3 switch lists · <span data-close style="cursor:pointer;color:#ffd23f;font-weight:bold">CLOSE ✕</span> (M)</div>`;
+  if(!ONLINE.fb||!ONLINE.uid){ LB.el.innerHTML=head+'<div>Connecting…</div>'+foot; return; }
+  LB.el.innerHTML=head+'<div>Loading…</div>'+foot;
+  try{
+    const D=ONLINE.fb.D, q=D.query(R('leaderboard'),D.orderByChild(LB.by),D.limitToLast(LB.by==='cash'?25:15));
+    const snap=await D.get(q); const rows=[]; snap.forEach(c=>{ const v=c.val(); if(v&&!(LB.by==='cash'&&v.vip)) rows.push({uid:c.key,...v}); });
+    rows.sort((a,b)=>(b[LB.by]||0)-(a[LB.by]||0));
+    const top=rows.slice(0,10), fmt=v=>LB.by==='cash'?'$'+Math.floor(v||0).toLocaleString():(v||0).toLocaleString();
+    const medal=i=>['🥇','🥈','🥉'][i]||`<span style="opacity:.7">${i+1}.</span>`;
+    const list=top.length?top.map((r,i)=>`<div style="display:flex;justify-content:space-between;gap:16px;padding:7px 8px;border-radius:8px;${r.uid===ONLINE.uid?'background:#ffd23f33;':''}"><span>${medal(i)} ${escapeHTML(r.n||'?')}${r.vip?' 👑':''}</span><b>${fmt(r[LB.by])}</b></div>`).join(''):'<div style="color:#aaa">Nobody yet — be the first!</div>';
+    if(LB.open&&LB.el) LB.el.innerHTML=head+list+foot;
+  }catch(e){ console.warn(e); LB.el.innerHTML=head+'<div style="color:#ff7070">Couldn\'t load the leaderboard.</div>'+foot; }
+}
+function hideLeaderboard(){ LB.open=false; if(LB.el) LB.el.style.display='none'; }
+addEventListener('keydown',e=>{ if(!LB.open) return; if(e.code==='Escape'||e.code==='KeyM'||e.code==='Backspace'){ hideLeaderboard(); e.stopImmediatePropagation(); e.preventDefault(); }
+  else if(/^Digit[123]$/.test(e.code)){ showLeaderboard(['cash','kills','heists'][+e.code.slice(5)-1]); e.stopImmediatePropagation(); } },true);
 let GIFT={to:null,name:''};
 async function giftMoney(uid,name,amt){
   if(!isAdmin()) return;
@@ -5513,7 +5552,7 @@ async function saveNow(){
   const s=getSave(), j=JSON.stringify(s);
   try{ localStorage.setItem(ONLINE.uid&&!ONLINE.guest?'cc_save_'+ONLINE.uid:'cc_save',j); }catch(e){}
   if(ONLINE.uid&&!ONLINE.guest&&ONLINE.fb){
-    try{ await ONLINE.fb.D.set(R('saves/'+ONLINE.uid),{...s,t:ONLINE.fb.D.serverTimestamp()}); ONLINE.saveFails=0; }
+    try{ await ONLINE.fb.D.set(R('saves/'+ONLINE.uid),{...s,t:ONLINE.fb.D.serverTimestamp()}); ONLINE.saveFails=0; postLeaderboard(s); }
     catch(e){ // the server's anti-cheat refused this save
       ONLINE.saveFails=(ONLINE.saveFails||0)+1; console.warn('cloud save refused',e);
       try{ const cur=await ONLINE.fb.D.get(R('saves/'+ONLINE.uid));
@@ -6841,7 +6880,7 @@ addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
-window.__game={giftItems,giftMoney,watchGifts,isAdmin,SAVE_:()=>SAVE,openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
+window.__game={showLeaderboard,hideLeaderboard,postLeaderboard,isGod,hasInfiniteMoney,giftItems,giftMoney,watchGifts,isAdmin,SAVE_:()=>SAVE,openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
   addHeat,toggleVehicle,buy,equip,tryFire,get quest(){return quest},openShop,closeShop,setAim:a=>{aiming=a},setYaw:(y,p)=>{camYaw=y;camPitch=p},raycastAll,camera,setDay:t=>{dayT=t},DOORS,STAFF,enterBuilding,exitBuilding,get interior(){return interior},get rob(){return rob},interiorUse,setYawOnly:y=>{camYaw=y},pedReact,VR,PAD,renderer,hurtPlayer,get DEAL(){return DEAL},punch,get CJ(){return CJ},CAR_TYPES,createVehicle,placeParked,carGeo,get camMode(){return camMode},get cover(){return cover},get stealth(){return stealth},get grenades(){return grenades},set grenades(n){grenades=n},special,get wheelOpen(){return wheelOpen},get imenuOpen(){return imenuOpen},get lightsMode(){return lightsMode},get duck(){return duck},get aiming(){return aiming},get camYaw(){return camYaw}};
 </script>
 </body>

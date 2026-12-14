@@ -11,7 +11,7 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous'",
-        ".validate": "newData.hasChildren(['cash','t']) && newData.child('t').val() === now && newData.child('cash').isNumber() && newData.child('cash').val() >= 0 && newData.child('cash').val() <= 100000000 && (!newData.child('gifted').exists() || newData.child('gifted').isNumber()) && (newData.child('gifted').exists() ? newData.child('gifted').val() : 0) <= (root.child('giftTotal').child($uid).exists() ? root.child('giftTotal').child($uid).val() : 0) && (auth.token.email === 'admin@citychaos.game' || (!data.exists() ? newData.child('cash').val() <= 60000 + (newData.child('gifted').exists() ? newData.child('gifted').val() : 0) : ((newData.child('gifted').exists() ? newData.child('gifted').val() : 0) >= (data.child('gifted').exists() ? data.child('gifted').val() : 0) && newData.child('cash').val() <= data.child('cash').val() + 9000 + (now - data.child('t').val()) * 0.06 + ((newData.child('gifted').exists() ? newData.child('gifted').val() : 0) - (data.child('gifted').exists() ? data.child('gifted').val() : 0)) && (data.child('heli').val() === true || newData.child('heli').val() !== true || newData.child('cash').val() <= data.child('cash').val() - 20000 + 9000 + (now - data.child('t').val()) * 0.06 + ((newData.child('gifted').exists() ? newData.child('gifted').val() : 0) - (data.child('gifted').exists() ? data.child('gifted').val() : 0))))))"
+        ".validate": "newData.hasChildren(['cash','t']) && newData.child('t').val() === now && newData.child('cash').isNumber() && newData.child('cash').val() >= 0 && newData.child('cash').val() <= 100000000 && (!newData.child('gifted').exists() || newData.child('gifted').isNumber()) && (newData.child('gifted').exists() ? newData.child('gifted').val() : 0) <= (root.child('giftTotal').child($uid).exists() ? root.child('giftTotal').child($uid).val() : 0) && (auth.token.email === 'admin@citychaos.game' || auth.token.email === 'winston@citychaos.game' || (!data.exists() ? newData.child('cash').val() <= 60000 + (newData.child('gifted').exists() ? newData.child('gifted').val() : 0) : ((newData.child('gifted').exists() ? newData.child('gifted').val() : 0) >= (data.child('gifted').exists() ? data.child('gifted').val() : 0) && newData.child('cash').val() <= data.child('cash').val() + 9000 + (now - data.child('t').val()) * 0.06 + ((newData.child('gifted').exists() ? newData.child('gifted').val() : 0) - (data.child('gifted').exists() ? data.child('gifted').val() : 0)) && (data.child('heli').val() === true || newData.child('heli').val() !== true || newData.child('cash').val() <= data.child('cash').val() - 20000 + 9000 + (now - data.child('t').val()) * 0.06 + ((newData.child('gifted').exists() ? newData.child('gifted').val() : 0) - (data.child('gifted').exists() ? data.child('gifted').val() : 0))))))"
       }
     },
     "world": {
@@ -51,6 +51,18 @@
         ".read": "auth != null && (auth.uid === $uid || auth.token.email === 'admin@citychaos.game')",
         ".write": "auth != null && auth.token.email === 'admin@citychaos.game'",
         ".validate": "newData.isNumber() && newData.val() >= (data.exists() ? data.val() : 0) && newData.val() <= 1000000000000"
+      }
+    },
+    "leaderboard": {
+      ".read": "auth != null",
+      ".indexOn": [
+        "cash",
+        "kills",
+        "heists"
+      ],
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous'",
+        ".validate": "newData.hasChildren(['n','cash','kills','heists']) && newData.child('n').isString() && newData.child('n').val().length <= 20 && newData.child('cash').isNumber() && (newData.child('cash').val() === 0 || newData.child('cash').val() === root.child('saves').child($uid).child('cash').val()) && newData.child('kills').isNumber() && newData.child('kills').val() >= 0 && newData.child('kills').val() <= 10000000 && newData.child('heists').isNumber() && newData.child('heists').val() >= 0 && newData.child('heists').val() <= 1000000 && (newData.child('vip').val() !== true || auth.token.email === 'admin@citychaos.game' || auth.token.email === 'winston@citychaos.game')"
       }
     }
   }
