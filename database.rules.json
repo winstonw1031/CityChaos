@@ -48,8 +48,8 @@
     },
     "giftTotal": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.token.email === 'admin@citychaos.game')",
-        ".write": "auth != null && auth.token.email === 'admin@citychaos.game'",
+        ".read": "auth != null && (auth.uid === $uid || auth.token.email === 'admin@citychaos.game' || auth.token.email === 'winston@citychaos.game')",
+        ".write": "auth != null && (auth.token.email === 'admin@citychaos.game' || auth.token.email === 'winston@citychaos.game')",
         ".validate": "newData.isNumber() && newData.val() >= (data.exists() ? data.val() : 0) && newData.val() <= 1000000000000"
       }
     },

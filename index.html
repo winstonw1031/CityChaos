@@ -2813,7 +2813,7 @@ function imenuItems(){
   if(imenuMode==='cars') return [...SAVE.cars.map(c=>({t:'Bring my '+CAR_TYPES[c.type].name,f:()=>{ spawnSavedCar(c); closeIMenu(); }})),
     ...(SAVE.cars.length?[]:[{t:'No cars yet — buy one at a dealership',f:()=>{}}]),{t:'← Back',f:()=>{ imenuMode='main'; imenuIdx=0; drawIMenu(); }}];
   return [
-  ...(isAdmin()?[{t:'👑 ADMIN: Gift money to a player',f:()=>{ imenuMode='gift'; GIFT.to=null; imenuIdx=0; drawIMenu(); }}]:[]),
+  ...(hasInfiniteMoney()?[{t:'👑 Gift money to a player',f:()=>{ imenuMode='gift'; GIFT.to=null; imenuIdx=0; drawIMenu(); }}]:[]),
   {t:'🏆 Leaderboard',f:()=>{ closeIMenu(); showLeaderboard('cash'); }},
   {t:'Ammu-Nation (gun shop)',f:()=>{ closeIMenu(); openShop(); }},
   {t:`🤝 Alliances${ONLINE.joined?' ('+Object.keys(ONLINE.allies).length+' allies)':''}`,f:()=>{ imenuMode='allies'; imenuIdx=0; drawIMenu(); }},
@@ -5461,7 +5461,7 @@ function watchGifts(){
     if(ONLINE.uid!==uid) return; const total=Number(snap.val())||0, got=total-(SAVE.gifted||0);
     if(got<=0){ return; }
     SAVE.gifted=total; if(!hasInfiniteMoney()) cash=Math.min(100000000,cash+got);
-    toast(`🎁 The admin gifted you $${got.toLocaleString()}!`,'#7ef0a0'); sfxBeep(880,.15,.1); setTimeout(()=>sfxBeep(1320,.2,.1),150);
+    toast(`🎁 You were gifted $${got.toLocaleString()}!`,'#7ef0a0'); sfxBeep(880,.15,.1); setTimeout(()=>sfxBeep(1320,.2,.1),150);
     saveNow();
   },e=>console.warn('gift watch',e));
 }
@@ -5498,7 +5498,7 @@ addEventListener('keydown',e=>{ if(!LB.open) return; if(e.code==='Escape'||e.cod
   else if(/^Digit[123]$/.test(e.code)){ showLeaderboard(['cash','kills','heists'][+e.code.slice(5)-1]); e.stopImmediatePropagation(); } },true);
 let GIFT={to:null,name:''};
 async function giftMoney(uid,name,amt){
-  if(!isAdmin()) return;
+  if(!hasInfiniteMoney()) return;
   amt=Math.floor(amt); if(!(amt>0)||amt>100000000){ toast('Pick an amount between $1 and $100,000,000','#ff7070'); return; }
   try{ await ONLINE.fb.D.runTransaction(R('giftTotal/'+uid),cur=>(Number(cur)||0)+amt);
     toast(`🎁 Sent $${amt.toLocaleString()} to ${name}`,'#7ef0a0'); }
