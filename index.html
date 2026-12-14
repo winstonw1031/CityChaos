@@ -92,7 +92,7 @@ border-radius:14px;padding:22px 26px;text-align:left}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v3.7 · MOBILE</span></div>
+  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v3.8 · SKYDIVE</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div id="askdev" style="margin:4px 0 6px;font:bold 15px Arial;letter-spacing:2px;color:#ffffffcc;display:none">ARE YOU ON A COMPUTER OR A PHONE / iPAD?</div>
   <div style="margin:4px 0 18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="start">START GAME</button><button id="startMobile" style="display:none">📱 MOBILE</button></div>
@@ -4684,7 +4684,8 @@ function updateCamera(dt,vF){
     camPitch+=(.22-camPitch)*Math.min(1,dt*1.5);
   }
   const up=Math.max(0,-camPitch);                       // how far we're looking up
-  const dist=(HF?(PH.inside?15:9):v?CAR_DIST[camMode]+Math.min(4,Math.abs(vF)*.08):lerp(CAM_DIST[camMode],2.7,shoulderK))*(1-Math.min(.45,up*.4));
+  if(PARA.on){ _tgt.y+=PARA.open?3:0; }
+  const dist=PARA.on?(PARA.open?13:8):(HF?(PH.inside?15:9):v?CAR_DIST[camMode]+Math.min(4,Math.abs(vF)*.08):lerp(CAM_DIST[camMode],2.7,shoulderK))*(1-Math.min(.45,up*.4));
   const posP=Math.max(camPitch,-.12), cp=Math.cos(posP);
   _des.set(_tgt.x-Math.sin(camYaw)*cp*dist,_tgt.y+Math.sin(posP)*dist+.4*(1-shoulderK*.6)-up*.35,_tgt.z-Math.cos(camYaw)*cp*dist);
   _dir.subVectors(_des,_tgt); const len=_dir.length(); _dir.divideScalar(len);
@@ -4810,8 +4811,9 @@ function updateHUD(vF){
     }
   }else if(v&&v.burn>0) hint=`🔥 ${KF} — BAIL OUT!`;
   if(CJ&&CJ.phase==='hold'){ const k=Math.min(1,(performance.now()-CJ.t0)/1000/CJ_HOLD); hint=`✋ Hold F…  ${'█'.repeat(Math.round(k*10))}${'░'.repeat(10-Math.round(k*10))}`; }
+  if(JET.inside&&!JET.grounded&&JET.alt<160&&JET.fwd.y<0) hint=`🛬 LANDING  ${Math.round(JET.speed*3.6)} km/h ${JET.speed<90?'✅':'— slow below 320 (S at idle = speed brake)'} · sink ${Math.max(0,Math.round(-(JET.fwd.y*JET.speed)))} m/s ${-(JET.fwd.y*JET.speed)<10?'✅':'— too steep'} · ${Math.abs(JET.roll)<.5?'wings level ✅':'level the wings!'}`; else
   if(JET.inside) hint=JET.grounded?(JET.speed<1?'✈️ W = throttle up · steer with the mouse · F = get out':JET.speed<42?'✈️ Faster… lift off at 150 km/h':'✈️ Move the mouse UP to take off!'):'';
-  if(PARA.on) hint='🪂 WASD to steer the parachute';
+  if(PARA.on) hint=PARA.open?`🪂 Steer with ${MOB.on?'the stick':'WASD'} · ${MOB.on?'JUMP':'Space'} just before landing to flare · ${Math.round(player.obj.position.y-groundY(player.obj.position.x,player.obj.position.z))} m`:`🪂 FREEFALL ${Math.round(-PARA.vel.y*3.6)} km/h · ${Math.round(player.obj.position.y-groundY(player.obj.position.x,player.obj.position.z))} m — ${MOB.on?'JUMP':'Space'} = open parachute`;
   if(HEIST.hint) hint=HEIST.hint;
   ui.hint.style.display=hint?'block':'none'; setText(ui.hint,hint);
   if(driftScore>0){ui.drift.style.opacity=1;setText(ui.drift,`DRIFT ${Math.floor(driftScore)}`);} else ui.drift.style.opacity=0;
@@ -4956,7 +4958,7 @@ function updateMobileUI(){
   const set=(id,txt)=>{ if(B[id]._t!==txt){ B[id].innerHTML=txt; B[id]._t=txt; } };
   set('use',JET.inside?'☢️<small>NUKE</small>':v?'HORN':'USE');
   set('car',JET.inside||PH.inside?'EXIT':v?'EXIT':'CAR');
-  set('jump',PH.inside?'UP':JET.inside?'BOOST':v?'BRAKE':'JUMP');
+  set('jump',PARA.on?(PARA.open?'FLARE':'🪂<small>OPEN</small>'):PH.inside?'UP':JET.inside?'BOOST':v?'BRAKE':'JUMP');
   set('run',PH.inside?'DOWN':'RUN');
   set('q',JET.inside?'🚀<small>MISSILE</small>':'COVER');
   set('fire',JET.inside||PH.inside?'FIRE':v?'FIRE':'FIRE');
@@ -5704,7 +5706,8 @@ function leaveHeli(force){
   PH.inside=false; player.obj.visible=true;
   const s=Math.sin(PH.yaw+Math.PI/2), c=Math.cos(PH.yaw+Math.PI/2);
   const x=PH.pos.x+s*2.6, z=PH.pos.z+c*2.6; player.obj.position.set(x,Math.max(groundY(x,z),PH.pos.y-1.4),z); player.vel.set(0,0,0);
-  if(PH.pos.y-groundY(PH.pos.x,PH.pos.z)>4&&!force) toast('You jumped out!','#ffd23f');
+  if(PH.pos.y-groundY(PH.pos.x,PH.pos.z)>12&&!force){ player.vel.set(0,0,0); startPara(false); toast('🪂 Skydiving! Space (JUMP) opens the parachute — it opens by itself low down','#ffd23f'); }
+  else if(PH.pos.y-groundY(PH.pos.x,PH.pos.z)>4&&!force) toast('You jumped out!','#ffd23f');
 }
 function damageMyHeli(dmg,who){
   if(!PH.spawned) return;
@@ -6392,7 +6395,7 @@ function makeJetModel(col=0x8f969d){
 }
 const JET={spawned:false,inside:false,m:null,g:null,pos:new THREE.Vector3(),fwd:new THREE.Vector3(0,0,1),yaw:0,pitch:0,roll:0,speed:0,throttle:0,
   grounded:true,health:500,gunCD:0,misCD:0,missiles:8,misReload:0,lock:null,lockT:0,ghost:false,alt:0,boost:false,warnT:0};
-const PARA={on:false,canopy:null};
+const PARA={on:false,open:false,canopy:null,vel:null,t:0};
 const JET_GEAR=1.95;
 function spawnJet(){
   if(!JET.m){ JET.m=makeJetModel(); JET.g=JET.m.g; scene.add(JET.g); JET.pos=JET.g.position; }
@@ -6410,20 +6413,55 @@ function leaveJet(){
   const p=JET.pos;
   if(JET.grounded&&JET.speed<8){ const s=Math.sin(JET.yaw+Math.PI/2), c=Math.cos(JET.yaw+Math.PI/2); player.obj.position.set(p.x+s*4,groundY(p.x+s*4,p.z+c*4),p.z+c*4); player.vel.set(0,0,0); return; }
   // eject! the jet flies on without you and crashes somewhere
-  player.obj.position.set(p.x,p.y+3,p.z); player.vel.set(0,0,0); JET.ghost=true;
-  startPara(); toast('EJECTED! Parachute open — WASD to steer','#ffd23f'); sfxNoise(.5,.4,600);
+  player.obj.position.set(p.x,p.y+3,p.z); player.vel.set(JET.fwd.x*JET.speed*.3,22,JET.fwd.z*JET.speed*.3); JET.ghost=true;
+  startPara(false); PARA.t=-.4; toast('EJECTED! Seat rockets fired — the chute opens by itself (Space opens it now)','#ffd23f'); sfxNoise(.5,.4,600); for(let i=0;i<14;i++) emit(p.x,p.y+1,p.z,rr(-2,2),rr(-8,-2),rr(-2,2),0xdddddd,rr(.6,1.2),1.2,2,0,.6);
 }
-function startPara(){
-  if(!PARA.canopy){ const m=new THREE.Mesh(new THREE.SphereGeometry(3.2,16,8,0,Math.PI*2,0,Math.PI/2.4),new THREE.MeshStandardMaterial({color:0xff6a1a,side:THREE.DoubleSide,roughness:.8}));
-    m.scale.y=.45; PARA.canopy=m; scene.add(m); }
-  PARA.on=true; PARA.canopy.visible=true;
+// ---------- parachute: freefall, then a steerable ram-air canopy ----------
+function makeCanopy(){
+  const g=new THREE.Group();
+  const tex=ctex(256,64,(c,W,H)=>{ const cols=['#ff6a1a','#ffffff','#1f5fd6','#ffffff','#ff6a1a','#ffffff','#1f5fd6']; cols.forEach((k,i)=>{ c.fillStyle=k; c.fillRect(i*W/cols.length,0,W/cols.length+1,H); }); });
+  const wing=new THREE.Mesh(new THREE.CylinderGeometry(7,7,2.6,28,1,true,-.62,1.24),new THREE.MeshStandardMaterial({map:tex,side:THREE.DoubleSide,roughness:.85}));
+  wing.rotation.set(-Math.PI/2,0,0); wing.position.y=-7; g.add(wing);     // arched span across x, chord along z
+  const pts=[]; for(const x of [-4.1,-2,0,2,4.1]) for(const z of [-1.1,1.1]){ const y=Math.sqrt(Math.max(0,49-x*x))-7; pts.push(x,y,z, x*.06,-5.4,0); }
+  const lg=new THREE.BufferGeometry(); lg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+  g.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x222222,transparent:true,opacity:.7})));
+  g.scale.setScalar(.85); return g;
 }
+function startPara(open){
+  if(!PARA.canopy){ PARA.canopy=makeCanopy(); scene.add(PARA.canopy); }
+  PARA.on=true; PARA.open=!!open; PARA.t=0; PARA.canopy.visible=PARA.open; PARA.canopy.scale.setScalar(PARA.open?.85:.05);
+  if(!PARA.vel) PARA.vel=new THREE.Vector3();
+  PARA.vel.copy(player.vel);
+}
+function openChute(){ if(!PARA.on||PARA.open) return; PARA.open=true; PARA.t=0; PARA.canopy.visible=true; sfxNoise(.35,.5,700); toast('🪂 Parachute open — WASD to steer · Space to flare before landing','#7ef0a0'); }
 function updatePara(dt){
-  const o=player.obj.position, gy=groundY(o.x,o.z);
+  const o=player.obj.position, gy=groundY(o.x,o.z), V=PARA.vel, alt=o.y-gy;
   const fw=(keys.KeyW?1:0)-(keys.KeyS?1:0), st=(keys.KeyD?1:0)-(keys.KeyA?1:0), sy=Math.sin(camYaw), cy=Math.cos(camYaw);
-  o.x+=(sy*fw-cy*st)*7*dt; o.z+=(cy*fw+sy*st)*7*dt; o.y-=8*dt; player.facing=camYaw; player.obj.rotation.y=camYaw;
-  PARA.canopy.position.set(o.x,o.y+5.2,o.z); PARA.canopy.rotation.z=Math.sin(gameTime*1.3)*.08;
-  if(o.y<=gy+.05||pointInBuilding(o.x,o.y,o.z)){ o.y=Math.max(gy,o.y); PARA.on=false; PARA.canopy.visible=false; toast('Landed','#7ef0a0'); }
+  PARA.t+=dt;
+  if(!PARA.open){
+    // freefall: ~9.81 m/s² down to a terminal speed of ~55 m/s; you can track a little sideways
+    V.y=Math.max(-55,V.y-9.81*dt); V.x+=((sy*fw-cy*st)*6-V.x)*dt*.6; V.z+=((cy*fw+sy*st)*6-V.z)*dt*.6;
+    if(keys.Space) openChute();
+    if(alt<120&&PARA.t>.8) openChute();                     // automatic activation device
+  } else {
+    const k=Math.min(1,PARA.t/1.2); PARA.canopy.scale.setScalar(.15+.7*k);   // canopy inflates
+    const flare=keys.Space&&alt<12;
+    const fwdSpd=(flare?4:9)+fw*3, sink=flare?1.6:4.8;
+    const want=_v1.set(Math.sin(camYaw)*fwdSpd-cy*st*3,-sink,Math.cos(camYaw)*fwdSpd+sy*st*3);
+    V.lerp(want,Math.min(1,dt*(k<1?1.2:2.5)));
+    if(V.y<-sink) V.y+=Math.min(-sink-V.y,40*dt);           // the opening shock slows the fall
+  }
+  o.addScaledVector(V,dt); player.vel.copy(V);
+  player.facing=camYaw; player.obj.rotation.y=camYaw;
+  if(PARA.open){ PARA.canopy.position.set(o.x,o.y+6.2,o.z); PARA.canopy.rotation.set(-.12,camYaw,Math.sin(gameTime*1.3)*.05-st*.25); }
+  const hitB=pointInBuilding(o.x,o.y,o.z);
+  if(o.y<=gy+.05||hitB){
+    if(hitB){ pushOutWorld(o,.4); }
+    o.y=Math.max(gy,Math.min(o.y,gy+.05)); const vy=-V.y;
+    PARA.on=false; PARA.canopy.visible=false; player.vel.set(0,0,0);
+    if(PARA.open) toast(vy<3?'Perfect landing':'Landed','#7ef0a0'); else landImpact(vy);
+    PARA.open=false;
+  }
 }
 function jetCrash(why){
   const p=JET.pos; explodeAt(p.x,p.y,p.z,16,160,true); explodeAt(p.x+rr(-4,4),p.y+2,p.z+rr(-4,4),10,60,false); shake=Math.max(shake,1.4);
@@ -6507,10 +6545,12 @@ function updateJet(dt){
   if(pilot){
     const thr=(keys.KeyW?1:0)-(keys.KeyS?1:0); P.throttle=clamp(P.throttle+thr*dt*.7,0,1);
     P.boost=!!keys.Space&&P.throttle>.3;
+    P.brake=keys.KeyS&&P.throttle<.02;   // at idle, S = speed brake in the air / wheel brakes on the runway
   } else { P.throttle=P.ghost?.6:0; P.boost=false; }
   const targetSpeed=P.throttle*125+(P.boost?75:0);
   P.speed+=(targetSpeed-P.speed)*Math.min(1,dt*(P.speed<targetSpeed?(P.boost?.9:.45):(P.grounded?.9:.18)));
   if(!P.grounded) P.speed-=Math.sin(P.pitch)*9.8*dt*.8;                     // climbing costs speed, diving gains it
+  if(P.brake) P.speed-=(P.grounded?14:7)*dt;
   P.speed=Math.max(0,P.speed);
   const roll=pilot?(keys.KeyD?1:0)-(keys.KeyA?1:0):0;
   let wantYaw=camYaw, wantPitch=-camPitch+.12;
@@ -6518,7 +6558,7 @@ function updateJet(dt){
   const auth=clamp((P.speed-20)/60,0,1)*1.25+.15;
   if(P.grounded){
     P.yaw+=clamp(angDiff(P.yaw,wantYaw),-1,1)*dt*clamp(P.speed/10,0,1)*1.4;
-    if(P.speed>42&&wantPitch>.08){ P.grounded=false; P.pitch=.08; toast('Wheels up!','#7ef0a0'); }   // ~150 km/h rotate
+    if(P.speed>42&&wantPitch>.08&&P.throttle>.3){ P.grounded=false; P.pitch=.08; toast('Wheels up!','#7ef0a0'); }   // ~150 km/h rotate
     P.pitch=P.grounded?0:P.pitch;
   } else {
     P.yaw+=clamp(angDiff(P.yaw,wantYaw)*2.2,-1,1)*dt*auth*1.3 + roll*dt*auth*.5;
@@ -6526,7 +6566,11 @@ function updateJet(dt){
     if(P.speed<34){ P.pitch-=dt*.6*(1-P.speed/34); if(pilot&&(P.warnT-=dt)<0){ toast('STALL — dive or add throttle!','#ff7070'); P.warnT=3; } }  // stall: nose drops
   }
   const turn=angDiff(P.yaw,wantYaw);
-  P.roll+=((P.grounded?0:clamp(-turn*1.6,-1.1,1.1)+roll*-.9)-P.roll)*Math.min(1,dt*3);
+  // landing assist: low, slow and gear down → wings level out and the nose won't drop below a gentle glide
+  const gearDown=!P.grounded&&P.alt<45&&P.speed<90;
+  P.landing=gearDown&&pilot;
+  if(gearDown&&pilot){ P.pitch=Math.max(P.pitch,-.16); if(P.alt<8) P.pitch=Math.max(P.pitch,-.06); }
+  P.roll+=((P.grounded?0:(gearDown?.25:1)*clamp(-turn*1.6,-1.1,1.1)+roll*-.9)-P.roll)*Math.min(1,dt*(gearDown?5:3));
   const cp=Math.cos(P.pitch);
   P.fwd.set(Math.sin(P.yaw)*cp,Math.sin(P.pitch),Math.cos(P.yaw)*cp);
   const sink=P.grounded?0:Math.max(0,(32-P.speed))*.35;
@@ -6541,7 +6585,9 @@ function updateJet(dt){
   } else { P.pos.x=nx; P.pos.z=nz; P.pos.y=ny; }
   const gnd=groundY(P.pos.x,P.pos.z)+JET_GEAR;
   if(!P.grounded&&P.pos.y<=gnd){
-    if(P.pitch>-.2&&P.speed<95&&Math.abs(P.roll)<.5&&!P.ghost){ P.grounded=true; P.pos.y=gnd; P.pitch=0; if(pilot) toast('Touchdown — nice landing','#7ef0a0'); }
+    const vy=P.fwd.y*P.speed-Math.max(0,(32-P.speed))*.35;
+    if(vy>-10&&P.speed<105&&Math.abs(P.roll)<.8&&!P.ghost){ P.grounded=true; P.pos.y=gnd; P.pitch=0; P.roll=0;
+      if(pilot){ if(vy>-4) toast('Touchdown — smooth landing! Hold S to brake','#7ef0a0'); else { toast('Hard landing — the jet took damage','#ffd23f'); damageJet(Math.round((-vy-4)*40),'A hard landing'); } } }
     else { P.pos.y=gnd; jetCrash(pilot?'You crashed into the ground!':null); return; }
   }
   if(P.grounded){ P.pos.y=gnd; if(gnd>JET_GEAR+.5&&P.speed>15){ jetCrash(pilot?'Crashed!':null); return; } }
@@ -6754,7 +6800,7 @@ addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
-window.__game={MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
+window.__game={openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
   addHeat,toggleVehicle,buy,equip,tryFire,get quest(){return quest},openShop,closeShop,setAim:a=>{aiming=a},setYaw:(y,p)=>{camYaw=y;camPitch=p},raycastAll,camera,setDay:t=>{dayT=t},DOORS,STAFF,enterBuilding,exitBuilding,get interior(){return interior},get rob(){return rob},interiorUse,setYawOnly:y=>{camYaw=y},pedReact,VR,PAD,renderer,hurtPlayer,get DEAL(){return DEAL},punch,get CJ(){return CJ},CAR_TYPES,createVehicle,placeParked,carGeo,get camMode(){return camMode},get cover(){return cover},get stealth(){return stealth},get grenades(){return grenades},set grenades(n){grenades=n},special,get wheelOpen(){return wheelOpen},get imenuOpen(){return imenuOpen},get lightsMode(){return lightsMode},get duck(){return duck},get aiming(){return aiming},get camYaw(){return camYaw}};
 </script>
 </body>
