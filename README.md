@@ -64,7 +64,7 @@ The same list is on the start menu and in the help panel (Esc).
 | Z (hold) | Expand radar |
 | H | Headlights |
 | X | Duck (in car) |
-| M | Interaction menu · gun shop · buy / spawn helicopter ($20,000) · alliances |
+| M | Interaction menu · gun shop · buy / spawn helicopter ($20,000) · rideshare to LAX ($48) · 🏆 leaderboard · alliances |
 | J / N | Join / skip a bank heist |
 | F (near a helicopter) | Fly it / ask for a ride |
 | Space / Shift | Helicopter up / down |

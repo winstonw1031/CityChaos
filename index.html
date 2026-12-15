@@ -176,7 +176,7 @@ const CONTROLS=[
   ['Caps Lock','Special ability (slow-mo)'],['Z (hold)','Expand radar'],
   ['M','Interaction menu · gun shop'],['H','Headlights'],
   ['X','Duck (in car)'],['Esc / P','Help panel (frees the mouse) — press again to go back']
-,['J / N','Join / skip a bank heist'],['M → 🚁','Buy / spawn helicopter ($20,000)'],['F (near heli)','Fly it / ask for a ride'],['Space / Shift','Heli up / down'],['Y / U','Accept / decline requests'],['M → 🤝','Alliances (no friendly fire)']];
+,['J / N','Join / skip a bank heist'],['M → ✈️','Rideshare to LAX ($48)'],['E (LAX jet pad)','Fly a fighter jet ($8,500)'],['In the jet','W/S throttle · Space afterburner · mouse steers · click cannon · right click / Q missile · E nuke · F eject'],['Space (falling)','Open parachute · flare before landing'],['M → 🏆','Leaderboard'],['M → 🚁','Buy / spawn helicopter ($20,000)'],['F (near heli)','Fly it / ask for a ride'],['Space / Shift','Heli up / down'],['Y / U','Accept / decline requests'],['M → 🤝','Alliances (no friendly fire)']];
 const keyHTML=CONTROLS.map(([k,d])=>`<div><b>${k}</b>${d}</div>`).join('')
 ;
 document.querySelector('#menuKeys').innerHTML=keyHTML;
@@ -5560,7 +5560,13 @@ async function saveNow(){
     catch(e){ // the server's anti-cheat refused this save
       ONLINE.saveFails=(ONLINE.saveFails||0)+1; console.warn('cloud save refused',e);
       try{ const cur=await ONLINE.fb.D.get(R('saves/'+ONLINE.uid));
-        if(cur.exists()){ if(s.cash>(cur.val().cash|0)+9000){ applySave(cur.val()); toast('⚠ The server rejected that money (anti-cheat) — your save was restored','#ff7070'); } }
+        if(cur.exists()){
+          // Earned a lot very fast (heists, boss kills)? Save as much as the server allows now — the rest
+          // stays in your wallet and is saved over the next few autosaves instead of being lost.
+          const c=cur.val(), boughtHeli=s.heli&&!c.heli, allow=Math.max(0,(c.cash|0)+8500-(boughtHeli?20000:0));
+          let ok=false;
+          if(s.cash>allow){ try{ const part={...s,cash:allow}; await ONLINE.fb.D.set(R('saves/'+ONLINE.uid),{...part,t:ONLINE.fb.D.serverTimestamp()}); ok=true; postLeaderboard(part); }catch(e3){} }
+          if(!ok&&s.cash>(c.cash|0)+9000){ applySave(c); toast('⚠ The server rejected that money (anti-cheat) — your save was restored','#ff7070'); } }
         else if(s.cash>60000&&ONLINE.saveFails<3){ cash=60000; toast('New online accounts start with at most $60,000 of offline money','#ffd23f'); return saveNow(); }
       }catch(e2){}
     }
@@ -7136,6 +7142,7 @@ function updateBosses(dt){
       if(stars<need&&b.alive){ if(b.kind==='tank') scene.remove(b.m.g); else if(b.kind==='winston') scene.remove(b.g); else scene.remove(b.B.g); if(b.beam) b.beam.visible=false;
         b.alive=false; BOSSES.splice(i,1); } }
   }
+  if(interior||cutscene){ drawBossBar(); return; }   // they wait outside while you're in a building
   for(const b of BOSSES){ if(b.alive){ b.aim=b.aim||new THREE.Vector3(); b.aim.copy(b.spheres()[0][0]); }
     if(b.kind==='tank') updateTank(b,dt); else if(b.kind==='granite') updateGranite(b,dt); else if(b.kind==='volt') updateVolt(b,dt); else if(b.kind==='aurora') updateAurora(b,dt); else updateWinston(b,dt); }
   for(let i=BOLTS.length-1;i>=0;i--){ const L=BOLTS[i]; L.life-=dt; L.ln.material.opacity=Math.max(0,L.life/.14); if(L.life<=0){ scene.remove(L.ln); L.ln.geometry.dispose(); BOLTS.splice(i,1); } }
