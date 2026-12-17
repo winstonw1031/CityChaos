@@ -27,7 +27,7 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 - **🏆 Leaderboard** (M menu): richest players, most kills and most heists — signed-up accounts only, money checked against the cloud save so it can't be faked
 - **LAX airport** southwest of downtown, laid out like the real one: 4 runways (6L/24R, 6R/24L, 7L/25R, 7R/25L), Terminals 1–8 around the horseshoe, Tom Bradley International, the Theme Building, the control tower, the glowing Gateway pylons and the LAX letters on Century Blvd, parked airliners and planes taking off. Drive there down Sepulveda/Century Blvd or take a $48 rideshare from the M menu
 - **✈️ Jet panel** (M menu, or E at the LAX jet pad): summon a **RAPTOR** (balanced) or a **STRIKER** (60% faster, red, but its cannon and missiles do much less damage). At the hangar it starts on the runway; anywhere else it arrives in the sky and you take over at 180 m
-- **⚡ Zeus (winston account only)** — looks like Zeus (long white beard and hair, golden laurel wreath, white robes and cloak with gold clasps, sandals, a glowing golden thunderbolt in hand; other online players see it too) and has his powers: B = fly anywhere (WASD where you look, Space up, Ctrl down, Shift = fast), T = throw a thunderbolt — lightning from your hand and the sky at whatever you aim at
+- **⚡ Zeus (winston account only)** — looks like Zeus (curly white beard and swept-back hair like a marble statue, golden laurel wreath, white robes and a cloak hanging in folds with a Greek-key hem, a sash, gold clasps, belt and bracers, and a glowing, crackling thunderbolt in hand; other online players see it too) and has his powers: B = fly anywhere (WASD where you look, Space up, Ctrl down, Shift = fast), T = throw a thunderbolt — lightning from your hand and the sky at whatever you aim at
 - **Fighter jets** (modeled on the F-22 Raptor at real size — diamond wings, canted twin tails, gold canopy, panel lines and two-tone grey paint; ailerons, flaperons, stabilators, rudders and thrust-vectoring nozzles move as you fly, the landing gear retracts, afterburner shock diamonds, wingtip vapour in hard turns, contrails up high, navigation lights and strobe): step on the green ring at the LAX Jet Hangar and press E ($8,500 per flight for fuel, maintenance and missiles). W/S throttle, Space afterburner, the mouse steers, pull up past 150 km/h to take off; left click = cannon, right click or Q = homing missiles (lock on to police helicopters, cop cars, SWAT and other players), E = drop a nuke (destroys everything within 150 m — including you if you're too close; 30 s to re-arm), F = eject with a parachute. Other online players see your jet and can shoot it down
 - **Real-world logic**:
   - *Physics*: real gravity (9.81 m/s²) and a ~1 m jump; falls over ~3 m hurt and big falls can kill; hard crashes injure the driver; bullets lose damage at long range; police can barely hit a fast jet in the air
@@ -40,6 +40,14 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 - **Smarter police**: they only know where you are when they see you — flashing stars and a search circle on the map; escape the circle unseen to lose them; roadblocks at 3+ stars, flanking police cars, a police helicopter that searches with a spotlight
 - **Weather**: clear, cloudy, rain and thunderstorms (same weather for every online player), wet shiny slippery roads, lightning and thunder, glowing street lights at night
 - **Anti-cheat**: the server checks every save — money can only grow at a realistic rate, the helicopter must be paid for, and damage is capped
+- **🌆 Real-world look & feel (v4.6)**
+  - A real sky: a sun with a glow, drifting clouds, sunsets, a moon at night; the camera's eyes adjust to the dark
+  - Fuller, leafier trees and a soft cinematic vignette
+  - Crash damage: car panels dent where they're hit, windows crack, explosions crumple cars
+  - Drivers flash their turn signals before they turn; people open umbrellas when it rains
+  - Bullets leave holes in walls and the street
+  - Badly hurt: you limp, hear your heartbeat and the screen edges go red
+  - Police radio: dispatch calls out your street, which way you're heading and what you're driving
 
 ## Controls
 The same list is on the start menu and in the help panel (Esc).
