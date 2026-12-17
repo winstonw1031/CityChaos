@@ -96,7 +96,7 @@ border-radius:14px;padding:22px 26px;text-align:left}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v4.7 · ARES</span></div>
+  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v4.8 · WILL IS ARES</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div id="askdev" style="margin:4px 0 6px;font:bold 15px Arial;letter-spacing:2px;color:#ffffffcc;display:none">ARE YOU ON A COMPUTER OR A PHONE / iPAD?</div>
   <div style="margin:4px 0 18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="start">START GAME</button><button id="startMobile" style="display:none">📱 MOBILE</button></div>
@@ -5403,14 +5403,14 @@ const unameOk=n=>/^[A-Za-z0-9_]{3,16}$/.test(n);
 const emailOf=n=>n.toLowerCase()+'@citychaos.game';
 // Firebase needs 6+ characters, so short passwords (4–5) are padded the same way every time
 const fbPass=p=>p.length<6?'cc~'+p+'~cc':p;
-const INFINITE_EMAILS=['winston@citychaos.game','will@citychaos.game'];
+const INFINITE_EMAILS=['winston@citychaos.game'];
 const canGift=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='winston@citychaos.game');
 const hasInfiniteMoney=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&INFINITE_EMAILS.includes(ONLINE.user.email));
 // "winston" can't die
 const GOD_EMAILS=['winston@citychaos.game'];
 const isGod=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&GOD_EMAILS.includes(ONLINE.user.email));     // can't be hurt
 const isZeus=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='winston@citychaos.game');  // winston: Zeus look + powers
-const isAres=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='goonwithme@citychaos.game'); // Goonwithme: Ares — 10,000 health, throws spears (5,000 damage)
+const isAres=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='will@citychaos.game'); // Will: Ares — 10,000 health, throws spears (5,000 damage)
 function authError(e){ const c=(e&&e.code)||'';
   if(/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)) return 'Wrong username or password';
   if(/email-already-in-use/.test(c)) return 'That username is already taken';
@@ -7435,7 +7435,7 @@ function updateZeusLook(dt=1/60){ // take a look off before putting the other on
 
 
 // =====================================================================
-// ARES, god of war (Goonwithme account): bronze crested helmet, muscle armour,
+// ARES, god of war (Will account): bronze crested helmet, muscle armour,
 // red cape, leather war-skirt, round shield and a spear across the back
 // =====================================================================
 const ALOOK={on:false,parts:[],saved:null};
