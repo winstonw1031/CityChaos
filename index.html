@@ -96,7 +96,7 @@ border-radius:14px;padding:22px 26px;text-align:left}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v4.9 · AIR WAR</span></div>
+  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v5.0 · OLYMPUS</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div id="askdev" style="margin:4px 0 6px;font:bold 15px Arial;letter-spacing:2px;color:#ffffffcc;display:none">ARE YOU ON A COMPUTER OR A PHONE / iPAD?</div>
   <div style="margin:4px 0 18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="start">START GAME</button><button id="startMobile" style="display:none">📱 MOBILE</button></div>
@@ -4817,7 +4817,7 @@ function updateHUD(vF){
   { const fp=focusPos(), L3=streetAt(fp.x,fp.z); setText(locLm,interior?'🏢 Inside: '+interior.door.name:L3.lm?'📍 '+L3.lm:''); setText(locSt,`${L3.street}  ·  ${L3.dist}, Los Angeles`); }
   if(hasInfiniteMoney()){ if(cash<99999999){ cash=99999999; } setText(ui.cash,'$∞'); }
   if(isGod()){ player.health=100; armor=Math.max(armor,100); } else setText(ui.cash,'$'+Math.floor(cash).toLocaleString());
-  setText(ui.mode,JET.inside?`${(JET.T||JET_TYPES.raptor).name} · ${Math.round(JET.speed*3.6)} km/h · ALT ${Math.round(JET.alt)} m · THR ${Math.round(JET.throttle*100)}%${JET.boost?' · AFTERBURNER':''} · 🚀 ${JET.missiles} · ☢️ ${NUKE.cd>0?Math.ceil(NUKE.cd)+'s':'READY (E)'} · ${Math.max(0,Math.round(JET.health/(JET.T||JET_TYPES.raptor).hp*100))}%`+(JET.lock?' · 🎯 LOCKED':''):(v?(v.police?'DRIVING · POLICE CAR':'DRIVING')+(duck?' · DUCKING':''):(PH.inside?'HELICOPTER · '+Math.max(0,Math.round(PH.health/4))+'% · GUN '+(PH.heat>.9?'HOT':'READY'):RIDE.on?'RIDING · ROCKET SEAT':cover?'IN COVER':stealth?'STEALTH':'ON FOOT'))+(special.on?' · SLOW-MO':''));
+  setText(ui.mode,JET.inside?`${(JET.T||JET_TYPES.raptor).name} · ${Math.round(JET.speed*3.6)} km/h · ALT ${Math.round(JET.alt)} m · THR ${Math.round(JET.throttle*100)}%${JET.boost?' · AFTERBURNER':''} · 🚀 ${jetInf()?'∞':JET.missiles} · ☢️ ${jetInf()?'∞ ':''}${NUKE.cd>0?Math.ceil(NUKE.cd)+'s':'READY (E)'} · ${jetInf()?'∞ HEALTH':Math.max(0,Math.round(JET.health/(JET.T||JET_TYPES.raptor).hp*100))+'%'}`+(JET.lock?' · 🎯 LOCKED':''):(v?(v.police?'DRIVING · POLICE CAR':'DRIVING')+(duck?' · DUCKING':''):(PH.inside?'HELICOPTER · '+Math.max(0,Math.round(PH.health/4))+'% · GUN '+(PH.heat>.9?'HOT':'READY'):RIDE.on?'RIDING · ROCKET SEAT':cover?'IN COVER':stealth?'STEALTH':'ON FOOT'))+(special.on?' · SLOW-MO':''));
   $('#specbar i').style.width=special.meter+'%';
   ui.hp.style.width=(player.health/player.maxHealth*100)+'%';
   ui.armor.style.width=armor+'%';
@@ -6527,8 +6527,13 @@ const JET_GEAR=1.95;
 const JET_TYPES={
   raptor:{name:'RAPTOR',desc:'balanced fighter',col:0x8f969d,speed:125,boost:75,turn:1,hp:500,gun:45,mis:280},
   striker:{name:'STRIKER',desc:'60% faster · low damage',col:0xc23a2c,speed:200,boost:120,turn:1.35,hp:280,gun:16,mis:100},
+  olympus:{name:'OLYMPUS',desc:'Zeus\'s golden jet · indestructible · unlimited missiles & nukes',col:0xd9b43c,speed:170,boost:110,turn:1.25,hp:1e9,gun:60,mis:320,inf:true,winston:true},
 };
-function styleJet(m,type){ if(type==='striker'){ m.body.scale.set(.86,.86,.95); m.S.stab.forEach(p=>p.visible=false); } return m; }
+const jetInf=()=>!!(JET.T&&JET.T.inf);
+const OLYMPUS_GOLD=new THREE.MeshStandardMaterial({color:0xe3b84a,metalness:.92,roughness:.26,envMap:envTex,envMapIntensity:1.4});
+function styleJet(m,type){ if(type==='striker'){ m.body.scale.set(.86,.86,.95); m.S.stab.forEach(p=>p.visible=false); }
+  if(type==='olympus') m.g.traverse(o=>{ if(o.isMesh&&o.material&&!Array.isArray(o.material)&&o.material.map&&!o.material.transparent&&o!==m.flame) o.material=OLYMPUS_GOLD; });  // polished gold skin
+  return m; }
 function spawnJet(type='raptor'){
   if(JET.m&&JET.type!==type){ scene.remove(JET.g); JET.m=null; }
   JET.type=type; JET.T=JET_TYPES[type];
@@ -6598,13 +6603,20 @@ function updatePara(dt){
   }
 }
 function jetCrash(why){
+  if(jetInf()&&JET.spawned){            // Olympus can't be destroyed: it bounces off and keeps flying
+    const P=JET, gnd=groundY(P.pos.x,P.pos.z)+JET_GEAR;
+    for(let k=0;k<80&&(pointInBuilding(P.pos.x,P.pos.y,P.pos.z)||pointInBuilding(P.pos.x,P.pos.y+1.2,P.pos.z));k++) P.pos.y+=3;
+    if(P.pos.y<=gnd){ P.pos.y=gnd; if(P.speed<70){ P.grounded=true; P.pitch=0; P.roll=0; } else P.pitch=.3; } else P.pitch=Math.max(P.pitch,.35);
+    P.speed*=.75; sparks(P.pos.x,P.pos.y,P.pos.z,8); shake=Math.max(shake,.5);
+    if(JET.inside&&(P.warnT-=1)<0){ toast('⚡ OLYMPUS is indestructible — bounced off!','#ffd23f'); P.warnT=3; }
+    return; }
   const p=JET.pos; explodeAt(p.x,p.y,p.z,16,160,true); explodeAt(p.x+rr(-4,4),p.y+2,p.z+rr(-4,4),10,60,false); shake=Math.max(shake,1.4);
   if(JET.inside){ JET.inside=false; player.obj.visible=true; player.obj.position.set(p.x,groundY(p.x,p.z),p.z); hurtPlayer(9999); }
   JET.spawned=false; JET.ghost=false; JET.g.visible=false; JET.lock=null; ui.lock.style.display='none';
   if(why) toast(why,'#ff7070');
 }
 function damageJet(dmg,who){
-  if(!JET.spawned) return; JET.health-=dmg; sparks(JET.pos.x,JET.pos.y,JET.pos.z,5);
+  if(!JET.spawned) return; if(jetInf()){ sparks(JET.pos.x,JET.pos.y,JET.pos.z,2); return; } JET.health-=dmg; sparks(JET.pos.x,JET.pos.y,JET.pos.z,5);
   if(JET.health<=0) jetCrash(`${who||'Something'} shot down your jet!`);
 }
 // targets: police heli, cop cars & SWAT vans, cops on foot, other players (not allies), any vehicle
@@ -6630,8 +6642,9 @@ const MISSILES=[];
 // opening fire from a fighter jet over a city is treated as an attack: at least 4 stars straight away
 function jetCrime(){ if(heat<300){ heat=300; lastCrime=gameTime; toast('🚨 MILITARY JET ATTACK — every unit in LA is after you','#ff5050'); } else lastCrime=gameTime; }
 function fireMissile(){
+  if(jetInf()) JET.missiles=8;
   if(JET.misCD>0||JET.missiles<=0){ if(JET.missiles<=0&&JET.misCD<=0){ toast('Missiles reloading…','#ffd23f'); JET.misCD=.8; } return; }
-  JET.misCD=.45; JET.missiles--; const side=JET.missiles%2?1:-1;
+  JET.misCD=jetInf()?.3:.45; if(jetInf()) JET.side=-(JET.side||1); else JET.missiles--; const side=jetInf()?JET.side:(JET.missiles%2?1:-1);
   const g=JET.g; g.updateMatrixWorld(true);
   const from=new THREE.Vector3(side*4,-.5,-1).applyMatrix4(g.matrixWorld);
   const m=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,2.6,8).rotateX(Math.PI/2),mat(0xeeeeee,.4,.3)); m.position.copy(from); scene.add(m);
@@ -6775,7 +6788,7 @@ function dropNuke(){
   if(!JET.inside) return;
   if(NUKE.cd>0){ toast(`☢️ Nuke re-arming… ${Math.ceil(NUKE.cd)} s`,'#ffd23f'); return; }
   if(JET.grounded){ toast('☢️ Take off first — you can\'t drop it on the runway','#ffd23f'); return; }
-  NUKE.cd=30;
+  NUKE.cd=jetInf()?3:30;
   const g=new THREE.Group();
   const body=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,3,14).rotateX(Math.PI/2),mat(0x4a5a3a,.5,.4)); g.add(body);
   const nose=new THREE.Mesh(new THREE.SphereGeometry(.55,14,8),mat(0x4a5a3a,.5,.4)); nose.position.z=1.5; g.add(nose);
@@ -6814,7 +6827,7 @@ function detonateNuke(x,y,z){
     if(Math.hypot(q.x-x,q.y-y,q.z-z)<R) for(let k=0;k<4;k++) sendInbox(id,{type:'hit',dmg:250,kind:P.jet?'jet':P.heli?'heli':'boom'}); }
   // you too, if you're inside it
   const me=JET.inside?JET.pos:PH.inside?PH.pos:player.vehicle?player.vehicle.pos:player.obj.position;
-  if(me.distanceTo(c)<R){ if(JET.inside) jetCrash('You were caught in your own nuke!'); else hurtPlayer(99999); }
+  if(me.distanceTo(c)<R){ if(JET.inside&&jetInf()){} else if(JET.inside) jetCrash('You were caught in your own nuke!'); else hurtPlayer(99999); }
   else if(JET.spawned&&JET.ghost&&JET.pos.distanceTo(c)<R) jetCrash(null);
   for(const b of BOSSES) if(b.alive){ const c=b.spheres()[0][0]; if(c.distanceTo(_v1.set(x,y,z))<R+(b.kind==='winston'?40:0)) b.hurt(b.kind==='winston'?3500:99999,true); }
   heat=Math.max(heat,Math.min(1000,heatCap())); lastCrime=gameTime;
@@ -6849,10 +6862,11 @@ function openJetPanel(){ if(interior){ toast('Go outside first','#ffd23f'); retu
 function jetPanelItems(){
   const pad=nearJetPad(), where=pad?'on the runway':'in the sky above you';
   return [{t:`✈️ JET PANEL — $${JET_FEE.toLocaleString()} per flight · arrives ${where}`,f:()=>{}},
-    ...Object.entries(JET_TYPES).map(([k,T])=>({t:`${k==='raptor'?'🛩':'🚀'} ${T.name} — ${T.desc}`,f:()=>{ closeIMenu(); summonJet(k); }})),
+    ...Object.entries(JET_TYPES).filter(([k,T])=>isZeus()?!!T.winston:!T.winston).map(([k,T])=>({t:`${T.winston?'⚡':k==='raptor'?'🛩':'🚀'} ${T.name} — ${T.desc}`,f:()=>{ closeIMenu(); summonJet(k); }})),
     {t:'← Back',f:()=>{ imenuMode='main'; imenuIdx=0; drawIMenu(); }}];
 }
 function summonJet(type){
+  if(JET_TYPES[type]&&!!JET_TYPES[type].winston!==isZeus()){ toast(isZeus()?'Winston flies OLYMPUS only':'That jet belongs to Winston','#ffd23f'); return; }
   if(PH.inside||player.vehicle||JET.inside||interior||PARA.on){ toast('Get out on foot first','#ffd23f'); return; }
   if(cash<JET_FEE){ toast(`A flight costs $${JET_FEE.toLocaleString()} (fuel, maintenance & missiles) — you have $${Math.floor(cash).toLocaleString()}`,'#ff7070'); return; }
   cash-=JET_FEE; saveNow&&saveNow(); toast(`-$${JET_FEE.toLocaleString()} fuel & munitions`,'#ffd23f');
@@ -6866,7 +6880,7 @@ function summonJet(type){
 function syncRemoteJet(P,d,dt){
   const jv=d.jet;
   if(jv&&P.jet&&P.jet.k!==(jv.k||'raptor')){ scene.remove(P.jet.g); P.jet=null; }
-  if(jv&&!P.jet){ const k=jv.k==='striker'?'striker':'raptor'; P.jet=styleJet(makeJetModel(k==='striker'?0xa83226:0x7d858d),k); P.jet.k=k; scene.add(P.jet.g); P.jet.g.position.set(jv.x,jv.y,jv.z); const tg=nameTag(d.n+"'s jet"); tg.position.y=3.4; P.jet.g.add(tg); }
+  if(jv&&!P.jet){ const k=jv.k==='striker'||jv.k==='olympus'?jv.k:'raptor'; P.jet=styleJet(makeJetModel(k==='striker'?0xa83226:k==='olympus'?0xd9b43c:0x7d858d),k); P.jet.k=k; scene.add(P.jet.g); P.jet.g.position.set(jv.x,jv.y,jv.z); const tg=nameTag(d.n+"'s jet"); tg.position.y=3.4; P.jet.g.add(tg); }
   if(!jv&&P.jet){ scene.remove(P.jet.g); P.jet=null; }
   if(P.jet){ const g=P.jet.g; _v1.set(jv.x,jv.y,jv.z); if(g.position.distanceTo(_v1)>120) g.position.copy(_v1); else g.position.lerp(_v1,Math.min(1,dt*8));
     g.rotation.order='YXZ'; g.rotation.set(-jv.p,jv.ry,jv.r); P.jet.flame.visible=jv.s>60; P.jet.pilot.visible=true;
@@ -8019,7 +8033,7 @@ addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
-window.__game={spawnGunship,GS,updateBosses,FIGHTERS,applyHit,dmgMult,SPEARS,throwSpear,ARES_HP,ALOOK,isAres,isZeus,applyAresLook,HOLES,dentCar,RADIO,SKYD,updateHurt,applyZeusLook,ZLOOK,ZEUS,zeusThunderbolt,zeusToggleFly,summonJet,jetPanelItems,JET_TYPES,WANTED,explodeAt,BOSSES,spawnTank,spawnGranite,spawnVolt,spawnAurora,spawnWinston,updateHeroMusic,HM,set heat(v){heat=v},showLeaderboard,hideLeaderboard,postLeaderboard,isGod,hasInfiniteMoney,giftItems,giftMoney,watchGifts,SAVE_:()=>SAVE,openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
+window.__game={JET_TYPES,jetInf,summonJet,damageJet,jetCrash,fireMissile,dropNuke,NUKE,spawnGunship,GS,updateBosses,FIGHTERS,applyHit,dmgMult,SPEARS,throwSpear,ARES_HP,ALOOK,isAres,isZeus,applyAresLook,HOLES,dentCar,RADIO,SKYD,updateHurt,applyZeusLook,ZLOOK,ZEUS,zeusThunderbolt,zeusToggleFly,summonJet,jetPanelItems,JET_TYPES,WANTED,explodeAt,BOSSES,spawnTank,spawnGranite,spawnVolt,spawnAurora,spawnWinston,updateHeroMusic,HM,set heat(v){heat=v},showLeaderboard,hideLeaderboard,postLeaderboard,isGod,hasInfiniteMoney,giftItems,giftMoney,watchGifts,SAVE_:()=>SAVE,openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
   addHeat,toggleVehicle,buy,equip,tryFire,get quest(){return quest},openShop,closeShop,setAim:a=>{aiming=a},setYaw:(y,p)=>{camYaw=y;camPitch=p},raycastAll,camera,setDay:t=>{dayT=t},DOORS,STAFF,enterBuilding,exitBuilding,get interior(){return interior},get rob(){return rob},interiorUse,setYawOnly:y=>{camYaw=y},pedReact,VR,PAD,renderer,hurtPlayer,get DEAL(){return DEAL},punch,get CJ(){return CJ},CAR_TYPES,createVehicle,placeParked,carGeo,get camMode(){return camMode},get cover(){return cover},get stealth(){return stealth},get grenades(){return grenades},set grenades(n){grenades=n},special,get wheelOpen(){return wheelOpen},get imenuOpen(){return imenuOpen},get lightsMode(){return lightsMode},get duck(){return duck},get aiming(){return aiming},get camYaw(){return camYaw}};
 </script>
 </body>
