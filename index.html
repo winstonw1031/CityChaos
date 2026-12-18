@@ -96,7 +96,7 @@ border-radius:14px;padding:22px 26px;text-align:left}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v5.1 · SUPERHERO</span></div>
+  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v5.2 · HADES</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div id="askdev" style="margin:4px 0 6px;font:bold 15px Arial;letter-spacing:2px;color:#ffffffcc;display:none">ARE YOU ON A COMPUTER OR A PHONE / iPAD?</div>
   <div style="margin:4px 0 18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="start">START GAME</button><button id="startMobile" style="display:none">📱 MOBILE</button></div>
@@ -176,7 +176,7 @@ const CONTROLS=[
   ['Caps Lock','Special ability (slow-mo)'],['Z (hold)','Expand radar'],
   ['M','Interaction menu · gun shop'],['H','Headlights'],
   ['X','Duck (in car)'],['Esc / P','Help panel (frees the mouse) — press again to go back']
-,['J / N','Join / skip a bank heist'],['M → ✈️','Rideshare to LAX ($48)'],['E (LAX jet pad)','Fly a fighter jet ($8,500)'],['In the jet','W/S throttle · Space afterburner · mouse steers · click cannon · right click / Q missile · E nuke · F eject'],['Space (falling)','Open parachute · flare before landing'],['M → 🏆','Leaderboard'],['M → ✈️ Jet panel','Summon a RAPTOR or a fast STRIKER'],['T / B (winston)','Zeus: thunderbolt / fly'],['hold T / B (needycinema)','Superhero: laser eyes / fly'],['M → 🚁','Buy / spawn helicopter ($20,000)'],['F (near heli)','Fly it / ask for a ride'],['Space / Shift','Heli up / down'],['Y / U','Accept / decline requests'],['M → 🤝','Alliances (no friendly fire)']];
+,['J / N','Join / skip a bank heist'],['M → ✈️','Rideshare to LAX ($48)'],['E (LAX jet pad)','Fly a fighter jet ($8,500)'],['In the jet','W/S throttle · Space afterburner · mouse steers · click cannon · right click / Q missile · E nuke · F eject'],['Space (falling)','Open parachute · flare before landing'],['M → 🏆','Leaderboard'],['M → ✈️ Jet panel','Summon a RAPTOR or a fast STRIKER'],['T / B (winston)','Zeus: thunderbolt / fly'],['Click (needycinema)','Hades: wand raises a soldier of the underworld'],['M → 🚁','Buy / spawn helicopter ($20,000)'],['F (near heli)','Fly it / ask for a ride'],['Space / Shift','Heli up / down'],['Y / U','Accept / decline requests'],['M → 🤝','Alliances (no friendly fire)']];
 const keyHTML=CONTROLS.map(([k,d])=>`<div><b>${k}</b>${d}</div>`).join('')
 ;
 document.querySelector('#menuKeys').innerHTML=keyHTML;
@@ -2445,8 +2445,8 @@ const WEAPONS={
   sniper:{name:'Sniper Rifle',price:3800,dmg:160,rate:.9,mag:5,reload:2.4,spread:.002,ammoPrice:80,ammoPack:20,range:500,len:1.05,snd:[.7,.5,1300],zoom:true,icon:'🔭'},
   rpg:{name:'Rocket Launcher',price:15000,dmg:220,rate:.7,mag:1,reload:2.4,spread:0,ammoPrice:1200,ammoPack:2,range:300,len:1.1,snd:[.5,.6,500],rocket:true,icon:'🚀'}
 };
-Object.defineProperty(WEAPONS.fists,'name',{get:()=>(typeof isAres==='function'&&isAres())?'Spears':'Fists'});
-Object.defineProperty(WEAPONS.fists,'icon',{get:()=>(typeof isAres==='function'&&isAres())?'🔱':'👊'});
+Object.defineProperty(WEAPONS.fists,'name',{get:()=>(typeof isAres==='function'&&isAres())?'Spears':(typeof isHades==='function'&&isHades())?'Wand':'Fists'});
+Object.defineProperty(WEAPONS.fists,'icon',{get:()=>(typeof isAres==='function'&&isAres())?'🔱':(typeof isHades==='function'&&isHades())?'🪄':'👊'});
 const WEAPON_ORDER=['fists','pistol','smg','shotgun','rifle','sniper','rpg'];
 const inv={owned:{fists:true},clip:{},ammo:{},cur:'fists'};
 const upg={damage:0,reload:0,mags:0,health:0};
@@ -2622,6 +2622,7 @@ function tryFire(){
   if(cutscene||player.stun>0||fireCD>0||reloadT>0) return false;
   if(player.vehicle&&!w.car){ if(!w.melee){toast('Only the pistol & SMG work from a car','#ffd23f');} fireCD=.5; return false; }
   if(w.melee&&isAres()&&!player.vehicle){ throwSpear(); return true; }
+  if(w.melee&&isHades()&&!player.vehicle){ summonShade(); return true; }
   if(w.melee){ punch(); fireCD=1/w.rate; return true; }
   if(inv.clip[k]<=0){
     if(inv.ammo[k]>0) startReload(); else{ sfxBeep(900,.04,.06); toast('OUT OF AMMO — Ammu-Nation is in the M menu','#ff7070'); fireCD=.4; }
@@ -5401,7 +5402,7 @@ async function fbLoad(){
   return ONLINE.fb;
 }
 const R=p=>ONLINE.fb.D.ref(ONLINE.fb.db,p);
-const unameOk=n=>/^[A-Za-z0-9_]{3,16}$/.test(n);
+const unameOk=n=>/^[A-Za-z0-9_]{3,20}$/.test(n);
 const emailOf=n=>n.toLowerCase()+'@citychaos.game';
 // Firebase needs 6+ characters, so short passwords (4–5) are padded the same way every time
 const fbPass=p=>p.length<6?'cc~'+p+'~cc':p;
@@ -5409,11 +5410,12 @@ const INFINITE_EMAILS=['winston@citychaos.game'];
 const canGift=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='winston@citychaos.game');
 const hasInfiniteMoney=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&INFINITE_EMAILS.includes(ONLINE.user.email));
 // "winston" can't die
-const GOD_EMAILS=['winston@citychaos.game','will@citychaos.game','needycinema@citychaos.game'];   // winston, Ares (Will) and the superhero (needycinema)
+const GOD_EMAILS=['winston@citychaos.game','will@citychaos.game','needycinema@citychaos.game'];   // can't be hurt: winston (Zeus), Will (Ares), needycinema (Hades)
 const isGod=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&GOD_EMAILS.includes(ONLINE.user.email));     // can't be hurt
 const isZeus=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='winston@citychaos.game');  // winston: Zeus look + powers
+const isHades=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='needycinema@citychaos.game'); // needycinema: Hades — can't be hurt, wand summons soldiers
 const isAres=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='will@citychaos.game'); // Will: Ares — infinite health, throws spears (5,000 damage)
-const isHero=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='needycinema@citychaos.game'); // needycinema: superhero — invincible, flies, laser eyes
+const isHero=()=>false;   // the caped superhero (v5.1) is switched off: needycinema is Hades now
 const canFly=()=>isZeus()||isHero();
 function authError(e){ const c=(e&&e.code)||'';
   if(/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)) return 'Wrong username or password';
@@ -5449,7 +5451,7 @@ const badge=document.createElement('div'); badge.id='onlinebadge'; document.body
 function accMsg(t,cls=''){ const m=$('#accMsg'); m.className='acc-msg '+cls; m.innerHTML=t; }
 async function accDo(register){
   const name=$('#accUser').value.trim(), pass=$('#accPass').value;
-  if(!unameOk(name)){ accMsg('Username: 3–16 letters, numbers or _','err'); return; }
+  if(!unameOk(name)){ accMsg('Username: 3–20 letters, numbers or _','err'); return; }
   if(pass.length<4){ accMsg('Password must be at least 4 characters','err'); return; }
   accMsg(register?'Signing you up…':'Logging in…');
   try{
@@ -5671,7 +5673,7 @@ function worldSend(dt){
   if(PH.spawned) d.heli={x:+PH.pos.x.toFixed(2),y:+PH.pos.y.toFixed(2),z:+PH.pos.z.toFixed(2),ry:+PH.yaw.toFixed(3),
     p:+PH.g.rotation.x.toFixed(3),r:+PH.g.rotation.z.toFixed(3),on:PH.inside?1:0,hp:Math.round(PH.health),seats:PH.riders.length};
   if(JET.spawned&&(JET.inside||JET.ghost)) d.jet={x:+JET.pos.x.toFixed(1),y:+JET.pos.y.toFixed(1),z:+JET.pos.z.toFixed(1),ry:+JET.yaw.toFixed(3),p:+JET.pitch.toFixed(3),r:+JET.roll.toFixed(3),s:Math.round(JET.speed),k:JET.type||'raptor'};
-  if(isZeus()) d.zeus=1; if(isAres()) d.ares=1; if(isHero()) d.hero=1;
+  if(isZeus()) d.zeus=1; if(isAres()) d.ares=1; if(isHades()) d.hades=1; if(isHero()) d.hero=1;
   if(HERO.firing) d.lz=[+HERO.end.x.toFixed(1),+HERO.end.y.toFixed(1),+HERO.end.z.toFixed(1)];
   if(RIDE.on) d.ride=RIDE.host;
   if(cutscene) d.dead=1;
@@ -5688,6 +5690,7 @@ function updatePlayers(dt){
     if(onFoot&&!P.h){ P.h=makeHuman(randomPerson()); scene.add(P.h.group); P.h.group.position.copy(P.pos); tagPlayer(P); }
     if(P.h&&d.zeus){ dressRemoteZeus(P.h); zeusFlicker(P.h,1/30); }
     if(P.h&&d.ares) dressRemoteAres(P.h);
+    if(P.h&&d.hades){ dressRemoteHades(P.h); }
     if(P.h&&d.hero) dressRemoteHero(P.h);
     if(d.hero||P.lb) remoteHeroLaser(P,d);
     if(P.h){ P.h.group.visible=onFoot||(here&&d.ride);
@@ -7486,8 +7489,8 @@ function zeusThunderbolt(){
   player.obj.updateMatrixWorld(true); const hand=player.obj.position.clone(); hand.y+=1.6;
   lightning(hand,pt.clone(),0xfff4a0); lightning(hand,pt.clone(),0xffffff);
   const sky=pt.clone(); sky.y+=220; lightning(sky,pt.clone(),0xffffff); lightning(sky,pt.clone(),0xd8e4ff);
-  if(hit.type) applyHit(hit,400,d);
-  explodeAt(pt.x,pt.y,pt.z,9,260,true);
+  if(hit.type) applyHit(hit,1e9,d);            // the thunderbolt kills anything it hits
+  explodeAt(pt.x,pt.y,pt.z,9,1e9,true);
   ui.flash.style.background='#eef'; ui.flash.style.transition='none'; ui.flash.style.opacity=.45;
   setTimeout(()=>{ ui.flash.style.transition='opacity .5s'; ui.flash.style.opacity=0; setTimeout(()=>{ ui.flash.style.background=''; ui.flash.style.transition=''; },550); },60);
   sfxNoise(.9,.25,3500); setTimeout(()=>sfxNoise(1,1.6,80),Math.min(1500,hand.distanceTo(pt)/343*1000));
@@ -7604,7 +7607,7 @@ function applyZeusLook(on){
   if(on&&!ZLOOK.parts.length&&!buildZeusParts()) return;
   ZLOOK.parts.forEach(p=>p.visible=on);
   // robes: recolour the outfit white and gold (and put the original colours back for other accounts)
-  if(!ZLOOK.saved&&typeof ALOOK!=='undefined'&&ALOOK.saved) ZLOOK.saved=ALOOK.saved;
+  if(!ZLOOK.saved) ZLOOK.saved=(typeof ALOOK!=='undefined'&&ALOOK.saved)||(typeof HDLOOK!=='undefined'&&HDLOOK.saved)||null;
   if(!ZLOOK.saved){ ZLOOK.saved=[]; h.model.traverse(c=>{ if(c.isMesh&&c.material&&c.material.color) ZLOOK.saved.push({c,col:c.material.color.getHex(),vis:c.visible}); }); }
   for(const s of ZLOOK.saved){ const n=s.c.material.name||'';
     if(!on){ s.c.material.color.setHex(s.col); s.c.visible=s.vis; if(s.map!==undefined){ s.c.material.map=s.map; s.c.material.needsUpdate=true; } continue; }
@@ -7617,9 +7620,10 @@ function applyZeusLook(on){
 function updateZeusLook(dt=1/60){ // take a look off before putting the other on, so the original colours are always what comes back
   const wz=isZeus(), wa=isAres();
   if(wa!==ARES_HP.on){ ARES_HP.on=wa; player.maxHealth=wa?10000:100+upg.health*25; player.health=player.maxHealth; }
-  const wh=isHero();
-  if(ZLOOK.on&&!wz) applyZeusLook(false); if(ALOOK.on&&!wa) applyAresLook(false); if(HLOOK.on&&!wh) applyHeroLook(false);
-  if(wz&&!ZLOOK.on) applyZeusLook(true); if(wa&&!ALOOK.on) applyAresLook(true); if(wh&&!HLOOK.on) applyHeroLook(true);
+  const wh=isHades(), wr=isHero();
+  if(ZLOOK.on&&!wz) applyZeusLook(false); if(ALOOK.on&&!wa) applyAresLook(false); if(HDLOOK.on&&!wh){ applyHadesLook(false); dismissShades(); } if(HLOOK.on&&!wr) applyHeroLook(false);
+  if(wz&&!ZLOOK.on) applyZeusLook(true); if(wa&&!ALOOK.on) applyAresLook(true); if(wh&&!HDLOOK.on) applyHadesLook(true); if(wr&&!HLOOK.on) applyHeroLook(true);
+  if(HDLOOK.on) hadesFx(dt);
   if(ZLOOK.on) zeusFlicker(player.model,dt); }
 
 
@@ -7747,7 +7751,7 @@ function applyAresLook(on){
   const h=player.model; if(!h||!h.real) return;
   if(on&&!ALOOK.parts.length&&!buildAresParts()) return;
   ALOOK.parts.forEach(p=>p.visible=on);
-  if(!ALOOK.saved&&ZLOOK.saved) ALOOK.saved=ZLOOK.saved;
+  if(!ALOOK.saved) ALOOK.saved=ZLOOK.saved||HDLOOK.saved||null;
   if(!ALOOK.saved){ ALOOK.saved=[]; h.model.traverse(c=>{ if(c.isMesh&&c.material&&c.material.color) ALOOK.saved.push({c,col:c.material.color.getHex(),vis:c.visible}); }); }
   for(const sv of ALOOK.saved) aresRecolour(sv.c,on,sv);
   ALOOK.on=on;
@@ -7755,6 +7759,245 @@ function applyAresLook(on){
 function dressRemoteAres(h){ if(!h||h.aresDone||!buildAresParts(h)) return; h.aresDone=true;
   h.model.traverse(c=>{ if(c.isMesh&&c.material&&c.material.color) aresRecolour(c,true,{col:c.material.color.getHex(),vis:c.visible}); }); }
 
+// =====================================================================
+// HADES, god of the underworld (needycinema): can't be hurt; black robes,
+// an iron crown, and a wand that raises giant skeleton soldiers from the ground.
+// The soldiers can't be hurt and every blow kills.
+// =====================================================================
+const HDLOOK={on:false,parts:[],saved:null,fxT:0};
+const HADESM=(()=>{
+  const hair=ZM.hair.clone(); hair.color.setHex(0x5a534c);
+  const robe=ZM.robe.clone(); robe.color.setHex(0x17151d);
+  const iron=new THREE.MeshStandardMaterial({color:0x2e2c33,roughness:.35,metalness:.9,envMap:envTex,envMapIntensity:1});
+  const silver=new THREE.MeshStandardMaterial({color:0xb8bcc6,roughness:.25,metalness:.95,envMap:envTex,envMapIntensity:1.2});
+  const soul=new THREE.MeshStandardMaterial({color:0x6a2cff,emissive:0x8a4dff,emissiveIntensity:2.6,roughness:.3});
+  const soulGlow=ctex(64,64,(c,w,h)=>{ const g=c.createRadialGradient(32,32,0,32,32,32); g.addColorStop(0,'rgba(235,215,255,1)'); g.addColorStop(.3,'rgba(150,80,255,.6)'); g.addColorStop(1,'rgba(90,30,200,0)'); c.fillStyle=g; c.fillRect(0,0,w,h); });
+  soulGlow.wrapS=soulGlow.wrapT=THREE.ClampToEdgeWrapping;
+  const trimTex=ctex(512,64,(c,w,h)=>{ c.fillStyle='#120f18'; c.fillRect(0,0,w,h); c.strokeStyle='#9a6bff'; c.lineWidth=3;
+    for(let x=0;x<w;x+=64){ c.beginPath(); c.arc(x+32,32,14,0,7); c.stroke(); c.beginPath(); c.moveTo(x+18,32); c.lineTo(x+46,32); c.stroke(); }
+    c.fillStyle='#9a6bff'; c.fillRect(0,4,w,3); c.fillRect(0,h-7,w,3); });
+  trimTex.repeat.set(3,1);
+  const trim=new THREE.MeshStandardMaterial({map:trimTex,emissive:0x5a2bd0,emissiveMap:trimTex,emissiveIntensity:.9,roughness:.5,side:THREE.DoubleSide});
+  const wood=new THREE.MeshStandardMaterial({color:0x1e1612,roughness:.6});
+  return {hair,robe,iron,silver,soul,soulGlow,trim,wood};
+})();
+function buildHadesParts(h=player.model){
+  if(!h||!h.real||!h.B||!h.B.Head) return false;
+  const B=h.B, g=h.group, parts=[], C=ZM.curl;
+  const hd=boneHolder(B.Head,g); parts.push(hd);
+  const hairG=[], beardG=[];
+  hairG.push(zPiece(C,0,.105,-.02,.1,.088,.106));
+  for(let i=0;i<22;i++){ const a=i/22*Math.PI*2, front=Math.cos(a)>.55; hairG.push(zPiece(C,Math.sin(a)*(front?.075:.093),(front?.135:.1)+rr(-.01,.01),Math.cos(a)*(front?.075:.093)-.02,.033,.03,.033,rr(0,3),rr(0,3),0)); }
+  for(let i=0;i<12;i++){ const a=(i/11-.5)*2.3, len=rr(.2,.3); hairG.push(zPiece(C,Math.sin(a)*.1,-len*.45,Math.cos(a)*-.075-.01,.026,len*.5,.022,.12,0,-Math.sin(a)*.25)); }
+  beardG.push(zPiece(C,0,-.06,.07,.08,.105,.05)); beardG.push(zPiece(C,0,-.17,.065,.042,.08,.035));   // a long dark pointed beard
+  for(const sd of [-1,1]) beardG.push(zPiece(C,sd*.074,-.005,.045,.03,.07,.045));
+  for(let r=0;r<6;r++){ const y=.005-r*.045, w=.08-r*.012, n=Math.max(2,6-Math.floor(r/1.5));
+    for(let i=0;i<n;i++){ const t=i/(n-1)-.5, x=t*2*w; beardG.push(zPiece(C,x,y,.083+.02*(1-Math.abs(t)*2)-r*.006-Math.abs(x)*.35,.031,.036,.026,rr(0,3),rr(0,3),0)); } }
+  for(const sd of [-1,1]){ beardG.push(zPiece(C,sd*.032,.03,.112,.036,.012,.018,0,0,sd*.4)); beardG.push(zPiece(C,sd*.034,.086,.104,.026,.009,.011,0,0,-sd*.25)); }
+  hd.add(zMerged(hairG,HADESM.hair), zMerged(beardG,HADESM.hair));
+  // iron crown: a band with tall jagged spikes and glowing soul-gems
+  const cr=[]; cr.push(zPiece(new THREE.CylinderGeometry(.112,.108,.04,32,1,true),0,.135,-.015,1,1,1));
+  for(let i=0;i<11;i++){ const a=i/11*Math.PI*2, tall=i%2?.07:.12; cr.push(zPiece(new THREE.ConeGeometry(.016,tall,5),Math.sin(a)*.11,.155+tall/2,Math.cos(a)*.11-.015,1,1,1,Math.cos(a)*.15,0,-Math.sin(a)*.15)); }
+  hd.add(zMerged(cr.map(x=>x.index?x.toNonIndexed():x),HADESM.iron));
+  for(let i=0;i<3;i++){ const a=(i-1)*.45; const gm=new THREE.Mesh(new THREE.OctahedronGeometry(.014),HADESM.soul); gm.position.set(Math.sin(a)*.115,.138,Math.cos(a)*.115-.015); hd.add(gm); }
+  // cloak and robes
+  const chestB=B.Spine2||B.Spine1||B.Spine;
+  if(chestB){ const ch=boneHolder(chestB,g); parts.push(ch);
+    const cloak=new THREE.Mesh(foldedCloth(.22,.42,1.15,Math.PI/2+.05,Math.PI-.1,12,.022),HADESM.robe); cloak.position.set(0,-.42,-.05); cloak.rotation.x=.08; cloak.castShadow=true; ch.add(cloak);
+    const hem=new THREE.Mesh(new THREE.CylinderGeometry(.422,.422,.06,40,1,true,Math.PI/2+.05,Math.PI-.1),HADESM.trim); hem.position.set(0,-.98,-.1); hem.rotation.x=.08; ch.add(hem);
+    const collar=new THREE.Mesh(foldedCloth(.2,.13,.22,Math.PI/2-.3,Math.PI+.6,8,.01),HADESM.robe); collar.position.set(0,.24,-.04); ch.add(collar);   // a high standing collar
+    for(const sd of [-1,1]){ const cl=new THREE.Mesh(new THREE.SphereGeometry(.03,12,8),HADESM.silver); cl.position.set(sd*.15,.14,.09); ch.add(cl);
+      const sp=new THREE.Mesh(new THREE.ConeGeometry(.03,.12,6),HADESM.iron); sp.position.set(sd*.2,.21,-.01); sp.rotation.z=-sd*.6; ch.add(sp); } }   // spiked shoulders
+  if(B.Hips){ const hp=boneHolder(B.Hips,g); parts.push(hp);
+    const belt=new THREE.Mesh(new THREE.TorusGeometry(.166,.016,8,40),HADESM.silver); belt.rotation.x=Math.PI/2; belt.scale.set(1,.8,1); belt.position.y=.07; hp.add(belt);
+    const skirt=new THREE.Mesh(foldedCloth(.17,.28,.6,0,Math.PI*2,14,.013),HADESM.robe); skirt.position.y=-.23; skirt.castShadow=true; hp.add(skirt);
+    const sh=new THREE.Mesh(new THREE.CylinderGeometry(.282,.282,.05,40,1,true),HADESM.trim); sh.position.y=-.52; hp.add(sh); }
+  // the wand: dark wood, silver cap, a glowing purple soul-orb
+  const hand=h.hands&&h.hands[1];
+  if(hand){ const wg=new THREE.Group();
+    const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.012,.018,.55,8),HADESM.wood); shaft.position.y=-.2; wg.add(shaft);
+    const cap=new THREE.Mesh(new THREE.CylinderGeometry(.024,.016,.05,10),HADESM.silver); cap.position.y=-.47; wg.add(cap);
+    for(let i=0;i<4;i++){ const pr=new THREE.Mesh(new THREE.ConeGeometry(.008,.07,4),HADESM.silver); const a=i/4*Math.PI*2; pr.position.set(Math.sin(a)*.025,-.52,Math.cos(a)*.025); pr.rotation.set(Math.cos(a)*.5,0,-Math.sin(a)*.5); pr.rotation.x+=Math.PI; wg.add(pr); }
+    const orb=new THREE.Mesh(new THREE.SphereGeometry(.035,16,12),HADESM.soul); orb.position.y=-.53; wg.add(orb);
+    const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:HADESM.soulGlow,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.8})); glow.scale.set(.32,.32,1); glow.position.y=-.53; wg.add(glow);
+    const l=new THREE.PointLight(0x8a4dff,2,4,2); l.position.y=-.53; wg.add(l);
+    hand.add(wg); parts.push(wg); h.hadesFx={glow,l,orb}; }
+  if(h===player.model) HDLOOK.parts=parts; h.hadesParts=parts; return true;
+}
+function hadesRecolour(c,on,save){ const n=c.material.name||'';
+  if(/Outfit_Top/.test(n)) c.material.color.setHex(on?0x1d1a24:save.col);
+  else if(/Outfit_Bottom/.test(n)) c.material.color.setHex(on?0x141218:save.col);
+  else if(/Outfit_Footwear/.test(n)) c.material.color.setHex(on?0x1a1a1a:save.col);
+  else if(/Headwear|Beard/.test(n)) c.visible=on?false:save.vis; }
+function applyHadesLook(on){
+  const h=player.model; if(!h||!h.real) return;
+  if(on&&!HDLOOK.parts.length&&!buildHadesParts()) return;
+  HDLOOK.parts.forEach(p=>p.visible=on);
+  if(!HDLOOK.saved) HDLOOK.saved=ZLOOK.saved||ALOOK.saved||null;
+  if(!HDLOOK.saved){ HDLOOK.saved=[]; h.model.traverse(c=>{ if(c.isMesh&&c.material&&c.material.color) HDLOOK.saved.push({c,col:c.material.color.getHex(),vis:c.visible}); }); }
+  for(const sv of HDLOOK.saved) hadesRecolour(sv.c,on,sv);
+  HDLOOK.on=on;
+}
+function hadesFx(dt){ const f=player.model&&player.model.hadesFx; if(!f) return;
+  const k=.75+.25*Math.sin(gameTime*4)+.1*Math.sin(gameTime*17); f.glow.material.opacity=.55+.35*k; f.l.intensity=2*k;
+  HDLOOK.fxT-=dt; if(HDLOOK.fxT<=0&&!interior){ HDLOOK.fxT=.22; const p=player.obj.position;   // wisps of dark smoke round his feet
+    emit(p.x+rr(-.7,.7),p.y+.05,p.z+rr(-.7,.7),rr(-.2,.2),rr(.2,.5),rr(-.2,.2),Math.random()<.3?0x4a25a8:0x1c1826,rr(.1,.2),1.1,2,0,.4); } }
+function dressRemoteHades(h){ if(!h||h.hadesDone||!buildHadesParts(h)) return; h.hadesDone=true;
+  h.model.traverse(c=>{ if(c.isMesh&&c.material&&c.material.color) hadesRecolour(c,true,{col:c.material.color.getHex(),vis:c.visible}); }); }
+
+// ---------- the soldiers: 4-metre skeleton warriors in black bronze, with burning purple eyes ----------
+const SHADES=[]; const SHADE_MAX=6;
+const SHM=(()=>{
+  const bone=new THREE.MeshStandardMaterial({color:0xd9d2bf,roughness:.7});
+  const armour=new THREE.MeshStandardMaterial({color:0x26222c,roughness:.3,metalness:.92,envMap:envTex,envMapIntensity:1});
+  const crestTex=ctex(64,256,(c,w,h)=>{ c.fillStyle='#3a1470'; c.fillRect(0,0,w,h); for(let i=0;i<240;i++){ const x=Math.random()*w, v=90+Math.floor(Math.random()*110); c.strokeStyle=`rgba(${Math.floor(v*.6)},${Math.floor(v*.2)},${v},.8)`; c.lineWidth=1+Math.random()*1.5; c.beginPath(); c.moveTo(x,0); c.lineTo(x+rr(-4,4),h); c.stroke(); } });
+  const crest=new THREE.MeshStandardMaterial({map:crestTex,roughness:.85,emissive:0x2a0a55,emissiveIntensity:.6});
+  const capeTex=ctex(128,256,(c,w,h)=>{ c.fillStyle='#1a1024'; c.fillRect(0,0,w,h); for(let i=0;i<40;i++){ c.fillStyle='rgba(0,0,0,0)'; } c.clearRect(0,h-30,w,30);
+    for(let x=0;x<w;x+=10){ c.fillStyle='#1a1024'; c.beginPath(); c.moveTo(x,h-30); c.lineTo(x+10,h-30); c.lineTo(x+5,h-30+rr(8,30)); c.fill(); } });   // ragged hem
+  const cape=new THREE.MeshStandardMaterial({map:capeTex,transparent:true,alphaTest:.4,roughness:.9,side:THREE.DoubleSide});
+  const blade=new THREE.MeshStandardMaterial({color:0x8f7bd6,emissive:0x7a3dff,emissiveIntensity:1.8,metalness:.8,roughness:.2});
+  const eye=new THREE.MeshBasicMaterial({color:0xc9a0ff});
+  const sigilTex=ctex(256,256,(c,w,h)=>{ c.fillStyle='#26222c'; c.fillRect(0,0,w,h); c.strokeStyle='#9a6bff'; c.lineWidth=8;
+    c.beginPath(); c.arc(128,128,100,0,7); c.stroke(); c.beginPath(); c.arc(128,110,40,0,7); c.stroke(); c.beginPath(); c.moveTo(128,150); c.lineTo(128,220); c.moveTo(98,185); c.lineTo(158,185); c.stroke(); });
+  sigilTex.wrapS=sigilTex.wrapT=THREE.ClampToEdgeWrapping;
+  const shield=new THREE.MeshStandardMaterial({map:sigilTex,emissive:0x6a2cff,emissiveMap:sigilTex,emissiveIntensity:.8,metalness:.85,roughness:.3});
+  return {bone,armour,crest,cape,blade,eye,shield};
+})();
+function boneLimb(len,r){ const g=new THREE.Group(); const b=new THREE.Mesh(new THREE.CylinderGeometry(r,r*.85,len,7),SHM.bone); b.position.y=-len/2; b.castShadow=true; g.add(b);
+  const j=new THREE.Mesh(new THREE.SphereGeometry(r*1.5,8,6),SHM.bone); g.add(j); return g; }
+function makeShade(){
+  const root=new THREE.Group(), S=3.3, body=new THREE.Group(); body.scale.setScalar(S); root.add(body);
+  const add=(m,parent=body)=>{ m.castShadow=true; parent.add(m); return m; };
+  // pelvis, spine and ribcage
+  add(new THREE.Mesh(new THREE.TorusGeometry(.12,.035,6,16),SHM.bone)).position.set(0,.95,0);
+  const spine=add(new THREE.Mesh(new THREE.CylinderGeometry(.03,.035,.55,6),SHM.bone)); spine.position.set(0,1.2,-.03);
+  const ribs=[]; for(let i=0;i<5;i++){ const t=new THREE.TorusGeometry(.13-i*.006,.014,5,18,Math.PI*1.6); t.rotateX(Math.PI/2); t.rotateY(Math.PI*.7); t.translate(0,1.2+i*.055,.01); ribs.push(t); }
+  add(new THREE.Mesh(mergeGeometries(ribs),SHM.bone));
+  // black bronze armour: breastplate, shoulder guards, war-belt
+  const bp=new THREE.Mesh(new THREE.CylinderGeometry(.17,.15,.32,16,1,true,-Math.PI*.55,Math.PI*1.1),SHM.armour); bp.position.set(0,1.32,.02); add(bp);
+  const rune=new THREE.Mesh(new THREE.BoxGeometry(.02,.22,.01),SHM.blade); rune.position.set(0,1.32,.185); add(rune);
+  const belt=new THREE.Mesh(new THREE.TorusGeometry(.14,.025,6,18),SHM.armour); belt.rotation.x=Math.PI/2; belt.position.y=1.0; add(belt);
+  for(let i=0;i<8;i++){ const a=(i/8-.5)*Math.PI*1.3; const st=new THREE.Mesh(new THREE.BoxGeometry(.06,.24,.012),SHM.armour); st.position.set(Math.sin(a)*.15,.86,Math.cos(a)*.13); st.rotation.y=a; add(st); }
+  // skull with a crested helmet and burning eyes
+  const head=new THREE.Group(); head.position.set(0,1.58,.01); body.add(head);
+  add(new THREE.Mesh(new THREE.SphereGeometry(.1,14,10),SHM.bone),head).scale.set(1,1.1,1.05);
+  const jaw=add(new THREE.Mesh(new THREE.BoxGeometry(.11,.04,.08),SHM.bone),head); jaw.position.set(0,-.09,.03);
+  for(const sd of [-1,1]){ const sock=new THREE.Mesh(new THREE.SphereGeometry(.026,8,6),new THREE.MeshBasicMaterial({color:0x050308})); sock.position.set(sd*.038,.0,.085); head.add(sock);
+    const ey=new THREE.Mesh(new THREE.SphereGeometry(.013,8,6),SHM.eye); ey.position.set(sd*.038,0,.1); head.add(ey); }
+  const eyeGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:HADESM.soulGlow,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.9})); eyeGlow.scale.set(.32,.14,1); eyeGlow.position.set(0,0,.11); head.add(eyeGlow);
+  const helm=add(new THREE.Mesh(new THREE.SphereGeometry(.125,16,10,0,Math.PI*2,0,Math.PI*.5),SHM.armour),head); helm.position.y=.01;
+  for(const sd of [-1,1]){ const cg=add(new THREE.Mesh(new THREE.BoxGeometry(.02,.1,.08),SHM.armour),head); cg.position.set(sd*.105,-.04,.03); }
+  const crest=add(new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,.03,20,1,false,0,Math.PI),SHM.crest),head); crest.rotation.set(0,Math.PI/2,Math.PI/2); crest.scale.set(1.3,1,2.2); crest.position.set(0,.13,-.01);
+  // ragged cape
+  const cape=new THREE.Mesh(foldedCloth(.15,.3,.95,Math.PI/2+.25,Math.PI-.5,8,.015),SHM.cape); cape.position.set(0,1.0,-.06); add(cape);
+  // legs
+  const legs=[], arms=[];
+  for(const sd of [-1,1]){ const th=boneLimb(.45,.032); th.position.set(sd*.1,.95,0); body.add(th);
+    const sh=boneLimb(.45,.028); sh.position.y=-.45; th.add(sh);
+    const gr=new THREE.Mesh(new THREE.CylinderGeometry(.05,.042,.3,10,1,true,-Math.PI*.6,Math.PI*1.2),SHM.armour); gr.position.y=-.22; sh.add(gr);
+    const ft=new THREE.Mesh(new THREE.BoxGeometry(.07,.04,.17),SHM.bone); ft.position.set(0,-.47,.04); sh.add(ft); legs.push([th,sh]); }
+  // arms: sword in the right, sigil shield on the left
+  for(const sd of [-1,1]){ const ua=boneLimb(.3,.026); ua.position.set(sd*.2,1.45,0); body.add(ua);
+    const pad=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8,0,Math.PI*2,0,Math.PI/2),SHM.armour); pad.scale.set(1,.7,1); ua.add(pad);
+    const fa=boneLimb(.28,.022); fa.position.y=-.3; ua.add(fa); arms.push([ua,fa]);
+    if(sd>0){ const sw=new THREE.Group(); sw.position.y=-.3; fa.add(sw);
+      const hilt=new THREE.Mesh(new THREE.CylinderGeometry(.015,.015,.14,6),SHM.armour); sw.add(hilt);
+      const guard=new THREE.Mesh(new THREE.BoxGeometry(.16,.025,.04),SHM.armour); guard.position.y=-.07; sw.add(guard);
+      const bl=new THREE.Mesh(new THREE.BoxGeometry(.055,.95,.012),SHM.blade); bl.position.y=-.55; sw.add(bl);
+      const tip=new THREE.Mesh(new THREE.ConeGeometry(.039,.12,4),SHM.blade); tip.position.y=-1.08; tip.rotation.z=Math.PI; tip.scale.z=.25; sw.add(tip);
+      sw.rotation.x=-Math.PI/2+.25; }
+    else { const shd=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.03,28),[SHM.armour,SHM.shield,SHM.armour]); shd.rotation.z=Math.PI/2; shd.rotation.y=Math.PI; shd.position.set(-.07,-.18,.02); fa.add(shd); } }
+  root.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
+  return {root,body,head,legs,arms,eyeGlow};
+}
+const _shV=new THREE.Vector3();
+function summonShade(){
+  if(fireCD>0) return; fireCD=1.1; aimT=1.2;
+  player.facing=camYaw; player.obj.rotation.y=camYaw;
+  const P=player.obj.position; let x=P.x+Math.sin(camYaw)*9, z=P.z+Math.cos(camYaw)*9;
+  const hb=circleVsWorld(x,z,1.4); if(hb){ x+=hb.nx*hb.pen; z+=hb.nz*hb.pen; }
+  if(SHADES.length>=SHADE_MAX) crumbleShade(SHADES[0]);
+  const m=makeShade(); const gy=groundY(x,z); m.root.position.set(x,gy-5.8,z); m.root.rotation.y=camYaw; scene.add(m.root);
+  // a portal of purple fire tears open in the ground
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.4,2.6,40),new THREE.MeshBasicMaterial({color:0x8a4dff,transparent:true,opacity:.9,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+  ring.rotation.x=-Math.PI/2; ring.position.set(x,gy+.06,z); scene.add(ring);
+  for(let i=0;i<26;i++) emit(x+rr(-2,2),gy+.2,z+rr(-2,2),rr(-1,1),rr(2,6),rr(-1,1),i%3?0x2a1640:0x8a4dff,rr(.6,1.4),1.6,2,0,.7);
+  sfxBeep(55,.6,.25,'sawtooth',-30); sfxNoise(.4,.9,300); shake=Math.max(shake,.3);
+  SHADES.push({...m,pos:m.root.position,yaw:camYaw,state:'rise',riseT:0,ring,walk:0,atk:0,atkHit:false,target:null,thinkT:0,throwT:rr(.5,1.5),gy,idx:SHADES.length});
+  toast(`🪄 Soldier of the underworld rises (${Math.min(SHADES.length,SHADE_MAX)}/${SHADE_MAX})`,'#b88cff');
+}
+function crumbleShade(s){ const p=s.pos; for(let i=0;i<20;i++) emit(p.x+rr(-1,1),p.y+rr(.5,4),p.z+rr(-1,1),rr(-2,2),rr(0,3),rr(-2,2),i%2?0xd9d2bf:0x2a1640,rr(.3,.8),1.2,1,8,.8);
+  scene.remove(s.root); if(s.ring) scene.remove(s.ring); const i=SHADES.indexOf(s); if(i>=0) SHADES.splice(i,1); }
+function dismissShades(){ for(const s of SHADES.slice()) crumbleShade(s); }
+const SOULS=[];
+function tgtAlive(t){ return t.k==='unit'?(t.o.state==='active'||t.o.state==='return'):t.k==='boss'?t.o.alive:heli.state==='active'; }
+function tgtPos(t){ // fresh copy of where the target is right now
+  if(t.k==='unit') return t.v.copy(t.o.obj.position);
+  if(t.k==='heli') return t.v.copy(heli.pos);
+  return t.air?t.v.copy(t.o.pos):t.v.copy(t.o.spheres()[0][0]); }
+function shadeTargets(s){
+  const p=s.pos; let ground=null, gd=1e9, air=null, ad=1e9;
+  for(const u of units){ if(u.state!=='active'&&u.state!=='return') continue; const d=u.obj.position.distanceTo(p); if(d<70&&d<gd){ gd=d; ground={k:'unit',o:u,r:.6,air:false}; } }
+  for(const b of BOSSES){ if(!b.alive) continue; const isAir=b.kind==='fighter'||b.kind==='gunship'; const sp=b.spheres()[0]; const d=(isAir?b.pos:sp[0]).distanceTo(p);
+    if(isAir){ if(d<240&&d<ad){ ad=d; air={k:'boss',o:b,r:sp[1],air:true}; } } else if(d<90&&d<gd){ gd=d; ground={k:'boss',o:b,r:Math.min(sp[1],6),air:false}; } }
+  if(heli.state==='active'){ const d=heli.pos.distanceTo(p); if(d<220&&d<ad){ ad=d; air={k:'heli',o:heli,r:3,air:true}; } }
+  const t=(ground&&(gd<45||!air))?ground:air;          // close enemies on the ground first, otherwise whatever is in the sky
+  if(t){ t.v=new THREE.Vector3(); tgtPos(t); } return t;
+}
+function shadeKill(t){
+  if(t.k==='unit') damageUnit(t.o,1e9,rr(-6,6),rr(-6,6),6,false);
+  else if(t.k==='boss') t.o.hurt(1e9,false);
+  else if(t.k==='heli') damageHeli(1e9,false);
+}
+function updateShades(dt){
+  if(!SHADES.length&&!SOULS.length) return;
+  for(const s of SHADES){
+    s.root.visible=!interior; if(interior) continue;
+    const p=s.pos;
+    if(s.state==='rise'){ s.riseT+=dt; const k=Math.min(1,s.riseT/1.3); p.y=s.gy-5.8*(1-k*k*(3-2*k));
+      if(s.ring){ s.ring.material.opacity=.9*(1-k); s.ring.scale.setScalar(1+k*.6); }
+      if(Math.random()<.5) emit(p.x+rr(-1.5,1.5),s.gy+.2,p.z+rr(-1.5,1.5),0,rr(1,3),0,0x8a4dff,rr(.4,.9),.8,2,0,.7);
+      if(k>=1){ s.state='move'; if(s.ring){ scene.remove(s.ring); s.ring=null; } } continue; }
+    s.thinkT-=dt; if(s.thinkT<=0){ s.thinkT=.4; s.target=shadeTargets(s); }
+    if(s.target&&!tgtAlive(s.target)) s.target=null;
+    if(s.target) tgtPos(s.target);
+    let goal, run=false;
+    if(s.target&&!s.target.air){ goal=s.target.v; run=true; }
+    else { const P=player.obj.position, a=camYaw+Math.PI+(SHADES.indexOf(s)-(SHADES.length-1)/2)*.5; _shV.set(P.x+Math.sin(a)*9,0,P.z+Math.cos(a)*9); goal=_shV; }   // march in a line behind Hades
+    const dx=goal.x-p.x, dz=goal.z-p.z, d=Math.hypot(dx,dz);
+    const reach=s.target&&!s.target.air?4.6+s.target.r:3;
+    if(s.atk>0){                         // the sword swing: wind up, then a killing blow
+      s.atk-=dt; const k=1-s.atk/.7;
+      const arm=s.arms[1][0]; arm.rotation.x=k<.45?-k/.45*2.6:-2.6+(k-.45)/.55*3.4;
+      if(!s.atkHit&&k>.6){ s.atkHit=true; if(s.target&&!s.target.air&&Math.hypot(s.target.v.x-p.x,s.target.v.z-p.z)<reach+2.5){ const q=s.target.v.clone(); shadeKill(s.target); sparks(q.x,q.y+1,q.z,10); for(let i=0;i<8;i++) emit(q.x,q.y+1,q.z,rr(-3,3),rr(1,4),rr(-3,3),0x8a4dff,.5,.6,1,0,.8); sfxNoise(.45,.25,600); shake=Math.max(shake,.25); s.target=null; } }
+      if(s.atk<=0) arm.rotation.x=0;
+    } else if(d>reach){
+      const sp=run?9.5:(d>14?9:d>4?5:0);
+      let nx=p.x+dx/d*sp*dt, nz=p.z+dz/d*sp*dt; const hb=circleVsWorld(nx,nz,1.5); if(hb){ nx+=hb.nx*hb.pen; nz+=hb.nz*hb.pen; }
+      p.x=nx; p.z=nz; s.walk+=dt*sp*1.1;
+      if(d>120){ const P=player.obj.position; p.set(P.x+rr(-6,6),0,P.z+rr(-6,6)); }   // fell too far behind: rises again beside Hades
+    } else if(s.target&&!s.target.air){ s.atk=.7; s.atkHit=false; sfxBeep(90,.2,.12,'sawtooth',-40); }
+    p.y+=(groundY(p.x,p.z)-p.y)*Math.min(1,dt*10);
+    if(d>.5) s.yaw+=angDiff(s.yaw,Math.atan2(dx,dz))*Math.min(1,dt*6);
+    if(s.target&&s.target.air) s.yaw+=angDiff(s.yaw,Math.atan2(s.target.v.x-p.x,s.target.v.z-p.z))*Math.min(1,dt*6);
+    s.root.rotation.y=s.yaw;
+    const sw=Math.sin(s.walk)*(d>reach?.55:0);
+    s.legs[0][0].rotation.x=sw; s.legs[1][0].rotation.x=-sw; s.legs[0][1].rotation.x=Math.max(0,-sw)*.9; s.legs[1][1].rotation.x=Math.max(0,sw)*.9;
+    s.arms[0][0].rotation.x=-sw*.4-.25; if(s.atk<=0) s.arms[1][0].rotation.x=sw*.4-.2; s.arms[1][1].rotation.x=-.4;
+    s.body.position.y=Math.abs(Math.sin(s.walk))*.06; s.eyeGlow.material.opacity=.7+.3*Math.sin(gameTime*6+p.x);
+    // flying targets: hurl a soul-fire javelin
+    s.throwT-=dt;
+    if(s.target&&s.target.air&&s.throwT<=0){ s.throwT=rr(1.6,2.4); s.arms[1][0].rotation.x=-2.8;
+      const from=new THREE.Vector3(p.x,p.y+5.8,p.z); const m=new THREE.Mesh(new THREE.ConeGeometry(.18,1.6,6),SHM.blade); m.position.copy(from); scene.add(m);
+      SOULS.push({m,tgt:s.target,life:4}); sfxNoise(.35,.4,500); }
+    if(Math.random()<dt*3) emit(p.x+rr(-.6,.6),p.y+rr(.5,5),p.z+rr(-.6,.6),0,rr(.3,.8),0,0x2a1640,rr(.2,.4),1,2,0,.45);
+  }
+  for(let i=SOULS.length-1;i>=0;i--){ const j=SOULS[i]; j.life-=dt; if(!tgtAlive(j.tgt)){ scene.remove(j.m); SOULS.splice(i,1); continue; } const tp=tgtPos(j.tgt);
+    _shV.subVectors(tp,j.m.position); const d=_shV.length(); const step=140*dt;
+    if(d<step+2||j.life<=0){ if(d<step+4) { shadeKill(j.tgt); explodeAt(tp.x,tp.y,tp.z,5,0,false); } scene.remove(j.m); SOULS.splice(i,1); continue; }
+    j.m.position.addScaledVector(_shV.normalize(),step); j.m.lookAt(tp); j.m.rotateX(Math.PI/2);
+    emit(j.m.position.x,j.m.position.y,j.m.position.z,0,0,0,0x8a4dff,.5,.35,1,0,.8); }
+}
 // =====================================================================
 // SUPERHERO (needycinema account): can't be hurt, flies (B) and fires laser eyes (hold T)
 // an original look: a slate-grey suit, a long midnight-navy cape, a silver belt and collar,
@@ -8066,7 +8309,7 @@ function sanePlayer(){ // safety net: a bad number can never freeze the game
 function update(dt){
   if(!(dt>0&&dt<1)) dt=1/60;
   gameTime+=dt; sanePlayer();
-  updateStreetLife(dt); updateSpears(dt);
+  updateStreetLife(dt); updateSpears(dt); updateShades(dt);
   updateGameplayRealism(dt);
   updateRealHumans(dt); updateDriverPool(dt); updateHeist(dt); updateChatter(dt); updateOnline(dt); updateLife(dt); updateWitnesses(dt);
   updateSky(dt); updateWeather(dt);
@@ -8145,7 +8388,7 @@ addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
-window.__game={HERO,HLOOK,isHero,applyHeroLook,updateHero,JET_TYPES,jetInf,summonJet,damageJet,jetCrash,fireMissile,dropNuke,NUKE,spawnGunship,GS,updateBosses,FIGHTERS,applyHit,dmgMult,SPEARS,throwSpear,ARES_HP,ALOOK,isAres,isZeus,applyAresLook,HOLES,dentCar,RADIO,SKYD,updateHurt,applyZeusLook,ZLOOK,ZEUS,zeusThunderbolt,zeusToggleFly,summonJet,jetPanelItems,JET_TYPES,WANTED,explodeAt,BOSSES,spawnTank,spawnGranite,spawnVolt,spawnAurora,spawnWinston,updateHeroMusic,HM,set heat(v){heat=v},showLeaderboard,hideLeaderboard,postLeaderboard,isGod,hasInfiniteMoney,giftItems,giftMoney,watchGifts,SAVE_:()=>SAVE,openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
+window.__game={applyHadesLook,buildHadesParts,HERO,HLOOK,isHero,applyHeroLook,updateHero,SOULS,updateShades,units,heli,HDLOOK,SHADES,summonShade,isHades,dismissShades,JET_TYPES,jetInf,summonJet,damageJet,jetCrash,fireMissile,dropNuke,NUKE,spawnGunship,GS,updateBosses,FIGHTERS,applyHit,dmgMult,SPEARS,throwSpear,ARES_HP,ALOOK,isAres,isZeus,applyAresLook,HOLES,dentCar,RADIO,SKYD,updateHurt,applyZeusLook,ZLOOK,ZEUS,zeusThunderbolt,zeusToggleFly,summonJet,jetPanelItems,JET_TYPES,WANTED,explodeAt,BOSSES,spawnTank,spawnGranite,spawnVolt,spawnAurora,spawnWinston,updateHeroMusic,HM,set heat(v){heat=v},showLeaderboard,hideLeaderboard,postLeaderboard,isGod,hasInfiniteMoney,giftItems,giftMoney,watchGifts,SAVE_:()=>SAVE,openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
   addHeat,toggleVehicle,buy,equip,tryFire,get quest(){return quest},openShop,closeShop,setAim:a=>{aiming=a},setYaw:(y,p)=>{camYaw=y;camPitch=p},raycastAll,camera,setDay:t=>{dayT=t},DOORS,STAFF,enterBuilding,exitBuilding,get interior(){return interior},get rob(){return rob},interiorUse,setYawOnly:y=>{camYaw=y},pedReact,VR,PAD,renderer,hurtPlayer,get DEAL(){return DEAL},punch,get CJ(){return CJ},CAR_TYPES,createVehicle,placeParked,carGeo,get camMode(){return camMode},get cover(){return cover},get stealth(){return stealth},get grenades(){return grenades},set grenades(n){grenades=n},special,get wheelOpen(){return wheelOpen},get imenuOpen(){return imenuOpen},get lightsMode(){return lightsMode},get duck(){return duck},get aiming(){return aiming},get camYaw(){return camYaw}};
 </script>
 </body>
