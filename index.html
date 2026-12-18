@@ -96,7 +96,7 @@ border-radius:14px;padding:22px 26px;text-align:left}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v4.8 · WILL IS ARES</span></div>
+  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v4.9 · AIR WAR</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div id="askdev" style="margin:4px 0 6px;font:bold 15px Arial;letter-spacing:2px;color:#ffffffcc;display:none">ARE YOU ON A COMPUTER OR A PHONE / iPAD?</div>
   <div style="margin:4px 0 18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="start">START GAME</button><button id="startMobile" style="display:none">📱 MOBILE</button></div>
@@ -6613,7 +6613,7 @@ function jetTargets(){
   if(heli.state==='active'||heli.state==='leave') T.push({p:heli.pos,k:'heli'});
   for(const v of vehicles) if(v.mode!=='hidden'&&v.mode!=='wreck') T.push({p:v.pos,k:v.police?'cop':'car',v});
   for(const u of units) if(u.state==='active') T.push({p:u.obj.position,k:'unit'});
-  for(const b of BOSSES) if(b.alive&&b.aim) T.push({p:b.aim,k:'boss',r2:Math.pow((b.kind==='winston'?10:b.kind==='tank'?4.5:2.5),2)});
+  for(const b of BOSSES) if(b.alive&&b.aim) T.push({p:b.aim,k:'boss',r2:Math.pow((b.kind==='winston'?10:b.kind==='tank'?4.5:b.kind==='fighter'?7:b.kind==='gunship'?3.8:2.5),2)});
   for(const id in ONLINE.players){ if(isAlly(id)) continue; const P=ONLINE.players[id];
     if(P.jet) T.push({p:P.jet.g.position,k:'player',uid:id}); else if(P.heli) T.push({p:P.heli.g.position,k:'player',uid:id}); else if(P.h&&P.h.group.visible) T.push({p:P.h.group.position,k:'player',uid:id}); }
   return T;
@@ -6897,7 +6897,7 @@ function bossBar(){
 }
 function drawBossBar(){
   const el=bossBar(); let best=null, bd=1e9; const fp=bossTarget();
-  for(const b of BOSSES) if(b.alive&&b.kind!=='tank'){ const d=b.pos.distanceTo(fp)-(b.kind==='winston'?1e6:0); if(d<bd){ bd=d; best=b; } }
+  for(const b of BOSSES) if(b.alive&&b.kind!=='tank'&&b.kind!=='fighter'&&b.kind!=='gunship'){ const d=b.pos.distanceTo(fp)-(b.kind==='winston'?1e6:0); if(d<bd){ bd=d; best=b; } }
   if(!best||cutscene){ el.style.display='none'; return; }
   el.style.display='block'; el.querySelector('#bbname').textContent=best.title+(best.kind!=='winston'&&stars>=7&&stars===WANTED.maxStars?`  —  BEAT TO UNLOCK ${stars+1}★`:'');
   el.querySelector('#bbfill').style.width=Math.max(0,best.hp/best.maxHp*100)+'%';
@@ -6908,10 +6908,10 @@ function nextWantedLevel(kind){
     setTimeout(()=>toast(`⬆ You beat ${kind.toUpperCase()} — ${next}★ unlocked!`,'#ffd23f'),1800); }
 }
 function bossDown(b,msg,pay){
-  b.alive=false; b.respawnT=50; const p=b.pos; if(b.kind!=='tank') nextWantedLevel(b.kind);
+  b.alive=false; b.respawnT=50; const p=b.pos; if(b.kind!=='tank'&&b.kind!=='fighter') nextWantedLevel(b.kind);
   explodeAt(p.x,p.y+1,p.z,b.kind==='winston'?22:8,0,false);
   bigText(msg,'#ffd23f'); setTimeout(()=>{ ui.big.style.opacity=0; },2600);
-  reward(pay); SAVE.stats.kills=(SAVE.stats.kills|0)+1; if(b.kind==='tank') addHeat(30);
+  reward(pay); SAVE.stats.kills=(SAVE.stats.kills|0)+1; if(b.kind==='tank'||b.kind==='fighter') addHeat(30);
 }
 // ---------- shared humanoid body (original designs) ----------
 function heroMat(c,r=.5,m=.2,em=0,ei=0){ return new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,emissive:em,emissiveIntensity:ei,envMap:envTex,envMapIntensity:.5}); }
@@ -6992,8 +6992,167 @@ function updateTank(b,dt){
       for(let i=0;i<10;i++) emit(_bw.x,_bw.y,_bw.z,rr(-2,2),rr(0,2),rr(-2,2),0xbbbbbb,rr(.6,1.2),1.4,2,0,.6);
       sfxNoise(Math.max(.15,.7-dist/400),.5,160); shake=Math.max(shake,Math.max(.1,.6-dist/300)); } else b.fireT=.6; }
 }
+
+// ---------- 6★ FIGHTER JETS: enemy fighters that strafe you with cannons and fire homing missiles ----------
+function spawnFighter(){
+  const t=bossTarget(), a=rr(0,Math.PI*2), m=makeJetModel(0x4a525c);
+  if(m.pilot) m.pilot.visible=true;
+  m.g.position.set(t.x+Math.sin(a)*800,Math.max(0,t.y)+170,t.z+Math.cos(a)*800); m.g.rotation.order='YXZ'; scene.add(m.g);
+  const b={kind:'fighter',need:6,title:'ENEMY FIGHTER',alive:true,hp:320,maxHp:320,pos:m.g.position,m,yaw:a+Math.PI,pitch:0,roll:0,speed:100,gunT:rr(1,2),burst:0,misT:rr(4,7),runT:0,roar:false,
+    spheres(){ return [[this.pos,6.5,1]]; },
+    hurt(d){ if(!this.alive) return; this.hp-=d; sparks(this.pos.x,this.pos.y,this.pos.z,4); if(this.hp<=0) fighterDown(this); }};
+  BOSSES.push(b);
+  if(!FIGHTERS.warned){ FIGHTERS.warned=true; toast('✈️ 6★ — ENEMY FIGHTER JETS INBOUND','#ff7050'); radioSay&&radioSay('Air Command: two fighters scrambled. Weapons free on the suspect.'); }
+}
+const FIGHTERS={warned:false};
+function fighterDown(b){
+  bossDown(b,'FIGHTER SHOT DOWN  +$3,000',3000); b.falling=true; b.vy=0;
+  for(let i=0;i<18;i++) emit(b.pos.x,b.pos.y,b.pos.z,rr(-8,8),rr(-4,8),rr(-8,8),i%2?0xff8a2a:0x2b2b2b,rr(1.5,3.5),2,3,0,.8);
+}
+const _fF=new THREE.Vector3(), _fA=new THREE.Vector3(), _fB=new THREE.Vector3();
+function updateFighter(b,dt){
+  const g=b.m.g, p=b.pos;
+  if(!b.alive){                                   // shot down: trails smoke, spirals down, explodes when it hits something
+    if(b.cleaned) return;
+    b.vy-=GRAVITY*1.4*dt; p.y+=b.vy*dt; p.x+=Math.sin(b.yaw)*b.speed*dt; p.z+=Math.cos(b.yaw)*b.speed*dt; b.speed*=1-dt*.25;
+    b.roll+=dt*4; b.pitch=Math.max(-1.1,b.pitch-dt*.7); b.yaw+=dt*.6; g.rotation.set(-b.pitch,b.yaw,b.roll);
+    emit(p.x,p.y,p.z,rr(-1,1),rr(0,2),rr(-1,1),0x2a2a2a,rr(1.5,3),3,3,0,.7); if(Math.random()<.5) emit(p.x,p.y,p.z,rr(-2,2),rr(0,2),rr(-2,2),0xff7a20,rr(.8,1.6),.6,2,0,.9);
+    if(p.y<=groundY(p.x,p.z)+1||pointInBuilding(p.x,p.y,p.z)||b.vy<-200){ explodeAt(p.x,Math.max(p.y,groundY(p.x,p.z)+1),p.z,11,70,false); shake=Math.max(shake,.5); scene.remove(g); b.cleaned=true; }
+    return; }
+  const t=bossTarget(), air=JET.inside||PH.inside;
+  const tx=t.x-p.x, tz=t.z-p.z, dh=Math.hypot(tx,tz), toYaw=Math.atan2(tx,tz);
+  // attack run: dive at you, pass overhead, keep going a few seconds, then come around again
+  b.runT-=dt;
+  if(dh<80&&b.runT<=0&&!air) b.runT=rr(3,4.5);
+  const wantYaw=b.runT>0?b.yaw:toYaw;
+  const dy=angDiff(b.yaw,wantYaw), turn=clamp(dy,-.9*dt,.9*dt); b.yaw+=turn;
+  const gy=Math.max(0,groundY(p.x,p.z));
+  let wantAlt=air?t.y:(dh<450?Math.max(t.y+65,gy+75):Math.max(t.y+150,gy+130));
+  _fA.set(p.x+Math.sin(b.yaw)*80,p.y-15,p.z+Math.cos(b.yaw)*80);            // pull up over tall buildings ahead
+  if(pointInBuilding(_fA.x,_fA.y,_fA.z)) wantAlt=Math.max(wantAlt,p.y+60);
+  const wantPitch=clamp((wantAlt-p.y)/110,-.42,.5); b.pitch+=(wantPitch-b.pitch)*Math.min(1,dt*1.6);
+  b.roll+=(clamp(-dy*1.8,-1.15,1.15)-b.roll)*Math.min(1,dt*2.2);
+  const cruise=air&&JET.inside?clamp(JET.speed*.97,85,170):100; b.speed+=(cruise-b.speed)*Math.min(1,dt*.6);
+  const cp=Math.cos(b.pitch);
+  p.x+=Math.sin(b.yaw)*cp*b.speed*dt; p.z+=Math.cos(b.yaw)*cp*b.speed*dt; p.y+=Math.sin(b.pitch)*b.speed*dt;
+  p.y=Math.max(p.y,gy+35);
+  g.rotation.set(-b.pitch,b.yaw,b.roll);
+  b.m.anim(dt,{roll:clamp(-dy*2,-1,1),pitch:clamp((wantPitch-b.pitch)*2.5,-1,1),yaw:0,boost:false,throttle:.85,gearDown:false});
+  b.m.flame.visible=true; b.m.flame.scale.set(1,1,.8+Math.random()*.15); b.m.flame.material.opacity=.4;
+  // engine roar as it screams past
+  const d3=Math.hypot(tx,t.y-p.y,tz);
+  if(d3<170&&!b.roar){ b.roar=true; sfxNoise(.55,1.6,260); setTimeout(()=>sfxNoise(.3,1,180),600); shake=Math.max(shake,.25); }
+  if(d3>420) b.roar=false;
+  const facing=Math.abs(angDiff(b.yaw,toYaw)), nose=_fB.set(Math.sin(b.yaw)*cp*7,Math.sin(b.pitch)*7,Math.cos(b.yaw)*cp*7).add(p);
+  // cannon: short bursts when you're in front of its nose
+  b.gunT-=dt;
+  if(b.gunT<=0&&d3<480&&d3>25&&facing<.22){
+    b.gunT=.08; b.burst++; if(b.burst>=16){ b.burst=0; b.gunT=rr(1.4,2.4); }
+    const spread=4+d3*.02; _fA.set(t.x+rr(-spread,spread),t.y+rr(0,1.5),t.z+rr(-spread,spread));
+    tracer(nose,_fA,0xffd070);
+    if(Math.random()<.35) for(let i=0;i<2;i++) emit(_fA.x,Math.max(_fA.y,groundY(_fA.x,_fA.z)+.1),_fA.z,rr(-2,2),rr(1,4),rr(-2,2),0xc9b89a,.35,.6,1,8,.8);
+    if(b.burst%4===0) sfxNoise(Math.max(.08,.35-d3/1500),.12,1300);
+    if(Math.random()<(air?.3:.2)*(1-d3/560)) hitPlayerHard(air?9:6,2);
+  }
+  // homing missile every several seconds
+  b.misT-=dt;
+  if(b.misT<=0&&d3<750&&d3>110&&facing<.5){
+    b.misT=rr(6,9);
+    const dir=_fA.set(t.x-nose.x,t.y+1-nose.y,t.z-nose.z).normalize();
+    const mm=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,1.6,8),new THREE.MeshStandardMaterial({color:0xdddddd,emissive:0xff6a00,emissiveIntensity:.4}));
+    mm.position.copy(nose); scene.add(mm);
+    BOSS_SHELLS.push({m:mm,vel:dir.clone().multiplyScalar(95),life:7,dmg:45,r:8,trail:0xd8d8d8,grav:0.01,home:1.4,speed:95});
+    toast('🚀 MISSILE INCOMING — break line of sight!','#ff7050'); sfxNoise(.4,.6,700);
+  }
+}
+
+// ---------- 7★ HELICOPTER SWARM: 22 police gunships circle you, firing machine guns and rockets ----------
+// drawn as one batch (instanced) so two dozen helicopters stay cheap to render
+const GS={N:26,ready:false,ims:[],rotorIM:null,free:[],warned:false,want:22};
+function gunshipSetup(){
+  if(GS.ready) return; GS.ready=true;
+  const tpl=makeHeliModel(0x1d2630); tpl.g.updateMatrixWorld(true);
+  const byMat=new Map(), rot=[], invR=new THREE.Matrix4().copy(tpl.rotor.matrixWorld).invert();
+  tpl.g.traverse(o=>{ if(!o.isMesh) return; let inR=false; for(let q=o.parent;q;q=q.parent) if(q===tpl.rotor) inR=true;
+    const gg=o.geometry.clone().applyMatrix4(o.matrixWorld); for(const k of Object.keys(gg.attributes)) if(!['position','normal','uv'].includes(k)) gg.deleteAttribute(k);
+    if(inR){ gg.applyMatrix4(invR); rot.push(gg.index?gg.toNonIndexed():gg); }
+    else { const L=byMat.get(o.material)||[]; L.push(gg.index?gg.toNonIndexed():gg); byMat.set(o.material,L); } });
+  const zero=new THREE.Matrix4().makeScale(0,0,0);
+  const mk=(geo,m)=>{ const im=new THREE.InstancedMesh(geo,m,GS.N); im.frustumCulled=false; im.castShadow=true; for(let i=0;i<GS.N;i++) im.setMatrixAt(i,zero); scene.add(im); return im; };
+  for(const [m,L] of byMat) GS.ims.push(mk(mergeGeometries(L),m));
+  GS.rotorIM=mk(mergeGeometries(rot),M.pole); GS.rotorIM.castShadow=false;
+  // a police light bar on top, blinking red/blue
+  const lb=new THREE.BoxGeometry(.9,.12,.2); lb.translate(0,1.05,1.4);
+  GS.lightR=mk(lb.clone().translate(-.25,0,0).scale(1,1,1),new THREE.MeshBasicMaterial({color:0xff2030}));
+  GS.lightB=mk(lb.clone().translate(.25,0,0),new THREE.MeshBasicMaterial({color:0x2050ff}));
+  for(let i=GS.N-1;i>=0;i--) GS.free.push(i);
+}
+function spawnGunship(){
+  gunshipSetup(); if(!GS.free.length) return;
+  const t=bossTarget(), a=rr(0,Math.PI*2), d=rr(330,460), slot=GS.free.pop();
+  const b={kind:'gunship',need:7,title:'POLICE GUNSHIP',alive:true,hp:150,maxHp:150,slot,
+    pos:new THREE.Vector3(t.x+Math.sin(a)*d,Math.max(0,t.y)+rr(70,110),t.z+Math.cos(a)*d),vel:new THREE.Vector3(),
+    yaw:a+Math.PI,tilt:0,roll:0,rot:rr(0,6),orbitA:a,orbitR:rr(45,150),orbitW:rr(.12,.28)*(Math.random()<.5?-1:1),alt:rr(28,75),fireT:rr(1.5,5),shots:0,
+    spheres(){ _bv.copy(this.pos); return [[_bv,3.6,1]]; },
+    hurt(d){ if(!this.alive) return; this.hp-=d; sparks(this.pos.x,this.pos.y,this.pos.z,3);
+      if(this.hp<=0){ this.alive=false; this.falling=true; this.vy=0; reward(400); SAVE.stats.kills=(SAVE.stats.kills|0)+1; hitMarker&&hitMarker();
+        toast('🚁 GUNSHIP DOWN  +$400','#ffd23f'); explodeAt(this.pos.x,this.pos.y,this.pos.z,6,0,false); questHook&&questHook('kill','heli'); } }};
+  BOSSES.push(b);
+  if(!GS.warned){ GS.warned=true; toast(`🚁 7★ — ${GS.want} POLICE HELICOPTERS INBOUND`,'#5aa0ff'); radioSay&&radioSay('Air Command: every air unit in the county is up. Surround the suspect.'); }
+}
+function freeGunship(b){ if(b.slot==null) return; gunshipWrite(b.slot,null); GS.free.push(b.slot); b.slot=null; b.cleaned=true; b.alive=false; }
+const _gsM=new THREE.Matrix4(), _gsQ=new THREE.Quaternion(), _gsE=new THREE.Euler(0,0,0,'YXZ'), _gsS=new THREE.Vector3(1,1,1), _gsR=new THREE.Matrix4(), _gsZ=new THREE.Matrix4().makeScale(0,0,0), _gsT=new THREE.Vector3();
+function gunshipWrite(i,b){
+  if(!b){ for(const im of GS.ims) im.setMatrixAt(i,_gsZ); GS.rotorIM.setMatrixAt(i,_gsZ); GS.lightR.setMatrixAt(i,_gsZ); GS.lightB.setMatrixAt(i,_gsZ); return; }
+  _gsE.set(b.tilt,b.yaw,b.roll); _gsQ.setFromEuler(_gsE); _gsM.compose(b.pos,_gsQ,_gsS);
+  for(const im of GS.ims) im.setMatrixAt(i,_gsM);
+  _gsR.makeRotationY(b.rot); _gsR.setPosition(0,1.25,0); _gsR.premultiply(_gsM); GS.rotorIM.setMatrixAt(i,_gsR);
+  const ph=(gameTime*2+i*.37)%1; GS.lightR.setMatrixAt(i,ph<.5?_gsM:_gsZ); GS.lightB.setMatrixAt(i,ph>=.5?_gsM:_gsZ);
+}
+function updateGunship(b,dt){
+  if(b.slot==null) return;
+  const p=b.pos;
+  if(!b.alive){                      // shot down: spins, smokes and crashes
+    b.vy-=GRAVITY*dt; p.y+=b.vy*dt; p.addScaledVector(b.vel,dt); b.vel.multiplyScalar(1-dt*.5); b.yaw+=dt*5; b.tilt=.5; b.rot+=dt*8;
+    emit(p.x,p.y,p.z,rr(-1,1),rr(0,2),rr(-1,1),0x2a2a2a,rr(1,2.2),2.5,3,0,.7);
+    if(p.y<=groundY(p.x,p.z)+1||pointInBuilding(p.x,p.y,p.z)){ explodeAt(p.x,Math.max(p.y,groundY(p.x,p.z)+1),p.z,8,50,false); freeGunship(b); return; }
+    gunshipWrite(b.slot,b); return; }
+  const t=bossTarget();
+  b.orbitA+=b.orbitW*dt;
+  _gsT.set(t.x+Math.sin(b.orbitA)*b.orbitR,Math.max(groundY(t.x,t.z),t.y)+b.alt,t.z+Math.cos(b.orbitA)*b.orbitR);
+  if(pointInBuilding(_gsT.x,_gsT.y-4,_gsT.z)) _gsT.y+=45;          // hover above rooftops, not inside them
+  _bw.subVectors(_gsT,p); const dist=_bw.length(), maxV=dist>120?42:22;
+  _bw.multiplyScalar(Math.min(maxV,dist*.8)/Math.max(dist,.001));
+  b.vel.lerp(_bw,Math.min(1,dt*1.2));
+  _gsT.copy(p).addScaledVector(b.vel,dt);
+  if(pointInBuilding(_gsT.x,_gsT.y,_gsT.z)){ b.vel.y=Math.max(b.vel.y,14); _gsT.copy(p); _gsT.y+=14*dt; }
+  p.copy(_gsT); p.y=Math.max(p.y,groundY(p.x,p.z)+12);
+  const tx=t.x-p.x, tz=t.z-p.z;
+  b.yaw+=angDiff(b.yaw,Math.atan2(tx,tz))*Math.min(1,dt*2);
+  const fwd=b.vel.x*Math.sin(b.yaw)+b.vel.z*Math.cos(b.yaw), side=b.vel.x*Math.cos(b.yaw)-b.vel.z*Math.sin(b.yaw);
+  b.tilt+=(clamp(fwd*.012,-.3,.3)-b.tilt)*Math.min(1,dt*3); b.roll+=(clamp(-side*.012,-.3,.3)-b.roll)*Math.min(1,dt*3);
+  b.rot+=dt*38;
+  // machine-gun bursts and the odd rocket, only with a clear line of sight (so cover works)
+  b.fireT-=dt;
+  if(b.fireT<=0){
+    const d3=p.distanceTo(t);
+    if(d3<230&&clearLine(p,t)){
+      b.shots++; b.fireT=b.shots%6?.11:rr(2.5,5);
+      _bq.set(t.x+rr(-3,3),t.y+rr(0,1.6),t.z+rr(-3,3)); tracer(_bw.copy(p).setY(p.y-.9),_bq,0xffe08a);
+      if(b.shots%3===0) sfxNoise(Math.max(.05,.22-d3/1400),.08,1500);
+      if(Math.random()<.045) hitPlayerHard(3,1);
+      if(b.shots%30===0){ const dir=_bq.clone().sub(p).normalize();
+        const r=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,.9,6),new THREE.MeshBasicMaterial({color:0xffc070})); r.position.copy(p); scene.add(r);
+        BOSS_SHELLS.push({m:r,vel:dir.multiplyScalar(75),life:5,dmg:28,r:6,trail:0xbbbbbb,grav:.5}); }
+    } else b.fireT=.5;
+  }
+  gunshipWrite(b.slot,b);
+}
+function gunshipFlush(){ if(!GS.ready) return; for(const im of GS.ims) im.instanceMatrix.needsUpdate=true; GS.rotorIM.instanceMatrix.needsUpdate=true; GS.lightR.instanceMatrix.needsUpdate=true; GS.lightB.instanceMatrix.needsUpdate=true; }
 function updateShells(dt){
   for(let i=BOSS_SHELLS.length-1;i>=0;i--){ const s=BOSS_SHELLS[i], p=s.m.position; s.life-=dt; s.vel.y-=(s.grav||2)*dt;
+    if(s.home){ const t=bossTarget(); _fF.set(t.x-p.x,t.y+1-p.y,t.z-p.z).normalize().multiplyScalar(s.speed); s.vel.lerp(_fF,Math.min(1,dt*s.home)); s.vel.setLength(s.speed);
+      _fF.copy(p).add(s.vel); s.m.lookAt(_fF); s.m.rotateX(Math.PI/2); }
     let boom=s.life<=0;
     for(let k=0;k<3&&!boom;k++){ p.addScaledVector(s.vel,dt/3);
       if(p.y<=groundY(p.x,p.z)+.1||pointInBuilding(p.x,p.y,p.z)) boom=true;
@@ -7199,24 +7358,29 @@ function updateBosses(dt){
   // who should be out at this wanted level
   bossTick-=dt;
   if(bossTick<=0&&!cutscene&&!interior){ bossTick=1;
-    for(let i=BOSSES.length-1;i>=0;i--){ const b=BOSSES[i]; if(b.kind==='tank'&&!b.alive&&b.cleaned) BOSSES.splice(i,1); }
-    if(stars===0&&WANTED.maxStars!==7){ WANTED.maxStars=7; for(const b of BOSSES.splice(0)){ if(b.g) scene.remove(b.g); if(b.B) scene.remove(b.B.g); if(b.m) scene.remove(b.m.g); if(b.beam) b.beam.visible=false; } }
+    for(let i=BOSSES.length-1;i>=0;i--){ const b=BOSSES[i]; if((b.kind==='tank'||b.kind==='fighter'||b.kind==='gunship')&&!b.alive&&b.cleaned) BOSSES.splice(i,1); }
+    if(stars===0&&WANTED.maxStars!==7){ WANTED.maxStars=7; for(const b of BOSSES.splice(0)){ if(b.kind==='gunship'){ freeGunship(b); continue; } if(b.g) scene.remove(b.g); if(b.B) scene.remove(b.B.g); if(b.m) scene.remove(b.m.g); if(b.beam) b.beam.visible=false; } }
     const tanks=BOSSES.filter(b=>b.kind==='tank'&&b.alive).length;
     if(stars>=6&&tanks<(stars>=8?3:2)) spawnTank();
+    const fighters=BOSSES.filter(b=>b.kind==='fighter'&&(b.alive||!b.cleaned)).length;
+    if(stars>=6&&fighters<(stars>=8?3:2)) spawnFighter();
+    if(stars<6) FIGHTERS.warned=false;
+    if(stars>=7){ let n=BOSSES.filter(b=>b.kind==='gunship'&&!b.cleaned).length; for(let k=0;k<4&&n<GS.want;k++,n++) spawnGunship(); }
+    if(stars<7) GS.warned=false;
     for(const [lvl,kind,fn] of [[7,'granite',spawnGranite],[8,'volt',spawnVolt],[9,'aurora',spawnAurora],[10,'winston',spawnWinston]]){
       if(stars<lvl) continue; const ex=BOSSES.find(b=>b.kind===kind);
       if(!ex) fn(); }
     // when your wanted level drops, they leave
     for(let i=BOSSES.length-1;i>=0;i--){ const b=BOSSES[i]; if(!b.alive&&b.kind==='tank'&&!b.cleaned){ b.cleaned=true; setTimeout(()=>scene.remove(b.m.g),100); }
-      const need=+Object.keys(WANTED_TIERS).find(k=>WANTED_TIERS[k]===b.kind);
-      if(stars<need&&b.alive&&b.kind!=='winston'||stars<need&&b.alive&&b.kind==='winston'){ if(b.kind==='tank') scene.remove(b.m.g); else if(b.kind==='winston') scene.remove(b.g); else scene.remove(b.B.g); if(b.beam) b.beam.visible=false;
+      const need=b.need||+Object.keys(WANTED_TIERS).find(k=>WANTED_TIERS[k]===b.kind);
+      if(stars<need&&b.alive&&b.kind!=='winston'||stars<need&&b.alive&&b.kind==='winston'){ if(b.kind==='gunship'){ freeGunship(b); BOSSES.splice(i,1); continue; } if(b.kind==='tank'||b.kind==='fighter') scene.remove(b.m.g); else if(b.kind==='winston') scene.remove(b.g); else scene.remove(b.B.g); if(b.beam) b.beam.visible=false;
         b.alive=false; BOSSES.splice(i,1); } }
   }
   if(interior||cutscene){ drawBossBar(); return; }   // they wait outside while you're in a building
   for(const b of BOSSES){ if(b.alive){ b.aim=b.aim||new THREE.Vector3(); b.aim.copy(b.spheres()[0][0]); }
-    if(b.kind==='tank') updateTank(b,dt); else if(b.kind==='granite') updateGranite(b,dt); else if(b.kind==='volt') updateVolt(b,dt); else if(b.kind==='aurora') updateAurora(b,dt); else updateWinston(b,dt); }
+    if(b.kind==='tank') updateTank(b,dt); else if(b.kind==='fighter') updateFighter(b,dt); else if(b.kind==='gunship') updateGunship(b,dt); else if(b.kind==='granite') updateGranite(b,dt); else if(b.kind==='volt') updateVolt(b,dt); else if(b.kind==='aurora') updateAurora(b,dt); else updateWinston(b,dt); }
   for(let i=BOLTS.length-1;i>=0;i--){ const L=BOLTS[i]; L.life-=dt; L.ln.material.opacity=Math.max(0,L.life/.14); if(L.life<=0){ scene.remove(L.ln); L.ln.geometry.dispose(); BOLTS.splice(i,1); } }
-  updateShells(dt); drawBossBar(); updateHeroMusic(stars>=10?2:stars>=7?1:0);
+  gunshipFlush(); updateShells(dt); drawBossBar(); updateHeroMusic(stars>=10?2:stars>=7?1:0);
 }
 // original heroic score (7–9★) and the giant's theme (10★), made live with Web Audio
 const HM={mode:0,next:0,step:0,timer:null,bus:null};
@@ -7751,8 +7915,8 @@ function updateRadio(dt){
   const loc=where.lm?`near ${where.lm}`:`${where.street}${where.dist&&where.dist!=='Freeway'?', '+where.dist:''}`;
   if(stars>RADIO.lastStars){ RADIO.lastStars=stars;
     const lines={1:`Dispatch: report of a disturbance at ${loc}. Nearest unit respond.`,2:`Dispatch: shots fired at ${loc}. All units in the area.`,3:`Dispatch: armed suspect, ${loc}. Units, use caution.`,
-      4:`Dispatch: officers need assistance, ${loc}. Air unit is up.`,5:`Dispatch: SWAT is rolling to ${loc}. Clear the streets.`};
-    radioSay(lines[Math.min(stars,5)]||`Dispatch: all units, all units — ${loc}. Lethal force authorized.`); RADIO.t=rr(9,13); return; }
+      4:`Dispatch: officers need assistance, ${loc}. Air unit is up.`,5:`Dispatch: SWAT is rolling to ${loc}. Clear the streets.`,6:`Air Command: tanks rolling and two fighter jets scrambled to ${loc}. Weapons free.`,7:`Air Command: every helicopter in the county is up over ${loc}. Surround the suspect.`};
+    radioSay(lines[Math.min(stars,7)]||`Dispatch: all units, all units — ${loc}. Lethal force authorized.`); RADIO.t=rr(9,13); return; }
   RADIO.lastStars=stars; RADIO.t-=dt; if(RADIO.t>0) return; RADIO.t=rr(10,16);
   const v=player.vehicle, vel=v?v.vel:(JET.inside?{x:0,z:0}:player.vel), dir=compass(vel.x,vel.z);
   const ride=JET.inside?'in a fighter jet':PH.inside?'in a helicopter':v?`in a ${v.police?'stolen police car':(v.T&&v.T.name)||'car'}`:'on foot';
@@ -7855,7 +8019,7 @@ addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
-window.__game={applyHit,dmgMult,SPEARS,throwSpear,ARES_HP,ALOOK,isAres,isZeus,applyAresLook,HOLES,dentCar,RADIO,SKYD,updateHurt,applyZeusLook,ZLOOK,ZEUS,zeusThunderbolt,zeusToggleFly,summonJet,jetPanelItems,JET_TYPES,WANTED,explodeAt,BOSSES,spawnTank,spawnGranite,spawnVolt,spawnAurora,spawnWinston,updateHeroMusic,HM,set heat(v){heat=v},showLeaderboard,hideLeaderboard,postLeaderboard,isGod,hasInfiniteMoney,giftItems,giftMoney,watchGifts,SAVE_:()=>SAVE,openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
+window.__game={spawnGunship,GS,updateBosses,FIGHTERS,applyHit,dmgMult,SPEARS,throwSpear,ARES_HP,ALOOK,isAres,isZeus,applyAresLook,HOLES,dentCar,RADIO,SKYD,updateHurt,applyZeusLook,ZLOOK,ZEUS,zeusThunderbolt,zeusToggleFly,summonJet,jetPanelItems,JET_TYPES,WANTED,explodeAt,BOSSES,spawnTank,spawnGranite,spawnVolt,spawnAurora,spawnWinston,updateHeroMusic,HM,set heat(v){heat=v},showLeaderboard,hideLeaderboard,postLeaderboard,isGod,hasInfiniteMoney,giftItems,giftMoney,watchGifts,SAVE_:()=>SAVE,openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
   addHeat,toggleVehicle,buy,equip,tryFire,get quest(){return quest},openShop,closeShop,setAim:a=>{aiming=a},setYaw:(y,p)=>{camYaw=y;camPitch=p},raycastAll,camera,setDay:t=>{dayT=t},DOORS,STAFF,enterBuilding,exitBuilding,get interior(){return interior},get rob(){return rob},interiorUse,setYawOnly:y=>{camYaw=y},pedReact,VR,PAD,renderer,hurtPlayer,get DEAL(){return DEAL},punch,get CJ(){return CJ},CAR_TYPES,createVehicle,placeParked,carGeo,get camMode(){return camMode},get cover(){return cover},get stealth(){return stealth},get grenades(){return grenades},set grenades(n){grenades=n},special,get wheelOpen(){return wheelOpen},get imenuOpen(){return imenuOpen},get lightsMode(){return lightsMode},get duck(){return duck},get aiming(){return aiming},get camYaw(){return camYaw}};
 </script>
 </body>
