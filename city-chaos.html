@@ -96,7 +96,7 @@ border-radius:14px;padding:22px 26px;text-align:left}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v5.2 · HADES</span></div>
+  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v5.3 · WAR-BIKE</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div id="askdev" style="margin:4px 0 6px;font:bold 15px Arial;letter-spacing:2px;color:#ffffffcc;display:none">ARE YOU ON A COMPUTER OR A PHONE / iPAD?</div>
   <div style="margin:4px 0 18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="start">START GAME</button><button id="startMobile" style="display:none">📱 MOBILE</button></div>
@@ -2845,6 +2845,7 @@ function imenuItems(){
   {t:'🏆 Leaderboard',f:()=>{ closeIMenu(); showLeaderboard('cash'); }},
   {t:'Ammu-Nation (gun shop)',f:()=>{ closeIMenu(); openShop(); }},
   {t:`🤝 Alliances${ONLINE.joined?' ('+Object.keys(ONLINE.allies).length+' allies)':''}`,f:()=>{ imenuMode='allies'; imenuIdx=0; drawIMenu(); }},
+  isAres()?(PH.spawned?{t:'🏍️ Put the war-bike away',f:()=>{ despawnMyHeli(); closeIMenu(); }}:{t:'🏍️ Summon Ares\' war-bike (rocket boosters · missiles · flies · unbreakable)',f:()=>{ spawnMyHeli(); closeIMenu(); }}):
   SAVE.heli?(PH.spawned?{t:'🚁 Put my helicopter away',f:()=>{ despawnMyHeli(); closeIMenu(); }}
                        :{t:PH.downT>0?`🚁 Helicopter repairing (${Math.ceil(PH.downT)} s)`:'🚁 Spawn my helicopter',f:()=>{ if(PH.downT>0) return; spawnMyHeli(); closeIMenu(); }})
            :{t:`🚁 Buy helicopter with gun — $${HELI_PRICE.toLocaleString()}`,f:()=>{ if(cash<HELI_PRICE){ toast(`You need $${HELI_PRICE.toLocaleString()} (you have $${Math.floor(cash).toLocaleString()})`,'#ff7070'); return; }
@@ -4724,7 +4725,7 @@ function updateCamera(dt,vF){
   }
   const up=Math.max(0,-camPitch);                       // how far we're looking up
   if(PARA.on){ _tgt.y+=PARA.open?3:0; }
-  const dist=PARA.on?(PARA.open?13:8):(HF?(PH.inside?15:9):v?CAR_DIST[camMode]+Math.min(4,Math.abs(vF)*.08):lerp(CAM_DIST[camMode],2.7,shoulderK))*(1-Math.min(.45,up*.4));
+  const dist=PARA.on?(PARA.open?13:8):(HF?(PH.inside?(PH.bike?8:15):9):v?CAR_DIST[camMode]+Math.min(4,Math.abs(vF)*.08):lerp(CAM_DIST[camMode],2.7,shoulderK))*(1-Math.min(.45,up*.4));
   const posP=Math.max(camPitch,-.12), cp=Math.cos(posP);
   _des.set(_tgt.x-Math.sin(camYaw)*cp*dist,_tgt.y+Math.sin(posP)*dist+.4*(1-shoulderK*.6)-up*.35,_tgt.z-Math.cos(camYaw)*cp*dist);
   _dir.subVectors(_des,_tgt); const len=_dir.length(); _dir.divideScalar(len);
@@ -4819,7 +4820,7 @@ function updateHUD(vF){
   if(hasInfiniteMoney()){ if(cash<99999999){ cash=99999999; } setText(ui.cash,'$∞'); }
   if(isGod()){ player.health=player.maxHealth; armor=Math.max(armor,100); }
   if(!hasInfiniteMoney()) setText(ui.cash,'$'+Math.floor(cash).toLocaleString());
-  setText(ui.mode,JET.inside?`${(JET.T||JET_TYPES.raptor).name} · ${Math.round(JET.speed*3.6)} km/h · ALT ${Math.round(JET.alt)} m · THR ${Math.round(JET.throttle*100)}%${JET.boost?' · AFTERBURNER':''} · 🚀 ${jetInf()?'∞':JET.missiles} · ☢️ ${jetInf()?'∞ ':''}${NUKE.cd>0?Math.ceil(NUKE.cd)+'s':'READY (E)'} · ${jetInf()?'∞ HEALTH':Math.max(0,Math.round(JET.health/(JET.T||JET_TYPES.raptor).hp*100))+'%'}`+(JET.lock?' · 🎯 LOCKED':''):(v?(v.police?'DRIVING · POLICE CAR':'DRIVING')+(duck?' · DUCKING':''):(PH.inside?'HELICOPTER · '+Math.max(0,Math.round(PH.health/4))+'% · GUN '+(PH.heat>.9?'HOT':'READY'):RIDE.on?'RIDING · ROCKET SEAT':cover?'IN COVER':stealth?'STEALTH':'ON FOOT'))+(special.on?' · SLOW-MO':''));
+  setText(ui.mode,JET.inside?`${(JET.T||JET_TYPES.raptor).name} · ${Math.round(JET.speed*3.6)} km/h · ALT ${Math.round(JET.alt)} m · THR ${Math.round(JET.throttle*100)}%${JET.boost?' · AFTERBURNER':''} · 🚀 ${jetInf()?'∞':JET.missiles} · ☢️ ${jetInf()?'∞ ':''}${NUKE.cd>0?Math.ceil(NUKE.cd)+'s':'READY (E)'} · ${jetInf()?'∞ HEALTH':Math.max(0,Math.round(JET.health/(JET.T||JET_TYPES.raptor).hp*100))+'%'}`+(JET.lock?' · 🎯 LOCKED':''):(v?(v.police?'DRIVING · POLICE CAR':'DRIVING')+(duck?' · DUCKING':''):(PH.inside?(PH.bike?`🏍️ ARES WAR-BIKE · ${Math.round(Math.hypot(PH.vel.x,PH.vel.z,PH.vel.y)*3.6)} km/h${PH.pos.y-groundY(PH.pos.x,PH.pos.z)>1?' · ALT '+Math.round(PH.pos.y-groundY(PH.pos.x,PH.pos.z))+' m':''}${PH.turbo?' · 🔥 TURBO':''} · 🚀 ∞ · UNBREAKABLE`:'HELICOPTER · '+Math.max(0,Math.round(PH.health/4))+'% · GUN '+(PH.heat>.9?'HOT':'READY')):RIDE.on?'RIDING · ROCKET SEAT':cover?'IN COVER':stealth?'STEALTH':'ON FOOT'))+(special.on?' · SLOW-MO':''));
   $('#specbar i').style.width=special.meter+'%';
   ui.hp.style.width=(player.health/player.maxHealth*100)+'%';
   ui.armor.style.width=armor+'%';
@@ -5671,7 +5672,7 @@ function worldSend(dt){
     s:+Math.hypot(player.vel.x,player.vel.z).toFixed(1),w:myWhereKey(),hp:Math.round(player.health),t:Date.now()};
   if(v) d.car={t:v.type,c:v.baseColor,x:+v.pos.x.toFixed(2),z:+v.pos.z.toFixed(2),y:+v.pos.y.toFixed(2),h:+v.heading.toFixed(3)};
   if(PH.spawned) d.heli={x:+PH.pos.x.toFixed(2),y:+PH.pos.y.toFixed(2),z:+PH.pos.z.toFixed(2),ry:+PH.yaw.toFixed(3),
-    p:+PH.g.rotation.x.toFixed(3),r:+PH.g.rotation.z.toFixed(3),on:PH.inside?1:0,hp:Math.round(PH.health),seats:PH.riders.length};
+    p:+PH.g.rotation.x.toFixed(3),r:+PH.g.rotation.z.toFixed(3),on:PH.inside?1:0,hp:Math.round(PH.health),seats:PH.riders.length,b:PH.bike?1:0};
   if(JET.spawned&&(JET.inside||JET.ghost)) d.jet={x:+JET.pos.x.toFixed(1),y:+JET.pos.y.toFixed(1),z:+JET.pos.z.toFixed(1),ry:+JET.yaw.toFixed(3),p:+JET.pitch.toFixed(3),r:+JET.roll.toFixed(3),s:Math.round(JET.speed),k:JET.type||'raptor'};
   if(isZeus()) d.zeus=1; if(isAres()) d.ares=1; if(isHades()) d.hades=1; if(isHero()) d.hero=1;
   if(HERO.firing) d.lz=[+HERO.end.x.toFixed(1),+HERO.end.y.toFixed(1),+HERO.end.z.toFixed(1)];
@@ -5709,14 +5710,15 @@ function updatePlayers(dt){
     syncRemoteJet(P,d.w==='o'&&w==='o'?d:{n:d.n},dt);
     // their helicopter
     const hv=d.heli&&d.w==='o'&&w==='o';
-    if(hv&&!P.heli){ P.heli=makeHeliModel(0x7a1c1c); scene.add(P.heli.g); P.heli.g.position.set(d.heli.x,d.heli.y,d.heli.z);
+    if(hv&&P.heli&&!!P.heli.bike!==!!d.heli.b){ scene.remove(P.heli.g); P.heli=null; }
+    if(hv&&!P.heli){ P.heli=d.heli.b?makeWarBike():makeHeliModel(0x7a1c1c); P.heli.g.rotation.order='YXZ'; scene.add(P.heli.g); P.heli.g.position.set(d.heli.x,d.heli.y,d.heli.z);
       const tg=nameTag(d.n+"'s heli"); tg.position.y=3.2; P.heli.g.add(tg); }
     if(!hv&&P.heli){ scene.remove(P.heli.g); P.heli=null; }
     if(P.heli){ const g=P.heli.g, H=d.heli; _v1.set(H.x,H.y,H.z);
       if(g.position.distanceTo(_v1)>30) g.position.copy(_v1); else g.position.lerp(_v1,Math.min(1,dt*8));
       g.rotation.y+=angDiff(g.rotation.y,H.ry)*Math.min(1,dt*8); g.rotation.x=H.p||0; g.rotation.z=H.r||0;
       P.heli.rotor.rotation.y+=dt*(H.on?40:4); P.heli.tail.rotation.x+=dt*(H.on?60:6);
-      P.heli.pilot.visible=!!H.on; }
+      P.heli.pilot.visible=!!H.on; if(P.heli.bike) bikeFx(P.heli,dt,!!H.on,H.y-groundY(H.x,H.z)>1); }
   }
   badge.textContent=`● ONLINE · ${ONLINE.name}${ONLINE.guest?' (guest)':''} · ${1+Object.keys(ONLINE.players).length} players${SAVE.heli?'':' · M = 🚁 helicopter'}`;
 }
@@ -5743,7 +5745,7 @@ function inboxMsg(m){
   else if(m.type==='allyNo'){ toast(`${m.n} declined the alliance`,'#ffd23f'); }
   else if(m.type==='allyEnd'){ ONLINE.fb.D.remove(R('allies/'+ONLINE.uid+'/'+m.from)); toast(`${m.n} ended your alliance`,'#ffd23f'); }
   else if(m.type==='ride'){
-    if(!PH.spawned){ sendInbox(m.from,{type:'rideNo',why:'no heli'}); return; }
+    if(!PH.spawned||PH.bike){ sendInbox(m.from,{type:'rideNo',why:'no heli'}); return; }
     queueReq({kind:'ride',from:m.from,n:m.n,text:`🚁 <b>${escapeHTML(m.n)}</b> wants a RIDE in your helicopter (they get the rocket launcher)`}); }
   else if(m.type==='rideOk'){ startRide(m.from,m.seat|0,m.n); }
   else if(m.type==='rideNo'){ toast(m.why==='full'?`${m.n}'s helicopter is full`:`${m.n} said no to the ride`,'#ffd23f'); }
@@ -5825,12 +5827,16 @@ function spawnSavedCar(c){
 }
 function spawnMyHeli(){
   if(interior){ toast('Go outside first','#ffd23f'); return; }
-  if(!PH.m){ PH.m=makeHeliModel(0x1f3f8a); PH.g=PH.m.g; scene.add(PH.g); PH.pos=PH.g.position; }
+  const wantBike=isAres();
+  if(PH.m&&!!PH.bike!==wantBike){ scene.remove(PH.g); PH.m=null; }
+  if(!PH.m){ PH.m=wantBike?makeWarBike():makeHeliModel(0x1f3f8a); PH.g=PH.m.g; PH.g.rotation.order='YXZ'; scene.add(PH.g); PH.pos=PH.g.position; PH.bike=wantBike; }
   const p=player.obj.position, f=player.facing;
   let x=p.x+Math.sin(f)*9, z=p.z+Math.cos(f)*9;
   for(let i=0;i<8&&pointInBuilding(x,2,z);i++){ x=p.x+Math.sin(f+i)*12; z=p.z+Math.cos(f+i)*12; }
-  PH.pos.set(x,groundY(x,z)+1.45,z); PH.vel.set(0,0,0); PH.yaw=f; PH.g.rotation.set(0,f,0); PH.g.visible=true;
+  if(PH.bike){ x=p.x; z=p.z; }
+  PH.pos.set(x,groundY(x,z)+(PH.bike?0:1.45),z); PH.vel.set(0,0,0); PH.yaw=f; PH.g.rotation.set(0,f,0); PH.g.visible=true;
   PH.spawned=true; PH.health=400; PH.riders=[]; PH.seatOf={};
+  if(PH.bike){ enterHeli(); sfxNoise(.5,.8,200); for(let i=0;i<14;i++) emit(x+rr(-1.5,1.5),PH.pos.y+.3,z+rr(-1.5,1.5),rr(-2,2),rr(.5,2),rr(-2,2),i%2?0xff6a20:0x333333,rr(.3,.7),.8,2,0,.7); return; }
   toast('Your helicopter is here — walk up and press F to fly','#7ef0a0'); sfxBeep(500,.2,.1);
 }
 function despawnMyHeli(){
@@ -5838,16 +5844,16 @@ function despawnMyHeli(){
   for(const r of PH.riders) sendInbox(r,{type:'rideNo',why:'landed'});
   PH.spawned=false; PH.riders=[]; if(PH.g) PH.g.visible=false;
 }
-function enterHeli(){ PH.inside=true; player.obj.visible=false; toast('FLYING: W/S forward/back · A/D sideways · Space up · Shift down · mouse turns · click = nose gun · F = get out','#7ef0a0'); }
+function enterHeli(){ PH.inside=true; if(PH.bike){ mountBike(); return; } player.obj.visible=false; toast('FLYING: W/S forward/back · A/D sideways · Space up · Shift down · mouse turns · click = nose gun · F = get out','#7ef0a0'); }
 function leaveHeli(force){
-  PH.inside=false; player.obj.visible=true;
+  PH.inside=false; player.obj.visible=true; if(PH.bike) dismountBike();
   const s=Math.sin(PH.yaw+Math.PI/2), c=Math.cos(PH.yaw+Math.PI/2);
   const x=PH.pos.x+s*2.6, z=PH.pos.z+c*2.6; player.obj.position.set(x,Math.max(groundY(x,z),PH.pos.y-1.4),z); player.vel.set(0,0,0);
   if(PH.pos.y-groundY(PH.pos.x,PH.pos.z)>12&&!force){ player.vel.set(0,0,0); startPara(false); toast('🪂 Skydiving! Space (JUMP) opens the parachute — it opens by itself low down','#ffd23f'); }
   else if(PH.pos.y-groundY(PH.pos.x,PH.pos.z)>4&&!force) toast('You jumped out!','#ffd23f');
 }
 function damageMyHeli(dmg,who){
-  if(!PH.spawned) return;
+  if(!PH.spawned) return; if(PH.bike){ sparks(PH.pos.x,PH.pos.y+.6,PH.pos.z,2); return; }   // the war-bike can't be broken
   PH.health-=dmg; sparks(PH.pos.x,PH.pos.y,PH.pos.z,4);
   if(PH.health<=0){ explodeAt(PH.pos.x,PH.pos.y,PH.pos.z,9,90,false); if(PH.inside){ leaveHeli(true); hurtPlayer(60); }
     toast(`${who||'Someone'} blew up your helicopter! Spawn it again from the M menu in 30 s`,'#ff7070'); despawnMyHeli(); PH.downT=30; }
@@ -5863,6 +5869,7 @@ function heliGunFire(){
   scareFrom(PH.pos,60);
 }
 function updatePlayerHeli(dt){
+  if(PH.bike){ updateWarBike(dt); return; }
   const g=PH.g, gy=groundY(PH.pos.x,PH.pos.z);
   PH.yaw+=angDiff(PH.yaw,camYaw)*Math.min(1,dt*3);
   const fw=(keys.KeyW?1:0)-(keys.KeyS?1:0), st=(keys.KeyD?1:0)-(keys.KeyA?1:0);
@@ -5888,6 +5895,7 @@ function updatePlayerHeli(dt){
 function updateMyHeliIdle(dt){
   PH.downT=Math.max(0,PH.downT-dt);
   if(!PH.spawned) return;
+  if(PH.bike){ if(!isAres()){ despawnMyHeli(); return; } warBikeIdle(dt); return; }
   PH.m.rotor.rotation.y+=dt*(PH.inside?40:2); PH.m.tail.rotation.x+=dt*(PH.inside?60:3);
   PH.m.pilot.visible=PH.inside;
   if(!PH.inside){ // settle to the ground when nobody flies it
@@ -5925,7 +5933,7 @@ function heliKey(){
   if(PH.inside){ leaveHeli(false); return true; }
   const p=player.obj.position;
   if(PH.spawned&&Math.hypot(PH.pos.x-p.x,PH.pos.z-p.z)<6&&Math.abs(PH.pos.y-p.y)<5){ enterHeli(); return true; }
-  for(const id in ONLINE.players){ const P=ONLINE.players[id]; if(!P.heli) continue; const hp=P.heli.g.position;
+  for(const id in ONLINE.players){ const P=ONLINE.players[id]; if(!P.heli||P.d.heli&&P.d.heli.b) continue; const hp=P.heli.g.position;
     if(Math.hypot(hp.x-p.x,hp.z-p.z)<7&&Math.abs(hp.y-p.y)<6){ sendInbox(id,{type:'ride'}); toast(`Ride request sent to ${P.d.n} — wait for them to accept`,'#7ef0a0'); return true; } }
   return false;
 }
@@ -6676,7 +6684,7 @@ function updateMissiles(dt){
     }
     M2.m.lookAt(_v2.copy(p).add(M2.vel));
     emit(p.x,p.y,p.z,rr(-.4,.4),rr(0,.6),rr(-.4,.4),0xdddddd,.5,1.1,1.6,-.2,.55);
-    if(hit){ const MD=(JET.T||JET_TYPES.raptor).mis; explodeAt(p.x,p.y,p.z,14,MD,true);
+    if(hit){ const MD=M2.dmg||(JET.T||JET_TYPES.raptor).mis; explodeAt(p.x,p.y,p.z,14,MD,true);
       if(heli.state==='active'||heli.state==='leave'){ if(heli.pos.distanceTo(p)<16) damageHeli(MD*1.4,true); }
       if(ONLINE.joined) for(const id in ONLINE.players){ const P=ONLINE.players[id]; if(isAlly(id)) continue;
         if(P.jet&&P.jet.g.position.distanceTo(p)<16) sendInbox(id,{type:'hit',dmg:Math.min(250,MD),kind:'jet'});
@@ -8100,6 +8108,140 @@ function remoteHeroLaser(P,d){ // other players see needycinema's lasers too
   setLaserBeams(P.lb,heroEyes(P.h,P.h.group,_hR),_hT.set(d.lz[0],d.lz[1],d.lz[2])); }
 
 // =====================================================================
+// ARES' WAR-BIKE (Will): a motorcycle with rocket boosters. Drives on the road,
+// takes off and flies, fires homing missiles, and can't be broken.
+// =====================================================================
+function makeWarBike(){
+  const g=new THREE.Group(), body=new THREE.Group(); g.add(body);
+  const red=new THREE.MeshStandardMaterial({color:0x8e0f14,roughness:.28,metalness:.55,envMap:envTex,envMapIntensity:1.1});
+  const blk=new THREE.MeshStandardMaterial({color:0x151517,roughness:.35,metalness:.8,envMap:envTex,envMapIntensity:.8});
+  const brz=ARESM.bronze, rub=new THREE.MeshStandardMaterial({color:0x111111,roughness:.92});
+  const add=(geo,m,x,y,z,rx=0,ry=0,rz=0,par=body)=>{ const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); o.rotation.set(rx,ry,rz); o.castShadow=true; par.add(o); return o; };
+  // wheels: fat tyres, bronze rims with spokes
+  const wheel=(z)=>{ const w=new THREE.Group(); w.position.set(0,.38,z); body.add(w);
+    add(new THREE.TorusGeometry(.32,.12,10,28),rub,0,0,0,0,Math.PI/2,0,w);
+    add(new THREE.CylinderGeometry(.22,.22,.1,24),brz,0,0,0,0,0,Math.PI/2,w);
+    for(let i=0;i<6;i++) add(new THREE.BoxGeometry(.03,.42,.03),blk,0,0,0,i/6*Math.PI,0,0,w);
+    add(new THREE.CylinderGeometry(.18,.18,.12,20,1,true),new THREE.MeshStandardMaterial({color:0xff5a1a,emissive:0xff3a00,emissiveIntensity:.9}),0,0,0,0,0,Math.PI/2,w);   // glowing brake disc
+    return w; };
+  const wf=wheel(.95), wr=wheel(-.85);
+  // frame, tank, seat, fairing
+  add(new THREE.BoxGeometry(.16,.12,1.5),blk,0,.62,.02,-.08);
+  add(new THREE.SphereGeometry(.28,20,14),red,0,.92,.3).scale.set(.85,.62,1.35);                        // fuel tank
+  add(new THREE.BoxGeometry(.3,.1,.62),new THREE.MeshStandardMaterial({color:0x2a1a12,roughness:.8}),0,.92,-.3,-.05);   // seat
+  add(new THREE.BoxGeometry(.04,.02,.5),brz,0,1.11,.3);                                                    // bronze stripe
+  const fair=add(new THREE.SphereGeometry(.32,18,12,0,Math.PI*2,0,Math.PI/2),red,0,1.0,.88,-1.15); fair.scale.set(.9,1.3,.8);   // front fairing
+  add(new THREE.SphereGeometry(.09,12,8),new THREE.MeshStandardMaterial({color:0xfff6d0,emissive:0xfff0c0,emissiveIntensity:2.2}),0,.98,1.12);   // headlight
+  for(const sd of [-1,1]){ add(new THREE.CylinderGeometry(.03,.03,.7,8),blk,sd*.1,.72,.92,-.45);      // forks
+    add(new THREE.ConeGeometry(.04,.22,6),brz,sd*.17,1.12,.98,-.6,0,sd*.3); }                             // spikes on the fairing
+  add(new THREE.CylinderGeometry(.02,.02,.72,8),blk,0,1.22,.72,0,0,Math.PI/2);                             // handlebars
+  add(new THREE.BoxGeometry(.5,.05,.4),red,0,.72,-1.0,.25);                                                // rear fender
+  add(new THREE.BoxGeometry(.12,.06,.04),new THREE.MeshStandardMaterial({color:0x440000,emissive:0xff1010,emissiveIntensity:2}),0,.86,-1.2);  // tail light
+  // twin rocket boosters on the sides, and missile pods
+  const flames=[], pods=[];
+  for(const sd of [-1,1]){
+    add(new THREE.CylinderGeometry(.13,.15,.95,16),blk,sd*.34,.78,-.45,Math.PI/2);
+    add(new THREE.TorusGeometry(.14,.025,6,18),brz,sd*.34,.78,-.05);
+    add(new THREE.CylinderGeometry(.16,.11,.18,16,1,true),brz,sd*.34,.78,-.98,Math.PI/2);                  // nozzle
+    const fl=new THREE.Mesh(new THREE.ConeGeometry(.13,1.1,12,1,true),new THREE.MeshBasicMaterial({color:0xffa040,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));
+    fl.rotation.x=-Math.PI/2; fl.position.set(sd*.34,.78,-1.62); body.add(fl); flames.push(fl);
+    const core=new THREE.Mesh(new THREE.ConeGeometry(.07,.6,10,1,true),new THREE.MeshBasicMaterial({color:0xfff2c0,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}));
+    core.position.y=.25; fl.add(core);
+    const pod=new THREE.Group(); pod.position.set(sd*.42,1.02,.35); body.add(pod);
+    add(new THREE.BoxGeometry(.14,.14,.55),blk,0,0,0,0,0,0,pod);
+    for(const [dx,dy] of [[-.035,-.035],[.035,-.035],[-.035,.035],[.035,.035]]) add(new THREE.ConeGeometry(.025,.08,6),red,dx,dy,.31,Math.PI/2,0,0,pod);
+    pods.push(pod); }
+  const light=new THREE.PointLight(0xff7a2a,0,7,2); light.position.set(0,.8,-1.6); body.add(light);
+  const pilot=new THREE.Object3D(), rotor=new THREE.Object3D(), tail=new THREE.Object3D(); g.add(pilot,rotor,tail);
+  return {g,body,wf,wr,flames,pods,light,pilot,rotor,tail,bike:true,spin:0};
+}
+function bikeFx(m,dt,on,air,turbo){
+  const spd=on?(air?1:.6):0;
+  for(const fl of m.flames){ fl.visible=on; const k=(turbo?1.6:air?1.15:.65)*(.85+Math.random()*.3); fl.scale.set(1,k,1); fl.position.z=-1.07-.55*k; }
+  m.light.intensity=on?(turbo?6:air?4:2):0;
+  m.spin+=dt*(on?(air?8:Math.hypot(PH.vel.x,PH.vel.z)/.38):0)*(m===PH.m?1:1);
+  m.wf.rotation.x=m.wr.rotation.x=m.spin;
+}
+const _bk=new THREE.Vector3(), _bkD=new THREE.Vector3();
+function mountBike(){
+  const h=player.model; player.obj.visible=true;
+  if(h&&h.real){ freezeIdle(h); ridePose(h); }
+  toast('🏍️ WAR-BIKE: W go · S brake · A/D or mouse steer · SPACE rockets up · SHIFT down · B turbo · click = missiles · F = get off','#ff9a5a');
+}
+function ridePose(h){
+  const B=h.B; if(!B||!B.LeftUpLeg) return;
+  h.group.updateMatrixWorld(true); const q=h.group.getWorldQuaternion(new THREE.Quaternion());
+  const fwd=new THREE.Vector3(0,-.25,1).normalize().applyQuaternion(q), down=new THREE.Vector3(0,-1,.35).normalize().applyQuaternion(q);
+  for(const sd of ['Left','Right']){ if(B[sd+'Leg']) pointBone(B[sd+'UpLeg'],B[sd+'Leg'],fwd); if(B[sd+'Foot']) pointBone(B[sd+'Leg'],B[sd+'Foot'],down);
+    const x=sd==='Left'?1:-1;
+    if(B[sd+'Arm']&&B[sd+'ForeArm']){ pointBone(B[sd+'Arm'],B[sd+'ForeArm'],new THREE.Vector3(x*.25,-.35,1).normalize().applyQuaternion(q));
+      pointBone(B[sd+'ForeArm'],B[sd+'Hand'],new THREE.Vector3(-x*.15,-.1,1).normalize().applyQuaternion(q)); } }
+}
+function dismountBike(){ const h=player.model; if(h&&h.frozen) h.frozen=false; player.obj.rotation.x=0; player.obj.rotation.z=0; }
+function updateWarBike(dt){
+  const g=PH.g, gy=groundY(PH.pos.x,PH.pos.z), air=PH.pos.y>gy+.15;
+  const fw=(keys.KeyW?1:0)-(keys.KeyS?1:0), st=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+  const up=(keys.Space?1:0)-(keys.ShiftLeft||keys.ShiftRight||keys.Sprint?1:0);
+  PH.turbo=!!keys.KeyB&&fw>0;
+  // steering: the mouse (camera) leads, A/D turn too
+  if(st) camYaw-=st*dt*(air?1.6:1.9);
+  const prevYaw=PH.yaw; PH.yaw+=angDiff(PH.yaw,camYaw)*Math.min(1,dt*(air?2.6:3.2));
+  const yawRate=angDiff(prevYaw,PH.yaw)/Math.max(dt,1e-4);
+  const sy=Math.sin(PH.yaw), cy=Math.cos(PH.yaw);
+  // speed along the bike: rockets push harder in the air and on turbo
+  let spd=PH.vel.x*sy+PH.vel.z*cy;
+  const top=PH.turbo?95:air?70:48;
+  if(fw>0) spd+=(PH.turbo?42:air?26:20)*dt*(spd<top?1:0); else if(fw<0) spd-=(spd>0?34:10)*dt; else spd*=Math.exp(-dt*(air?.35:.7));
+  spd=clamp(spd,-12,top);
+  PH.vel.x=sy*spd; PH.vel.z=cy*spd;
+  // up and down: rockets lift it off the road and hold it in the air
+  if(up>0||air){ PH.vel.y+=((up*16)-PH.vel.y*1.6)*dt; } else PH.vel.y=Math.min(0,PH.vel.y-GRAVITY*dt);
+  if(!air&&up<=0) PH.vel.y=Math.max(PH.vel.y,0);
+  const nx=PH.pos.x+PH.vel.x*dt, nz=PH.pos.z+PH.vel.z*dt, ny=PH.pos.y+PH.vel.y*dt;
+  if(pointInBuilding(nx,ny+.5,nz)||pointInBuilding(nx,ny+1.3,nz)){       // unbreakable: bounce off walls
+    if(Math.abs(spd)>15){ sparks(nx,ny+.6,nz,10); shake=Math.max(shake,.35); sfxNoise(.4,.2,500); }
+    PH.vel.x*=-.25; PH.vel.z*=-.25; }
+  else { PH.pos.x=nx; PH.pos.z=nz; }
+  const ng=groundY(PH.pos.x,PH.pos.z);
+  PH.pos.y=clamp(ny,ng,420); if(PH.pos.y<=ng){ if(PH.vel.y<-14){ sparks(PH.pos.x,ng+.2,PH.pos.z,8); shake=Math.max(shake,.3); } PH.vel.y=Math.max(0,PH.vel.y); }
+  // lean into turns, nose up when climbing, wheelie when the rockets fire on the ground
+  const lean=clamp(-yawRate*Math.abs(spd)*.022,-.75,.75), pitch=air?clamp(PH.vel.y*.035,-.4,.45):(up>0?.22:0);
+  PH.lean=(PH.lean||0)+(lean-(PH.lean||0))*Math.min(1,dt*6); PH.pitch=(PH.pitch||0)+(pitch-(PH.pitch||0))*Math.min(1,dt*5);
+  g.rotation.set(-PH.pitch,PH.yaw,PH.lean);
+  bikeFx(PH.m,dt,true,air||up>0,PH.turbo);
+  if(air&&Math.random()<dt*12) emit(PH.pos.x-sy*1.8,PH.pos.y+.8,PH.pos.z-cy*1.8,rr(-.5,.5),rr(-.2,.4),rr(-.5,.5),0x4a4a4a,rr(.3,.6),.8,2,0,.5);
+  // the rider sits on the seat
+  _bk.set(0,.62,-.28).applyEuler(g.rotation).add(PH.pos);
+  player.obj.position.copy(_bk); player.obj.rotation.set(-PH.pitch,PH.yaw,PH.lean,'YXZ'); player.facing=PH.yaw;
+  player.vel.set(PH.vel.x,0,PH.vel.z);
+  // homing missiles from the pods
+  PH.gunCD-=dt;
+  if(firing&&!cutscene&&PH.gunCD<=0) bikeMissile();
+  if(Math.abs(spd)>8) scareFrom(PH.pos,20);
+  // run people over
+  if(Math.abs(spd)>10) for(const ped of peds){ if(ped.dead||!ped.obj.visible) continue; const o=ped.obj.position; if(Math.abs(o.y-PH.pos.y)<2&&Math.hypot(o.x-PH.pos.x,o.z-PH.pos.z)<1.3) damagePed(ped,200,PH.vel.x*.4,PH.vel.z*.4,4,true); }
+}
+function bikeMissile(){
+  PH.gunCD=.35; PH.side=-(PH.side||1);
+  const pod=PH.m.pods[PH.side>0?1:0]; pod.updateMatrixWorld(true); const from=pod.getWorldPosition(new THREE.Vector3()); from.y+=.05;
+  aimRay(_aimO,_cd);
+  // lock onto whatever is closest to where you're aiming
+  let tgt=null, best=.3;
+  for(const t of jetTargets()){ _bkD.subVectors(t.p,from); const d=_bkD.length(); if(d>450||d<6) continue; const a=_bkD.normalize().angleTo(_cd); if(a<best){ best=a; tgt=t; } }
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,1.1,8).rotateX(Math.PI/2),mat(0xdddddd,.4,.3)); m.position.copy(from); scene.add(m);
+  const aimPt=raycastAll(_aimO,_cd,500).point, dir=aimPt.clone().sub(from).normalize();          // fly at the crosshair
+  const v=dir.multiplyScalar(Math.max(Math.hypot(PH.vel.x,PH.vel.z),20)+70);
+  MISSILES.push({m,vel:v,life:6,tgt,arm:.12,dmg:300}); sfxNoise(.45,.5,450); shake=Math.max(shake,.1);
+  if(tgt) toast('🎯 Missile locked','#ff9a5a');
+}
+function warBikeIdle(dt){
+  if(PH.inside) return;
+  const gy=groundY(PH.pos.x,PH.pos.z); if(PH.pos.y>gy){ PH.pos.y=Math.max(gy,PH.pos.y-dt*12); }       // parked: drops back to the road
+  PH.g.rotation.x*=.9; PH.g.rotation.z+=(.18-PH.g.rotation.z)*Math.min(1,dt*3);                             // leans on its kickstand
+  bikeFx(PH.m,dt,false,false,false);
+}
+
+// =====================================================================
 // REALISM: sky dome (sun, glow, drifting clouds, moon), camera vignette and eye adaptation
 // =====================================================================
 const SKYD=(()=>{
@@ -8388,7 +8530,7 @@ addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
-window.__game={applyHadesLook,buildHadesParts,HERO,HLOOK,isHero,applyHeroLook,updateHero,SOULS,updateShades,units,heli,HDLOOK,SHADES,summonShade,isHades,dismissShades,JET_TYPES,jetInf,summonJet,damageJet,jetCrash,fireMissile,dropNuke,NUKE,spawnGunship,GS,updateBosses,FIGHTERS,applyHit,dmgMult,SPEARS,throwSpear,ARES_HP,ALOOK,isAres,isZeus,applyAresLook,HOLES,dentCar,RADIO,SKYD,updateHurt,applyZeusLook,ZLOOK,ZEUS,zeusThunderbolt,zeusToggleFly,summonJet,jetPanelItems,JET_TYPES,WANTED,explodeAt,BOSSES,spawnTank,spawnGranite,spawnVolt,spawnAurora,spawnWinston,updateHeroMusic,HM,set heat(v){heat=v},showLeaderboard,hideLeaderboard,postLeaderboard,isGod,hasInfiniteMoney,giftItems,giftMoney,watchGifts,SAVE_:()=>SAVE,openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
+window.__game={bikeMissile,MISSILES,damageMyHeli,PH,spawnMyHeli,despawnMyHeli,updatePlayerHeli,heliKey,applyHadesLook,buildHadesParts,HERO,HLOOK,isHero,applyHeroLook,updateHero,SOULS,updateShades,units,heli,HDLOOK,SHADES,summonShade,isHades,dismissShades,JET_TYPES,jetInf,summonJet,damageJet,jetCrash,fireMissile,dropNuke,NUKE,spawnGunship,GS,updateBosses,FIGHTERS,applyHit,dmgMult,SPEARS,throwSpear,ARES_HP,ALOOK,isAres,isZeus,applyAresLook,HOLES,dentCar,RADIO,SKYD,updateHurt,applyZeusLook,ZLOOK,ZEUS,zeusThunderbolt,zeusToggleFly,summonJet,jetPanelItems,JET_TYPES,WANTED,explodeAt,BOSSES,spawnTank,spawnGranite,spawnVolt,spawnAurora,spawnWinston,updateHeroMusic,HM,set heat(v){heat=v},showLeaderboard,hideLeaderboard,postLeaderboard,isGod,hasInfiniteMoney,giftItems,giftMoney,watchGifts,SAVE_:()=>SAVE,openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
   addHeat,toggleVehicle,buy,equip,tryFire,get quest(){return quest},openShop,closeShop,setAim:a=>{aiming=a},setYaw:(y,p)=>{camYaw=y;camPitch=p},raycastAll,camera,setDay:t=>{dayT=t},DOORS,STAFF,enterBuilding,exitBuilding,get interior(){return interior},get rob(){return rob},interiorUse,setYawOnly:y=>{camYaw=y},pedReact,VR,PAD,renderer,hurtPlayer,get DEAL(){return DEAL},punch,get CJ(){return CJ},CAR_TYPES,createVehicle,placeParked,carGeo,get camMode(){return camMode},get cover(){return cover},get stealth(){return stealth},get grenades(){return grenades},set grenades(n){grenades=n},special,get wheelOpen(){return wheelOpen},get imenuOpen(){return imenuOpen},get lightsMode(){return lightsMode},get duck(){return duck},get aiming(){return aiming},get camYaw(){return camYaw}};
 </script>
 </body>
