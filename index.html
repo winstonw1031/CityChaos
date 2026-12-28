@@ -39,7 +39,7 @@ border-radius:14px;padding:22px 26px;text-align:left}
 #wheel .slot.sel{background:#ffd23f;color:#111;border-color:#fff;transform:scale(1.08)}
 #wheel .slot.locked{opacity:.32}
 #wheel .mid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;font:bold 17px Arial;text-align:center;text-shadow:0 2px 4px #000}
-#imenu{position:fixed;left:40px;top:110px;z-index:8;display:none;width:320px;background:#0a1014ee;border-radius:10px;border:2px solid #fff3;overflow:hidden;font:15px Arial;color:#fff}
+#imenu{position:fixed;left:40px;top:110px;z-index:8;display:none;width:320px;background:#0a1014ee;border-radius:10px;border:2px solid #fff3;overflow:hidden auto;max-height:calc(100vh - 130px);font:15px Arial;color:#fff}
 #imenu .hd{background:#2a6e4a;padding:12px 14px;font-weight:900;letter-spacing:1px}
 #imenu .it{padding:11px 14px;border-top:1px solid #fff1}
 #imenu .it.sel{background:#fff;color:#111;font-weight:bold}
@@ -96,11 +96,11 @@ border-radius:14px;padding:22px 26px;text-align:left}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v5.3 · WAR-BIKE</span></div>
+  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v6.0 · RACES, STUNTS &amp; ALIENS</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div id="askdev" style="margin:4px 0 6px;font:bold 15px Arial;letter-spacing:2px;color:#ffffffcc;display:none">ARE YOU ON A COMPUTER OR A PHONE / iPAD?</div>
   <div style="margin:4px 0 18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="start">START GAME</button><button id="startMobile" style="display:none">📱 MOBILE</button></div>
-  <div class="sub" style="font-size:13px;margin-top:-6px">Earn cash, buy guns, run quests at the yellow beams — and survive 5 stars.</div>
+  <div class="sub" style="font-size:13px;margin-top:-6px">Earn cash, buy guns, run quests at the yellow beams, race, jump the ramps, hunt golden tacos — and stop the alien invasion.</div>
   <div class="keys" id="menuKeys"></div>
 </div>
 
@@ -176,7 +176,7 @@ const CONTROLS=[
   ['Caps Lock','Special ability (slow-mo)'],['Z (hold)','Expand radar'],
   ['M','Interaction menu · gun shop'],['H','Headlights'],
   ['X','Duck (in car)'],['Esc / P','Help panel (frees the mouse) — press again to go back']
-,['J / N','Join / skip a bank heist'],['M → ✈️','Rideshare to LAX ($48)'],['E (LAX jet pad)','Fly a fighter jet ($8,500)'],['In the jet','W/S throttle · Space afterburner · mouse steers · click cannon · right click / Q missile · E nuke · F eject'],['Space (falling)','Open parachute · flare before landing'],['M → 🏆','Leaderboard'],['M → ✈️ Jet panel','Summon a RAPTOR or a fast STRIKER'],['T / B (winston)','Zeus: thunderbolt / fly'],['Click (needycinema)','Hades: wand raises a soldier of the underworld'],['M → 🚁','Buy / spawn helicopter ($20,000)'],['F (near heli)','Fly it / ask for a ride'],['Space / Shift','Heli up / down'],['Y / U','Accept / decline requests'],['M → 🤝','Alliances (no friendly fire)']];
+,['J / N','Join / skip a bank heist'],['M → ✈️','Rideshare to LAX ($48)'],['E (LAX jet pad)','Fly a fighter jet ($8,500)'],['In the jet','W/S throttle · Space afterburner · mouse steers · click cannon · right click / Q missile · E nuke · F eject'],['Space (falling)','Open parachute · flare before landing'],['M → 🏆','Leaderboard'],['M → ✈️ Jet panel','Summon a RAPTOR or a fast STRIKER'],['T / B (winston)','Zeus: thunderbolt / fly'],['Click (needycinema)','Hades: wand raises a soldier of the underworld'],['M → 🚁','Buy / spawn helicopter ($20,000)'],['F (near heli)','Fly it / ask for a ride'],['Space / Shift','Heli up / down'],['Y / U','Accept / decline requests'],['M → 🤝','Alliances (no friendly fire)'],['M → 🎉','Races · alien invasion · golden tacos · trophies'],['B (blue flag, in a car)','Start a street race'],['B (with the jetpack)','Fly / land']];
 const keyHTML=CONTROLS.map(([k,d])=>`<div><b>${k}</b>${d}</div>`).join('')
 ;
 document.querySelector('#menuKeys').innerHTML=keyHTML;
@@ -912,7 +912,7 @@ function stopLineAhead(x,z,h){
 }
 let ticketT=0, _lastStop=null;
 function trafficLaw(dt){
-  ticketT-=dt; const v=player.vehicle; if(!v||stars>0||ticketT>0||interior) return;
+  ticketT-=dt; const v=player.vehicle; if(!v||stars>0||ticketT>0||interior||RACE.on) return;
   const sp=v.vel.length(); if(sp<6) { _lastStop=null; return; }
   const h=((Math.round(v.heading/(Math.PI/2))%4)+4)%4, sl=stopLineAhead(v.pos.x,v.pos.z,h);
   let crime=null;
@@ -1114,9 +1114,25 @@ function inBlock(v){
   if(v<=-HALF||v>=HALF) return false;
   const l=(v+HALF)%BLOCK; return l>ROAD_HALF&&l<BLOCK-ROAD_HALF;
 }
+// stunt ramps: wedges in the middle of the road, between the lanes. h = the direction you jump (see DIRS)
+const RAMP_L=15, RAMP_W=5, RAMP_H=3.2;
+const RAMPS=[{x:-168,z:42,h:0},{x:-168,z:-126,h:2},{x:336,z:-42,h:0},{x:-336,z:126,h:2},{x:42,z:-168,h:1},{x:-126,z:336,h:3},
+  {x:FWY_R+7,z:-210,h:0},{x:-FWY_R-7,z:210,h:2},{x:210,z:-FWY_R-7,h:3},{x:-420,z:820,h:0}];
+function rampUnder(x,z){ // the ramp at this spot, with how far along (0..RAMP_L) and across it you are
+  for(const r of RAMPS){ const dx=x-r.x, dz=z-r.z; if(dx>8||dx<-8||dz>8||dz<-8) continue;
+    const [fx,fz]=DIRS[r.h], a=dx*fx+dz*fz+RAMP_L/2, c=-dx*fz+dz*fx;
+    if(a>=0&&a<=RAMP_L&&Math.abs(c)<=RAMP_W/2) return {r,a,c,y:a/RAMP_L*RAMP_H}; }
+  return null;
+}
+function rampHit(x,z,y,step){ // running into the side or the tall back of a ramp: pushed out like any other wall
+  const u=rampUnder(x,z); if(!u||u.y-y<step) return null;
+  const [fx,fz]=DIRS[u.r.h], side=RAMP_W/2-Math.abs(u.c), back=RAMP_L-u.a, s=Math.sign(u.c)||1;
+  return side<back?{nx:-fz*s,nz:fx*s,pen:side+.05}:{nx:fx,nz:fz,pen:back+.05};
+}
 function groundY(x,z){
-  if(Math.abs(x)>HALF+ROAD_HALF||Math.abs(z)>HALF+ROAD_HALF) return 0;
-  return inBlock(x)&&inBlock(z)?SIDEWALK_Y:ROAD_Y;
+  const u=rampUnder(x,z);
+  const g=(Math.abs(x)>HALF+ROAD_HALF||Math.abs(z)>HALF+ROAD_HALF)?0:inBlock(x)&&inBlock(z)?SIDEWALK_Y:ROAD_Y;
+  return u?Math.max(g,u.y):g;
 }
 
 // =====================================================================
@@ -1973,7 +1989,7 @@ function createVehicle(type,role,opts={}){
 function resetVehicleLook(v){
   if(typeof undentCar==='function') undentCar(v);
   v.paint.color.setHex(v.baseColor); v.health=v.type==='swat'?220:100; v.burn=0; v.wreckT=0;
-  v.vel.set(0,0,0); v.steer=0; v.group.visible=true; v.body.rotation.set(0,0,0); v.lastHitByPlayer=false; v.driverDead=false; v.scaredT=0; v.doorOpen=0;
+  v.vel.set(0,0,0); v.steer=0; v.group.visible=true; v.body.rotation.set(0,0,0); v.lastHitByPlayer=false; v.driverDead=false; v.scaredT=0; v.doorOpen=0; v.air=false; v.ramp=null; v.vy=0; v.group.rotation.x=0;
   if(v.police){v.crew=v.type==='swat'?3:1; v.driverHP=v.type==='swat'?120:60;}
 }
 function placeOnLane(v,sp){
@@ -2351,7 +2367,8 @@ function focusPos(){ if(interior) return interior.outside; return player.vehicle
 // 1–6★ fill up as usual; from 7★ you only go up a level by beating that level's boss
 const WANTED={maxStars:7};
 const heatCap=()=>WANTED.maxStars*100-1;
-function addHeat(n,quiet){heat=clamp(heat+n,0,heatCap());if(n>0){lastCrime=gameTime; if(!quiet&&typeof crimeSeen==='function') crimeSeen(focusPos());}}
+function addHeat(n,quiet){ if(n>0&&UFO.on) return;   // the police have bigger problems during an invasion
+  heat=clamp(heat+n,0,heatCap());if(n>0){lastCrime=gameTime; if(!quiet&&typeof crimeSeen==='function') crimeSeen(focusPos());}}
 const GRAVITY=9.81;
 // landing hard hurts: about a 3 m drop is safe, ~8 m breaks bones, ~20 m+ is usually fatal
 function landImpact(v){
@@ -2713,7 +2730,7 @@ addEventListener('keydown',e=>{
     case 'KeyF': vehicleKey(); break;
     case 'KeyE': if(onFoot) contextKey(); break;            // in a car E is the horn (held)
     case 'KeyT': zeusThunderbolt(); break;
-    case 'KeyB': zeusToggleFly(); break;
+    case 'KeyB': keyB(); break;
     case 'KeyR': if(WEAPONS[inv.cur].melee) punch(); else startReload(); break;
     case 'KeyO': punch(); break;
     case 'KeyQ': if(onFoot) toggleCover(); break;
@@ -2834,6 +2851,8 @@ function wheelMouse(dx,dy){
 // ---- M: interaction menu (arrow keys + Enter, like GTA)
 let imenuMode='main';
 function imenuItems(){
+  if(imenuMode==='fun') return funItems();
+  if(imenuMode==='trophies') return trophyItems();
   if(imenuMode==='jets') return jetPanelItems();
   if(imenuMode==='gift') return giftItems();
   if(imenuMode==='allies') return [...allianceItems(),{t:'← Back',f:()=>{ imenuMode='main'; imenuIdx=0; drawIMenu(); }}];
@@ -2841,6 +2860,7 @@ function imenuItems(){
     ...(SAVE.cars.length?[]:[{t:'No cars yet — buy one at a dealership',f:()=>{}}]),{t:'← Back',f:()=>{ imenuMode='main'; imenuIdx=0; drawIMenu(); }}];
   return [
   ...(canGift()?[{t:'👑 Gift money to a player',f:()=>{ imenuMode='gift'; GIFT.to=null; imenuIdx=0; drawIMenu(); }}]:[]),
+  {t:`🎉 Races · aliens · tacos · trophies (${trophyCount()}/${TROPHIES.length})`,f:()=>openFun('fun')},
   {t:'✈️ Jet panel (summon a jet)',f:()=>{ imenuMode='jets'; imenuIdx=0; drawIMenu(); }},
   {t:'🏆 Leaderboard',f:()=>{ closeIMenu(); showLeaderboard('cash'); }},
   {t:'Ammu-Nation (gun shop)',f:()=>{ closeIMenu(); openShop(); }},
@@ -2858,7 +2878,7 @@ function imenuItems(){
   {t:'Sound: '+(muted?'OFF':'ON'),f:()=>{ toggleMute(); drawIMenu(); }},
   {t:'Headlights: '+['AUTO','ON','OFF'][lightsMode],f:()=>{ lightsMode=(lightsMode+1)%3; drawIMenu(); }},
   {t:'Close',f:()=>closeIMenu()} ]; }
-function drawIMenu(){ const it=imenuItems(); imenuIdx=Math.min(imenuIdx,it.length-1); $('#imItems').innerHTML=it.map((x,i)=>`<div class="it ${i===imenuIdx?'sel':''}">${x.t}</div>`).join(''); }
+function drawIMenu(){ const it=imenuItems(); imenuIdx=Math.min(imenuIdx,it.length-1); $('#imItems').innerHTML=it.map((x,i)=>`<div class="it ${i===imenuIdx?'sel':''}">${x.t}</div>`).join(''); $('#imItems').children[imenuIdx]?.scrollIntoView({block:'nearest'}); }
 function openIMenu(){ imenuOpen=true; imenuIdx=0; imenuMode='main'; $('#imenu').style.display='block'; drawIMenu(); sfxBeep(900,.04,.05); }
 function closeIMenu(){ imenuOpen=false; $('#imenu').style.display='none'; setTimeout(()=>{ if(started&&!menuPaused&&!shopOpen&&!imenuOpen) lockAgain(); },0); }
 function imenuKey(e){
@@ -4023,6 +4043,7 @@ function updateAIVehicle(v,dt){
         else if(!trySnapLane(v)) v.stall=2;
       }
       break;
+    case 'racer': raceAI(v,dt); break;
     default:
       driveVehicle(v,BRAKE_INPUT,dt);
       if(v.mode==='wreck') v.wreckT+=dt;
@@ -4046,7 +4067,7 @@ function collideVehicleWorld(v){
   const fx=Math.sin(v.heading),fz=Math.cos(v.heading), off=v.T.l/2-v.T.w/2, rad=v.T.w/2+.1;
   let hit=null;
   for(const s of [off,0,-off]){
-    const h=circleVsWorld(v.pos.x+fx*s,v.pos.z+fz*s,rad);
+    const h=circleVsWorld(v.pos.x+fx*s,v.pos.z+fz*s,rad)||rampHit(v.pos.x+fx*s,v.pos.z+fz*s,v.pos.y,.9);
     if(h){v.pos.x+=h.nx*h.pen;v.pos.z+=h.nz*h.pen; if(!hit||h.pen>hit.pen) hit=h;}
   }
   if(hit){
@@ -4071,6 +4092,7 @@ function collideVehicles(){
       const dx=b.pos.x-a.pos.x, dz=b.pos.z-a.pos.z;
       if(dx*dx+dz*dz>64) continue;
       if(a.mode==='lane'&&b.mode==='lane') continue;
+      if(Math.abs(a.pos.y-b.pos.y)>1.4) continue;                 // one of them is in the air
       let best=null;
       for(const sa of vCircles(a))for(const sb of vCircles(b)){
         const ddx=sb.x-sa.x, ddz=sb.z-sa.z, d=Math.hypot(ddx,ddz), R=sa.r+sb.r;
@@ -4088,9 +4110,9 @@ function collideVehicles(){
         a.vel.x-=best.nx*jj*wa; a.vel.z-=best.nz*jj*wa;
         b.vel.x+=best.nx*jj*wb; b.vel.z+=best.nz*jj*wb;
         if(impact>4){
-          const pv=player.vehicle, pl=pv===a||pv===b;
-          damageVehicle(a,impact*1.2,pl&&pv!==a); damageVehicle(b,impact*1.2,pl&&pv!==b); crashHurt(a,impact); crashHurt(b,impact);
-          dentCar(a,best.x,a.pos.y+.6,best.z,impact*1.2); dentCar(b,best.x,b.pos.y+.6,best.z,impact*1.2);
+          const pv=player.vehicle, pl=pv===a||pv===b, k=a.mode==='racer'||b.mode==='racer'?.3:1.2;      // rubbing is racing
+          damageVehicle(a,impact*k,pl&&pv!==a); damageVehicle(b,impact*k,pl&&pv!==b); crashHurt(a,impact); crashHurt(b,impact);
+          dentCar(a,best.x,a.pos.y+.6,best.z,impact*k); dentCar(b,best.x,b.pos.y+.6,best.z,impact*k);
           sparks(best.x,.9,best.z,10);
           if(pl){
             shake=Math.min(1.2,shake+impact*.04); sfxNoise(Math.min(.9,impact*.035),.4,650);
@@ -4163,13 +4185,27 @@ function explode(v){
   if(was){exitVehicle(true);hurtPlayer(45);player.stun=1.2;}
   explodeAt(v.pos.x,1,v.pos.z,10,90,v.lastHitByPlayer||was);
 }
+function carHeight(v,dt){ // cars follow the road, climb stunt ramps and fly off the end
+  const gy=groundY(v.pos.x,v.pos.z); let tilt=0;
+  if(v.air){
+    v.vy-=GRAVITY*dt; v.pos.y+=v.vy*dt; v.airT+=dt; tilt=clamp(-v.vy*.03,-.3,.3);
+    if(v.pos.y<=gy){ v.pos.y=gy; v.air=false; v.vy=0; landCar(v); }
+  }else{
+    const u=v.mode==='lane'?null:rampUnder(v.pos.x,v.pos.z);
+    if(u){ const [fx,fz]=DIRS[u.r.h], slope=RAMP_H/RAMP_L;
+      v.pos.y=gy; v.vy=(v.vel.x*fx+v.vel.z*fz)*slope; v.ramp=u.r;
+      tilt=-Math.atan(slope)*(Math.sin(v.heading)*fx+Math.cos(v.heading)*fz);
+    }else if(v.ramp&&v.pos.y>gy+.6&&v.vy>2){ v.air=true; v.airT=0; v.airX=v.pos.x; v.airZ=v.pos.z; v.jumpRamp=RAMPS.indexOf(v.ramp); v.ramp=null; }
+    else{ v.ramp=null; v.vy=0; v.pos.y+=(gy-v.pos.y)*Math.min(1,dt*15); }
+  }
+  v.group.rotation.order='YXZ'; v.group.rotation.x+=(tilt-v.group.rotation.x)*Math.min(1,dt*10);
+}
 function postVehicle(v,dt){
   if(v.doorPivot){ v.doorPivot.rotation.y+=(v.doorOpen-v.doorPivot.rotation.y)*Math.min(1,dt*9);
     const drive=v===player.vehicle||(v.police?v.crew>0&&v.mode!=='parked'&&v.mode!=='wreck':v.hasDriver);
     v.driverMesh.visible=drive&&v.mode!=='hidden'&&!(CJ&&CJ.v===v&&CJ.phase!=='walk'&&CJ.phase!=='open');
     v.driverMesh.rotation.z=v.driverDead?.6:0; }
-  const gy=groundY(v.pos.x,v.pos.z);
-  v.pos.y+=(gy-v.pos.y)*Math.min(1,dt*15);
+  carHeight(v,dt);
   v.group.rotation.y=v.heading;
   const fx=Math.sin(v.heading),fz=Math.cos(v.heading);
   const vF=v.vel.x*fx+v.vel.z*fz, vR=-v.vel.x*fz+v.vel.z*fx;
@@ -4205,6 +4241,7 @@ function postVehicle(v,dt){
 function updatePed(p,dt){
   const o=p.obj, mb=p.model.body;
   mb.visible=o.position.distanceToSquared(camWorld)<28000;
+  if(p.state==='beam') return;                       // caught in a UFO's tractor beam
   if(p.act&&p.state!=='knocked'&&updateAct(p,dt)) return;
   if(p.state==='knocked'){
     const settled=ragdoll(o,mb,p.vel,p.spin,dt);
@@ -4376,6 +4413,7 @@ function updatePlayerFoot(dt){
   if(keys.Space&&player.onGround&&canMove){player.vel.y=4.6;player.onGround=false;}
   player.vel.y-=GRAVITY*dt;
   o.position.addScaledVector(player.vel,dt);
+  { const h=rampHit(o.position.x,o.position.z,o.position.y,.6); if(h){ o.position.x+=h.nx*h.pen; o.position.z+=h.nz*h.pen; } }
   const gy=groundY(o.position.x,o.position.z);
   if(o.position.y<=gy){ landImpact(-player.vel.y); o.position.y=gy;player.vel.y=Math.max(0,player.vel.y);player.onGround=true;}
   else if(o.position.y>gy+.06) player.onGround=false;
@@ -4407,10 +4445,10 @@ function updatePlayerFoot(dt){
   if(player.stun>0) player.stun-=dt;
 }
 function updatePlayerCar(v,dt){
-  const c=!cutscene;
+  const c=!cutscene&&!v.air&&!(RACE.on&&RACE.count>0);      // no steering in mid-air or before GO
   const vr=(VR.on||PAD.active)&&!VR.menu;
   const inp={throttle:c&&(keys.KeyW||keys.ArrowUp||(vr&&((VR.in.ly||0)<-.2||VR.in.rt>.2))),reverse:c&&(keys.KeyS||keys.ArrowDown||(vr&&((VR.in.ly||0)>.2||VR.in.lt>.2))),
-    steer:c?clamp((keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0)-(vr?VR.in.lx||0:0),-1,1):0,handbrake:!c||!!keys.Space};
+    steer:c?clamp((keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0)-(vr?VR.in.lx||0:0),-1,1):0,handbrake:v.air?false:(!c||!!keys.Space)};
   const {vF,vR}=driveVehicle(v,inp,dt);
   v.throttle=inp.throttle?1:0;
   if(Math.abs(vR)>3.5&&Math.abs(vF)>9&&c){
@@ -4422,6 +4460,7 @@ function updatePlayerCar(v,dt){
   }else if(driftScore>0){
     driftIdle+=dt;
     if(driftIdle>.6){
+      SAVE.fun.drift=Math.max(SAVE.fun.drift,Math.floor(driftScore));
       if(driftScore>40){const bonus=Math.round(driftScore/4/10)*10; reward(bonus); toast(`DRIFT BONUS +$${bonus}`,'#ffd23f'); sfxBeep(660,.15,.1,'square',300);}
       driftScore=0;
     }
@@ -4432,7 +4471,7 @@ function hitChecks(){
   for(const v of vehicles){
     if(v.mode==='hidden') continue;
     const sp=Math.hypot(v.vel.x,v.vel.z);
-    if(sp<4) continue;
+    if(sp<4||(v.air&&v.pos.y>1.8)) continue;
     const byP=v===player.vehicle;
     for(const p of peds){
       if(p.state!=='walk'&&p.state!=='run'&&p.state!=='rejoin') continue;
@@ -4523,7 +4562,7 @@ function startQuest(){
 }
 function endQuest(){quest=null; targetBeam.visible=false; targetArrow.visible=false; questCooldown=3;}
 function completeQuest(){
-  const r=quest.reward; reward(r); questsDone++;
+  const r=quest.reward; reward(r); questsDone++; SAVE.fun.quests++;
   toast(`QUEST COMPLETE  +$${r}`,'#7ef0a0');
   sfxBeep(523,.12,.12); setTimeout(()=>sfxBeep(659,.12,.12),110); setTimeout(()=>sfxBeep(1046,.3,.12),220);
   endQuest();
@@ -4543,11 +4582,11 @@ function updateQuests(dt){
   }
   if(!quest){
     questCooldown-=dt;
-    if(questCooldown<=0&&!cutscene){
+    if(questCooldown<=0&&!cutscene&&!RACE.on&&!UFO.on){
       const fp=focusPos();
       for(const g of givers) if(Math.hypot(g.x-fp.x,g.z-fp.z)<(player.vehicle?5:3)){startQuest();break;}
     }
-    ui.quest.style.display='none';
+    funPanel();
     return;
   }
   quest.t-=dt;
@@ -4562,7 +4601,7 @@ function updateQuests(dt){
   setText(ui.qtitle,'★ '+quest.def.title.toUpperCase());
   setText(ui.qobj,quest.def.obj(quest));
   const s=Math.max(0,Math.ceil(quest.t));
-  setText(ui.qtime,`⏱ ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}  ·  reward $${quest.reward}  ·  X to abandon`);
+  setText(ui.qtime,`⏱ ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}  ·  reward $${quest.reward}  ·  M menu to abandon`);
 }
 
 // =====================================================================
@@ -4615,10 +4654,10 @@ function manageFleet(list,want,label){
 }
 function maintainWorld(){
   const fp=focusPos();
-  manageFleet(copCars,[1,1,2,3,3,4][Math.min(5,stars)],'POLICE INBOUND');
+  manageFleet(copCars,RACE.on&&stars===0?0:[1,1,2,3,3,4][Math.min(5,stars)],'POLICE INBOUND');
   manageFleet(swatVans,stars>=5?2:0,'SWAT TEAM INBOUND');
   for(const v of vehicles){
-    if(v.police||v===player.vehicle) continue;
+    if(v.police||v===player.vehicle||v.role==='racer'||(RACE.on&&v.role==='traffic')) continue;   // the streets are closed during a race
     const d=v.mode==='hidden'?999:v.pos.distanceTo(fp);
     const off=v.role==='traffic'&&v.mode!=='lane';
     if(d>230||(off&&d>130)||(v.mode==='wreck'&&v.wreckT>25&&d>70)){
@@ -4799,6 +4838,7 @@ function drawMinimap(){
   for(const id in ONLINE.players){ const P=ONLINE.players[id];       // other real players: blue (allies green)
     const pulse=4.5+Math.sin(performance.now()/250)*1.2;
     dot(P.pos.x,P.pos.z,pulse+2.2,'#ffffff'); dot(P.pos.x,P.pos.z,pulse,isAlly(id)?'#2ecc71':'#1e6bff'); }
+  drawFunMap();
   if(!quest) for(const g of givers){dot(g.x,g.z,9,'#000');dot(g.x,g.z,7,'#ffd23f');}
   else{
     if(quest.target){dot(quest.target.x,quest.target.z,10,'#000');dot(quest.target.x,quest.target.z,8,'#38e070');}
@@ -4841,7 +4881,7 @@ function updateHUD(vF){
     else{ const t=robTarget(); if(t&&t.d<6){ const empty=(robbedUntil[t.s.reg.id]||0)>gameTime;
       hint=t.s.dead?(empty?'Register is empty':`${KC} — Grab cash from the register`):empty?'Register empty — come back later':WEAPONS[inv.cur].melee?'Equip a gun to rob this register':`🔫 Aim your gun at them (or press ${KC}) to rob`; } }
   }
-  else if(!v&&!cutscene){
+  else if(!v&&!cutscene&&!PH.inside){
     const pp=player.obj.position; const dr=nearDoor();
     if(dr) hint=`🚪 ${KC} — Enter `+dr.name; else if(nearJetPad()) hint=`✈️ ${KC} — Jet panel: pick a RAPTOR or a STRIKER  ·  $${JET_FEE.toLocaleString()} per flight`; else if(JET.spawned&&!JET.inside&&!JET.ghost&&JET.grounded&&Math.hypot(JET.pos.x-pp.x,JET.pos.z-pp.z)<9) hint=`✈️ ${KF} — Get in the jet`; else
     for(const o of vehicles){
@@ -4856,6 +4896,7 @@ function updateHUD(vF){
   if(JET.inside&&!JET.grounded&&JET.alt<160&&JET.fwd.y<0) hint=`🛬 LANDING  ${Math.round(JET.speed*3.6)} km/h ${JET.speed<90?'✅':'— slow below 320 (S at idle = speed brake)'} · sink ${Math.max(0,Math.round(-(JET.fwd.y*JET.speed)))} m/s ${-(JET.fwd.y*JET.speed)<10?'✅':'— too steep'} · ${Math.abs(JET.roll)<.5?'wings level ✅':'level the wings!'}`; else
   if(JET.inside) hint=JET.grounded?(JET.speed<1?'✈️ W = throttle up · steer with the mouse · F = get out':JET.speed<42?'✈️ Faster… lift off at 150 km/h':'✈️ Move the mouse UP to take off!'):'';
   if(PARA.on) hint=PARA.open?`🪂 Steer with ${MOB.on?'the stick':'WASD'} · ${MOB.on?'JUMP':'Space'} just before landing to flare · ${Math.round(player.obj.position.y-groundY(player.obj.position.x,player.obj.position.z))} m`:`🪂 FREEFALL ${Math.round(-PARA.vel.y*3.6)} km/h · ${Math.round(player.obj.position.y-groundY(player.obj.position.x,player.obj.position.z))} m — ${MOB.on?'JUMP':'Space'} = open parachute`;
+  if(!hint||(v&&v.burn<=0)) hint=funHint()||hint;
   if(HEIST.hint) hint=HEIST.hint;
   ui.hint.style.display=hint?'block':'none'; setText(ui.hint,hint);
   if(driftScore>0){ui.drift.style.opacity=1;setText(ui.drift,`DRIFT ${Math.floor(driftScore)}`);} else ui.drift.style.opacity=0;
@@ -4872,6 +4913,9 @@ function updateAudio(vF,dt){
   }else if(JET.inside&&!quiet){ const sp=JET.speed;
     eng.o1.frequency.setTargetAtTime(60+sp*.9,t,.1); eng.o2.frequency.setTargetAtTime(30+sp*.45,t,.1);
     eng.f.frequency.setTargetAtTime(500+sp*14+(JET.boost?1800:0),t,.1); eng.g.gain.setTargetAtTime(.05+JET.throttle*.05+(JET.boost?.04:0),t,.1);
+  }else if(PH.inside&&PH.bike&&!quiet){ const sp=Math.hypot(PH.vel.x,PH.vel.z), gear=Math.min(4,Math.floor(sp/14)), within=(sp-gear*14)/14;   // the war-bike growls
+    eng.o1.frequency.setTargetAtTime(42+within*60+gear*9,t,.05); eng.o2.frequency.setTargetAtTime(21+within*30+gear*4,t,.05);
+    eng.f.frequency.setTargetAtTime(420+sp*22+(PH.turbo?1500:0),t,.08); eng.g.gain.setTargetAtTime(.06+(PH.turbo?.05:0),t,.1);
   }else eng.g.gain.setTargetAtTime(0,t,.1);
   let nd=1e9; const fp=focusPos();
   for(const p of vehicles) if(p.siren) nd=Math.min(nd,p.pos.distanceTo(fp));
@@ -4972,7 +5016,7 @@ body.mobile #heistbar button{padding:6px 10px;font-size:12px}
   hold('pause',()=>{ if(menuPaused) resume(); else { showPause(); pausedAt=performance.now(); } });
   hold('cam',()=>{ if(!isPaused()) cycleCam(); });
   hold('zbolt',()=>{ if(isHero()) HERO.mob=true; else zeusThunderbolt(); },()=>{ HERO.mob=false; });
-  hold('zfly',()=>zeusToggleFly());
+  hold('zfly',()=>{ if(PH.inside&&PH.bike) keys.KeyB=true; else keyB(); },()=>{ keys.KeyB=false; });
   hold('map',()=>$('#mapwrap').classList.toggle('big'));
   // ---- look: drag anywhere that isn't a control
   const uiTarget=t=>t&&t.closest&&t.closest('#mob .b,#mob .stickzone,button,input,a,#shop,#imenu,#pause,#menu,#heistbar,#reqbar,#accbox,#wheel,#lboard');
@@ -5008,7 +5052,9 @@ function updateMobileUI(){
   set('fire',JET.inside||PH.inside?'FIRE':v?'FIRE':'FIRE');
   MOB.el.style.display=(started&&!cutscene)?'block':'none';
   if(B.zbolt) set('zbolt',isHero()?'👁<small>LASER</small>':'⚡<small>BOLT</small>');
-  const god=isZeus()||isHero(); for(const id of ['zbolt','zfly']) if(B[id]) B[id].style.display=god?'grid':'none';
+  if(B.zbolt) B.zbolt.style.display=isZeus()||isHero()?'grid':'none';
+  if(B.zfly){ const bike=PH.inside&&PH.bike, race=raceStartNear(), fly=canFly()&&!v&&!PH.inside&&!JET.inside&&!PARA.on&&!interior;
+    set('zfly',bike?'🔥<small>TURBO</small>':race?'🏁<small>RACE</small>':ZEUS.fly?'🕊<small>LAND</small>':'🕊<small>FLY</small>'); B.zfly.style.display=bike||race||fly?'grid':'none'; }
 }
 // =====================================================================
 // ONLINE BANK HEISTS
@@ -5316,6 +5362,9 @@ function updateHeist(dt){
   HEIST.hint='';
   if(!started) return;
   const {r,t}=heistClock();
+  if((RACE.on||UFO.on)&&(HEIST.phase==='idle'||HEIST.phase==='invite')){      // no invitations in the middle of a race or an invasion
+    if(HEIST.phase==='invite'){ HEIST.phase='idle'; HEIST.round=-1; heistBar.style.display='none'; }
+    return; }
   // a new heist is announced at the start of every round
   if(HEIST.phase==='idle'&&t<HEIST_JOIN-3&&HEIST.declined!==r&&HEIST.round!==r&&!cutscene&&HEIST_BANKS.length){
     HEIST.round=r; HEIST.info=heistInfo(r); HEIST.phase='invite'; HEIST.teamPot=0; HEIST.mine=0; HEIST.vaultOpen=false; HEIST.drill=0; HEIST.alarm=false; HEIST.drilling=false;
@@ -5389,7 +5438,11 @@ const FB_CONFIG={apiKey:"AIzaSyB_weyWkqTWLr_1gmcf0iJMDw-96lGG1gs",authDomain:"ci
 const FB_VER='11.10.0';
 const ONLINE={fb:null,user:null,name:null,uid:null,players:{},allies:{},reqs:[],sendT:0,saveT:20,lastSave:'',ready:false,status:'offline',killer:null};
 const HELI_PRICE=20000;
-const SAVE={cars:[],heli:false,stats:{heists:0,kills:0,deaths:0}};
+const SAVE={cars:[],heli:false,stats:{heists:0,kills:0,deaths:0},fun:null};
+// races, stunts, tacos, aliens and trophies (numbers only; tacos, ramps, wins and got are bit masks)
+const newFun=()=>({tacos:0,ramps:0,wins:0,best:[0,0,0],quests:0,ufo:0,saved:0,drift:0,jump:0,jet:0,para:0,got:0,done:0});
+SAVE.fun=newFun();
+function loadFun(f){ const n=newFun(); if(f&&typeof f==='object') for(const k in n){ if(k==='best') n.best=n.best.map((_,i)=>Math.max(0,Number((f.best||[])[i])||0)); else n[k]=Math.max(0,Number(f[k])||0); } return n; }
 
 // ---------- Firebase loading ----------
 async function fbLoad(){
@@ -5417,7 +5470,8 @@ const isZeus=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='
 const isHades=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='needycinema@citychaos.game'); // needycinema: Hades — can't be hurt, wand summons soldiers
 const isAres=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='will@citychaos.game'); // Will: Ares — infinite health, throws spears (5,000 damage)
 const isHero=()=>false;   // the caped superhero (v5.1) is switched off: needycinema is Hades now
-const canFly=()=>isZeus()||isHero();
+const hasJetpack=()=>SAVE.fun.tacos===ALL_TACOS;       // the reward for finding every golden taco
+const canFly=()=>isZeus()||isHero()||hasJetpack();
 function authError(e){ const c=(e&&e.code)||'';
   if(/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)) return 'Wrong username or password';
   if(/email-already-in-use/.test(c)) return 'That username is already taken';
@@ -5571,7 +5625,7 @@ function getSave(){
   const owned={}, ammo={}, clip={};
   for(const k in inv.owned) if(inv.owned[k]) owned[k]=true;
   for(const k in inv.ammo) ammo[k]=inv.ammo[k]|0; for(const k in inv.clip) clip[k]=inv.clip[k]|0;
-  return {v:1,cash:Math.floor(cash),armor:Math.floor(armor),grenades,owned,ammo,clip,cur:inv.cur,cars:SAVE.cars.slice(-12),heli:!!SAVE.heli,stats:SAVE.stats,gifted:SAVE.gifted||0};
+  return {v:1,cash:Math.floor(cash),armor:Math.floor(armor),grenades,owned,ammo,clip,cur:inv.cur,cars:SAVE.cars.slice(-12),heli:!!SAVE.heli,stats:SAVE.stats,gifted:SAVE.gifted||0,upg:{...upg},fun:{...SAVE.fun,best:SAVE.fun.best.slice()}};
 }
 function applySave(s){
   if(!s||typeof s!=='object') return;
@@ -5583,6 +5637,9 @@ function applySave(s){
   SAVE.cars=Array.isArray(s.cars)?s.cars.filter(c=>c&&CAR_TYPES[c.type]):[];
   SAVE.heli=!!s.heli; SAVE.stats=Object.assign({heists:0,kills:0,deaths:0},s.stats||{});
   SAVE.gifted=Math.max(0,Number(s.gifted)||0);
+  for(const k in upg) upg[k]=clamp((s.upg&&s.upg[k])|0,0,UPGRADES[k].max);      // the upgrades you bought
+  player.maxHealth=isAres()?10000:100+upg.health*25; player.health=player.maxHealth;
+  SAVE.fun=loadFun(s.fun);
 }
 async function loadSave(){
   try{
@@ -5672,7 +5729,7 @@ function worldSend(dt){
     s:+Math.hypot(player.vel.x,player.vel.z).toFixed(1),w:myWhereKey(),hp:Math.round(player.health),t:Date.now()};
   if(v) d.car={t:v.type,c:v.baseColor,x:+v.pos.x.toFixed(2),z:+v.pos.z.toFixed(2),y:+v.pos.y.toFixed(2),h:+v.heading.toFixed(3)};
   if(PH.spawned) d.heli={x:+PH.pos.x.toFixed(2),y:+PH.pos.y.toFixed(2),z:+PH.pos.z.toFixed(2),ry:+PH.yaw.toFixed(3),
-    p:+PH.g.rotation.x.toFixed(3),r:+PH.g.rotation.z.toFixed(3),on:PH.inside?1:0,hp:Math.round(PH.health),seats:PH.riders.length,b:PH.bike?1:0};
+    p:+PH.g.rotation.x.toFixed(3),r:+PH.g.rotation.z.toFixed(3),on:PH.inside?1:0,hp:Math.round(PH.health),seats:PH.riders.length,b:PH.bike?1:0,tb:PH.bike&&PH.inside&&PH.turbo?1:0};
   if(JET.spawned&&(JET.inside||JET.ghost)) d.jet={x:+JET.pos.x.toFixed(1),y:+JET.pos.y.toFixed(1),z:+JET.pos.z.toFixed(1),ry:+JET.yaw.toFixed(3),p:+JET.pitch.toFixed(3),r:+JET.roll.toFixed(3),s:Math.round(JET.speed),k:JET.type||'raptor'};
   if(isZeus()) d.zeus=1; if(isAres()) d.ares=1; if(isHades()) d.hades=1; if(isHero()) d.hero=1;
   if(HERO.firing) d.lz=[+HERO.end.x.toFixed(1),+HERO.end.y.toFixed(1),+HERO.end.z.toFixed(1)];
@@ -5687,14 +5744,16 @@ function updatePlayers(dt){
     if(now-P.last>15000){ worldDrop(id); continue; }
     const here=d.w===w;
     // the person
-    const onFoot=here&&!d.car&&!d.dead&&!(d.heli&&d.heli.on);
-    if(onFoot&&!P.h){ P.h=makeHuman(randomPerson()); scene.add(P.h.group); P.h.group.position.copy(P.pos); tagPlayer(P); }
+    const onBike=here&&!d.dead&&!!(d.heli&&d.heli.on&&d.heli.b), onFoot=here&&!d.car&&!d.dead&&!(d.heli&&d.heli.on);
+    if((onFoot||onBike)&&!P.h){ P.h=makeHuman(randomPerson()); scene.add(P.h.group); P.h.group.position.copy(P.pos); tagPlayer(P); }
     if(P.h&&d.zeus){ dressRemoteZeus(P.h); zeusFlicker(P.h,1/30); }
     if(P.h&&d.ares) dressRemoteAres(P.h);
     if(P.h&&d.hades){ dressRemoteHades(P.h); }
     if(P.h&&d.hero) dressRemoteHero(P.h);
     if(d.hero||P.lb) remoteHeroLaser(P,d);
-    if(P.h){ P.h.group.visible=onFoot||(here&&d.ride);
+    if(P.h&&!onBike&&P.riding){ P.riding=false; P.h.frozen=false; P.h.group.rotation.set(0,P.ry,0); }
+    if(P.h&&onBike) P.h.group.visible=true;                 // the rider is placed on the seat below, once the bike has moved
+    else if(P.h){ P.h.group.visible=!!(onFoot||(here&&d.ride));
       if(P.h.group.visible){ const g=P.h.group;
         if(g.position.distanceTo(P.pos)>12) g.position.copy(P.pos); else g.position.lerp(P.pos,Math.min(1,dt*10));
         g.rotation.y+=angDiff(g.rotation.y,P.ry)*Math.min(1,dt*10);
@@ -5712,13 +5771,20 @@ function updatePlayers(dt){
     const hv=d.heli&&d.w==='o'&&w==='o';
     if(hv&&P.heli&&!!P.heli.bike!==!!d.heli.b){ scene.remove(P.heli.g); P.heli=null; }
     if(hv&&!P.heli){ P.heli=d.heli.b?makeWarBike():makeHeliModel(0x7a1c1c); P.heli.g.rotation.order='YXZ'; scene.add(P.heli.g); P.heli.g.position.set(d.heli.x,d.heli.y,d.heli.z);
-      const tg=nameTag(d.n+"'s heli"); tg.position.y=3.2; P.heli.g.add(tg); }
+      const tg=nameTag(d.n+(d.heli.b?"'s war-bike":"'s heli")); tg.position.y=d.heli.b?2:3.2; P.heli.g.add(tg); P.heli.tag=tg; }
     if(!hv&&P.heli){ scene.remove(P.heli.g); P.heli=null; }
     if(P.heli){ const g=P.heli.g, H=d.heli; _v1.set(H.x,H.y,H.z);
       if(g.position.distanceTo(_v1)>30) g.position.copy(_v1); else g.position.lerp(_v1,Math.min(1,dt*8));
       g.rotation.y+=angDiff(g.rotation.y,H.ry)*Math.min(1,dt*8); g.rotation.x=H.p||0; g.rotation.z=H.r||0;
       P.heli.rotor.rotation.y+=dt*(H.on?40:4); P.heli.tail.rotation.x+=dt*(H.on?60:6);
-      P.heli.pilot.visible=!!H.on; if(P.heli.bike) bikeFx(P.heli,dt,!!H.on,H.y-groundY(H.x,H.z)>1); }
+      P.heli.pilot.visible=!!H.on;
+      if(P.heli.bike){ const sp=Math.hypot(g.position.x-(P.heli.px??g.position.x),g.position.z-(P.heli.pz??g.position.z))/Math.max(dt,1e-3); P.heli.px=g.position.x; P.heli.pz=g.position.z;
+        bikeFx(P.heli,dt,!!H.on,H.y-groundY(H.x,H.z)>1,!!H.tb,sp);
+        P.heli.tag.visible=!onBike;                         // the rider's own name tag is enough
+        if(onBike&&P.h){ if(!P.riding){ P.riding=true; if(P.h.real) freezeIdle(P.h); }
+          const r=P.h.group; r.position.copy(_bk.copy(BIKE_SEAT).applyEuler(g.rotation).add(g.position)); r.rotation.copy(g.rotation);
+          if(P.h.real&&!P.h.ridePosed){ ridePose(P.h); P.h.ridePosed=true; } } } }
+    if(P.h&&!P.riding) P.h.ridePosed=false;
   }
   badge.textContent=`● ONLINE · ${ONLINE.name}${ONLINE.guest?' (guest)':''} · ${1+Object.keys(ONLINE.players).length} players${SAVE.heli?'':' · M = 🚁 helicopter'}`;
 }
@@ -6644,7 +6710,7 @@ function jetTargets(){
   if(heli.state==='active'||heli.state==='leave') T.push({p:heli.pos,k:'heli'});
   for(const v of vehicles) if(v.mode!=='hidden'&&v.mode!=='wreck') T.push({p:v.pos,k:v.police?'cop':'car',v});
   for(const u of units) if(u.state==='active') T.push({p:u.obj.position,k:'unit'});
-  for(const b of BOSSES) if(b.alive&&b.aim) T.push({p:b.aim,k:'boss',r2:Math.pow((b.kind==='winston'?10:b.kind==='tank'?4.5:b.kind==='fighter'?7:b.kind==='gunship'?3.8:2.5),2)});
+  for(const b of BOSSES) if(b.alive&&b.aim) T.push({p:b.aim,k:'boss',r2:Math.pow((b.alien?b.r+1.5:b.kind==='winston'?10:b.kind==='tank'?4.5:b.kind==='fighter'?7:b.kind==='gunship'?3.8:2.5),2)});
   for(const id in ONLINE.players){ if(isAlly(id)) continue; const P=ONLINE.players[id];
     if(P.jet) T.push({p:P.jet.g.position,k:'player',uid:id}); else if(P.heli) T.push({p:P.heli.g.position,k:'player',uid:id}); else if(P.h&&P.h.group.visible) T.push({p:P.h.group.position,k:'player',uid:id}); }
   return T;
@@ -6659,7 +6725,7 @@ function findLock(){
 }
 const MISSILES=[];
 // opening fire from a fighter jet over a city is treated as an attack: at least 4 stars straight away
-function jetCrime(){ if(heat<300){ heat=300; lastCrime=gameTime; toast('🚨 MILITARY JET ATTACK — every unit in LA is after you','#ff5050'); } else lastCrime=gameTime; }
+function jetCrime(){ if(UFO.on) return; if(heat<300){ heat=300; lastCrime=gameTime; toast('🚨 MILITARY JET ATTACK — every unit in LA is after you','#ff5050'); } else lastCrime=gameTime; }
 function fireMissile(){
   if(jetInf()) JET.missiles=8;
   if(JET.misCD>0||JET.missiles<=0){ if(JET.missiles<=0&&JET.misCD<=0){ toast('Missiles reloading…','#ffd23f'); JET.misCD=.8; } return; }
@@ -6930,7 +6996,7 @@ function bossBar(){
 }
 function drawBossBar(){
   const el=bossBar(); let best=null, bd=1e9; const fp=bossTarget();
-  for(const b of BOSSES) if(b.alive&&b.kind!=='tank'&&b.kind!=='fighter'&&b.kind!=='gunship'){ const d=b.pos.distanceTo(fp)-(b.kind==='winston'?1e6:0); if(d<bd){ bd=d; best=b; } }
+  for(const b of BOSSES) if(b.alive&&b.kind!=='tank'&&b.kind!=='fighter'&&b.kind!=='gunship'&&b.kind!=='ufo'){ const d=b.pos.distanceTo(fp)-(b.kind==='winston'?1e6:0); if(d<bd){ bd=d; best=b; } }
   if(!best||cutscene){ el.style.display='none'; return; }
   el.style.display='block'; el.querySelector('#bbname').textContent=best.title+(best.kind!=='winston'&&stars>=7&&stars===WANTED.maxStars?`  —  BEAT TO UNLOCK ${stars+1}★`:'');
   el.querySelector('#bbfill').style.width=Math.max(0,best.hp/best.maxHp*100)+'%';
@@ -7191,7 +7257,9 @@ function updateShells(dt){
       if(p.y<=groundY(p.x,p.z)+.1||pointInBuilding(p.x,p.y,p.z)) boom=true;
       else if(p.distanceToSquared(bossTarget())<(JET.inside?40:6)) boom=true; }
     if(s.trail) emit(p.x,p.y,p.z,0,0,0,s.trail,.6,.6,1.5,0,.5);
-    if(boom){ scene.remove(s.m); BOSS_SHELLS.splice(i,1); explodeAt(p.x,p.y,p.z,s.r,s.dmg,false);
+    if(boom){ scene.remove(s.m); BOSS_SHELLS.splice(i,1);
+      if(s.zap){ sparks(p.x,p.y,p.z,8); sfxNoise(.25,.2,1800); if(!cutscene&&p.distanceTo(bossTarget())<s.r) hitPlayerHard(s.dmg,1.5); continue; }      // alien plasma stings but doesn't knock you over
+      explodeAt(p.x,p.y,p.z,s.r,s.dmg,false);
       if(p.distanceTo(bossTarget())<s.r&&(JET.inside||PH.inside)) hitPlayerHard(s.dmg); } }
 }
 // ---------- 7★ GRANITE: a living-stone brawler who leaps across the city ----------
@@ -7392,7 +7460,7 @@ function updateBosses(dt){
   bossTick-=dt;
   if(bossTick<=0&&!cutscene&&!interior){ bossTick=1;
     for(let i=BOSSES.length-1;i>=0;i--){ const b=BOSSES[i]; if((b.kind==='tank'||b.kind==='fighter'||b.kind==='gunship')&&!b.alive&&b.cleaned) BOSSES.splice(i,1); }
-    if(stars===0&&WANTED.maxStars!==7){ WANTED.maxStars=7; for(const b of BOSSES.splice(0)){ if(b.kind==='gunship'){ freeGunship(b); continue; } if(b.g) scene.remove(b.g); if(b.B) scene.remove(b.B.g); if(b.m) scene.remove(b.m.g); if(b.beam) b.beam.visible=false; } }
+    if(stars===0&&WANTED.maxStars!==7){ WANTED.maxStars=7; const gone=BOSSES.filter(b=>!b.alien); BOSSES.splice(0,BOSSES.length,...BOSSES.filter(b=>b.alien)); for(const b of gone){ if(b.kind==='gunship'){ freeGunship(b); continue; } if(b.g) scene.remove(b.g); if(b.B) scene.remove(b.B.g); if(b.m) scene.remove(b.m.g); if(b.beam) b.beam.visible=false; } }
     const tanks=BOSSES.filter(b=>b.kind==='tank'&&b.alive).length;
     if(stars>=6&&tanks<(stars>=8?3:2)) spawnTank();
     const fighters=BOSSES.filter(b=>b.kind==='fighter'&&(b.alive||!b.cleaned)).length;
@@ -7411,7 +7479,7 @@ function updateBosses(dt){
   }
   if(interior||cutscene){ drawBossBar(); return; }   // they wait outside while you're in a building
   for(const b of BOSSES){ if(b.alive){ b.aim=b.aim||new THREE.Vector3(); b.aim.copy(b.spheres()[0][0]); }
-    if(b.kind==='tank') updateTank(b,dt); else if(b.kind==='fighter') updateFighter(b,dt); else if(b.kind==='gunship') updateGunship(b,dt); else if(b.kind==='granite') updateGranite(b,dt); else if(b.kind==='volt') updateVolt(b,dt); else if(b.kind==='aurora') updateAurora(b,dt); else updateWinston(b,dt); }
+    if(b.alien) updateUfo(b,dt); else if(b.kind==='tank') updateTank(b,dt); else if(b.kind==='fighter') updateFighter(b,dt); else if(b.kind==='gunship') updateGunship(b,dt); else if(b.kind==='granite') updateGranite(b,dt); else if(b.kind==='volt') updateVolt(b,dt); else if(b.kind==='aurora') updateAurora(b,dt); else updateWinston(b,dt); }
   for(let i=BOLTS.length-1;i>=0;i--){ const L=BOLTS[i]; L.life-=dt; L.ln.material.opacity=Math.max(0,L.life/.14); if(L.life<=0){ scene.remove(L.ln); L.ln.geometry.dispose(); BOLTS.splice(i,1); } }
   gunshipFlush(); updateShells(dt); drawBossBar(); updateHeroMusic(stars>=10?2:stars>=7?1:0);
 }
@@ -7463,13 +7531,14 @@ function heroMusicTick(){
 const ZEUS={fly:false,cd:0,aura:0};
 function zeusToggleFly(){
   if(!canFly()) return; if(player.vehicle||PH.inside||JET.inside||interior||PARA.on) return;
+  if(!isZeus()&&!isHero()){ toggleJetpack(); return; }
   ZEUS.fly=!ZEUS.fly; const hero=isHero();
   if(ZEUS.fly){ player.vel.set(0,hero?9:6,0); toast(hero?'🦸 FLIGHT — WASD fly where you look · Space up · Ctrl down · Shift = fast · hold T = laser eyes · B to land':'⚡ ZEUS FLIGHT — WASD fly where you look · Space up · Ctrl down · Shift = fast · B to land',hero?'#ffd23f':'#ffe066'); sfxNoise(.4,.6,hero?700:1600); }
   else toast(hero?'Flight off — you land like a superhero (no damage)':'Flight off — you drop like a god (no damage)','#ffe066');
 }
 function updateZeusFly(dt){
   const o=player.obj.position;
-  const sp=(keys.ShiftLeft?90:32);
+  const pack=!isZeus()&&!isHero(), sp=pack?(keys.ShiftLeft?34:18):(keys.ShiftLeft?90:32);
   const fw=(keys.KeyW?1:0)-(keys.KeyS?1:0)-(MOB.on?(VR.in.ly||0):0), st=(keys.KeyD?1:0)-(keys.KeyA?1:0)+(MOB.on?(VR.in.lx||0):0);
   const up=(keys.Space?1:0)-(keys.ControlLeft?1:0);
   const pa=-camPitch+.1, cp=Math.cos(pa), fx=Math.sin(camYaw)*cp, fy=Math.sin(pa), fz=Math.cos(camYaw)*cp;
@@ -7478,10 +7547,10 @@ function updateZeusFly(dt){
   o.addScaledVector(player.vel,dt);
   const gy=groundY(o.x,o.z); if(o.y<gy) o.y=gy;
   if(pointInBuilding(o.x,o.y+1,o.z)){ o.y+=Math.max(8,player.vel.length())*dt*1.5; }
-  o.y=Math.min(o.y,900);
+  o.y=Math.min(o.y,pack?300:900); if(pack) jetpackFx(dt);
   player.facing=camYaw; player.obj.rotation.y=camYaw; player.onGround=o.y<=gy+.05;
   // crackling storm aura (Zeus) · wind streaks when the superhero flies fast
-  if(!isZeus()){ const vl=player.vel.length(); if(vl>25&&rand()<dt*25) emit(o.x+rr(-.6,.6),o.y+rr(.2,1.9),o.z+rr(-.6,.6),-player.vel.x*.25,-player.vel.y*.25,-player.vel.z*.25,0xe6eeff,.1,.3,1,0,.45); }
+  if(isHero()){ const vl=player.vel.length(); if(vl>25&&rand()<dt*25) emit(o.x+rr(-.6,.6),o.y+rr(.2,1.9),o.z+rr(-.6,.6),-player.vel.x*.25,-player.vel.y*.25,-player.vel.z*.25,0xe6eeff,.1,.3,1,0,.45); }
   else ZEUS.aura-=dt;
   if(isZeus()&&ZEUS.aura<=0){ ZEUS.aura=rr(.08,.2);
     emit(o.x+rr(-.6,.6),o.y+rr(.3,2),o.z+rr(-.6,.6),rr(-1,1),rr(-1,1),rr(-1,1),0xfff4a0,.18,.35,1,0,.9);
@@ -7946,7 +8015,7 @@ function tgtPos(t){ // fresh copy of where the target is right now
 function shadeTargets(s){
   const p=s.pos; let ground=null, gd=1e9, air=null, ad=1e9;
   for(const u of units){ if(u.state!=='active'&&u.state!=='return') continue; const d=u.obj.position.distanceTo(p); if(d<70&&d<gd){ gd=d; ground={k:'unit',o:u,r:.6,air:false}; } }
-  for(const b of BOSSES){ if(!b.alive) continue; const isAir=b.kind==='fighter'||b.kind==='gunship'; const sp=b.spheres()[0]; const d=(isAir?b.pos:sp[0]).distanceTo(p);
+  for(const b of BOSSES){ if(!b.alive) continue; const isAir=b.alien||b.kind==='fighter'||b.kind==='gunship'; const sp=b.spheres()[0]; const d=(isAir?b.pos:sp[0]).distanceTo(p);
     if(isAir){ if(d<240&&d<ad){ ad=d; air={k:'boss',o:b,r:sp[1],air:true}; } } else if(d<90&&d<gd){ gd=d; ground={k:'boss',o:b,r:Math.min(sp[1],6),air:false}; } }
   if(heli.state==='active'){ const d=heli.pos.distanceTo(p); if(d<220&&d<ad){ ad=d; air={k:'heli',o:heli,r:3,air:true}; } }
   const t=(ground&&(gd<45||!air))?ground:air;          // close enemies on the ground first, otherwise whatever is in the sky
@@ -8155,11 +8224,11 @@ function makeWarBike(){
   const pilot=new THREE.Object3D(), rotor=new THREE.Object3D(), tail=new THREE.Object3D(); g.add(pilot,rotor,tail);
   return {g,body,wf,wr,flames,pods,light,pilot,rotor,tail,bike:true,spin:0};
 }
-function bikeFx(m,dt,on,air,turbo){
-  const spd=on?(air?1:.6):0;
+const BIKE_SEAT=new THREE.Vector3(0,.62,-.28);
+function bikeFx(m,dt,on,air,turbo,speed=0){
   for(const fl of m.flames){ fl.visible=on; const k=(turbo?1.6:air?1.15:.65)*(.85+Math.random()*.3); fl.scale.set(1,k,1); fl.position.z=-1.07-.55*k; }
   m.light.intensity=on?(turbo?6:air?4:2):0;
-  m.spin+=dt*(on?(air?8:Math.hypot(PH.vel.x,PH.vel.z)/.38):0)*(m===PH.m?1:1);
+  m.spin+=dt*(on?(air?8:speed/.38):0);
   m.wf.rotation.x=m.wr.rotation.x=m.spin;
 }
 const _bk=new THREE.Vector3(), _bkD=new THREE.Vector3();
@@ -8208,10 +8277,10 @@ function updateWarBike(dt){
   const lean=clamp(-yawRate*Math.abs(spd)*.022,-.75,.75), pitch=air?clamp(PH.vel.y*.035,-.4,.45):(up>0?.22:0);
   PH.lean=(PH.lean||0)+(lean-(PH.lean||0))*Math.min(1,dt*6); PH.pitch=(PH.pitch||0)+(pitch-(PH.pitch||0))*Math.min(1,dt*5);
   g.rotation.set(-PH.pitch,PH.yaw,PH.lean);
-  bikeFx(PH.m,dt,true,air||up>0,PH.turbo);
+  bikeFx(PH.m,dt,true,air||up>0,PH.turbo,Math.abs(spd));
   if(air&&Math.random()<dt*12) emit(PH.pos.x-sy*1.8,PH.pos.y+.8,PH.pos.z-cy*1.8,rr(-.5,.5),rr(-.2,.4),rr(-.5,.5),0x4a4a4a,rr(.3,.6),.8,2,0,.5);
   // the rider sits on the seat
-  _bk.set(0,.62,-.28).applyEuler(g.rotation).add(PH.pos);
+  _bk.copy(BIKE_SEAT).applyEuler(g.rotation).add(PH.pos);
   player.obj.position.copy(_bk); player.obj.rotation.set(-PH.pitch,PH.yaw,PH.lean,'YXZ'); player.facing=PH.yaw;
   player.vel.set(PH.vel.x,0,PH.vel.z);
   // homing missiles from the pods
@@ -8438,6 +8507,403 @@ function updateRadio(dt){
 }
 function updateGameplayRealism(dt){ updateHurt(dt); updateRadio(dt); }
 // =====================================================================
+// STREET RACES: three circuits against three AI drivers. Drive to a blue flag (or pick a race in the M menu).
+// The streets are closed while you race: no traffic, no speeding tickets.
+// =====================================================================
+const G=(...p)=>p.map(([i,j])=>[i*BLOCK,j*BLOCK]);
+const RACES=[
+  {name:'Downtown Dash',laps:2,prize:2000,pts:G([0,0],[0,2],[2,2],[2,-1],[-1,-1],[-1,0])},
+  {name:'Wilshire Grand Prix',laps:1,prize:3000,pts:G([-3,-3],[-3,3],[1,3],[1,1],[3,1],[3,-3])},
+  {name:'Freeway 480',laps:1,prize:4000,pts:[[-FWY_R,0],[-FWY_R,FWY_R],[FWY_R,FWY_R],[FWY_R,-FWY_R],[-FWY_R,-FWY_R]]},
+];
+for(const R0 of RACES){ // corner points → checkpoints no more than ~170 m apart, starting one step after the start line
+  const c=[], n=R0.pts.length;
+  for(let i=0;i<n;i++){ const a=R0.pts[i], b=R0.pts[(i+1)%n], d=Math.hypot(b[0]-a[0],b[1]-a[1]), k=Math.ceil(d/170);
+    for(let q=1;q<=k;q++) c.push({x:a[0]+(b[0]-a[0])*q/k,z:a[1]+(b[1]-a[1])*q/k,turn:q===k}); }
+  R0.cps=c; R0.start={x:R0.pts[0][0],z:R0.pts[0][1]};
+  const dx=c[0].x-R0.start.x, dz=c[0].z-R0.start.z; R0.h=Math.atan2(dx,dz);
+  let L0=0, px=R0.start.x, pz=R0.start.z; for(const q of c){ L0+=Math.hypot(q.x-px,q.z-pz); q.at=L0; px=q.x; pz=q.z; } R0.len=L0;
+}
+const RACE={on:false,def:null,idx:0,count:0,t:0,cp:0,lap:0,cars:[],finished:0,offT:0,loaner:null,cleanT:0,pos:1};
+const fmtTime=t=>`${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,'0')}`;
+const raceBeams=[makeBeam(0x38c8ff),makeBeam(0x38c8ff)]; raceBeams.forEach((b,i)=>{ b.visible=false; b.scale.set(4,1,4); b.material.opacity=i?.1:.3; });
+const FLAG_MAT=new THREE.MeshBasicMaterial({side:THREE.DoubleSide,map:ctex(128,64,(c,w,h)=>{ for(let i=0;i<8;i++) for(let j=0;j<4;j++){ c.fillStyle=(i+j)%2?'#111':'#fff'; c.fillRect(i*16,j*16,16,16); } })});
+const raceFlags=RACES.map(r=>{ const g=new THREE.Group(), c=Math.cos(r.h), s=Math.sin(r.h); g.position.set(r.start.x,0,r.start.z); g.rotation.y=r.h;
+  const beam=makeBeam(0x38c8ff); beam.position.set(r.start.x,30,r.start.z);
+  const line=new THREE.Mesh(new THREE.PlaneGeometry(14,2.4).rotateX(-Math.PI/2),FLAG_MAT); line.position.y=.09; g.add(line);
+  scene.add(g); return {g,beam}; });
+// what stops you from starting an event right now ('' = nothing)
+function funBlocked(){
+  if(cutscene||interior) return 'Go outside first';
+  if(PH.inside||JET.inside||PARA.on||RIDE.on||ZEUS.fly) return 'Land first';
+  if(CJ) return 'Not now';
+  if(quest) return 'Finish your quest first (or abandon it in the M menu)';
+  if(RACE.on) return 'You are already in a race';
+  if(UFO.on) return 'Deal with the aliens first!';
+  if(HEIST.phase==='gather'||HEIST.phase==='in') return 'You are in a heist';
+  if(stars>0) return 'Lose the cops first';
+  return '';
+}
+function raceStartNear(){ const v=player.vehicle; if(!v||RACE.on||UFO.on||quest||cutscene) return null;
+  return RACES.find(r=>Math.hypot(r.start.x-v.pos.x,r.start.z-v.pos.z)<14)||null; }
+function keyB(){ const r=raceStartNear(); if(r) startRace(RACES.indexOf(r)); else zeusToggleFly(); }
+function startRace(idx){
+  const why=funBlocked(); if(why){ toast(why,'#ffd23f'); return false; }
+  RACE.on=true; RACE.idx=idx; RACE.def=RACES[idx]; RACE.count=9; RACE.t=0; RACE.cp=0; RACE.lap=0; RACE.finished=0; RACE.offT=0; RACE.pos=1;
+  fade(()=>{ if(RACE.on) gridUp(); }); return true;
+}
+function gridUp(){
+  const D=RACE.def, sh=Math.sin(D.h), ch=Math.cos(D.h);
+  const place=(v,back,side)=>{ resetVehicleLook(v); v.pos.set(D.start.x-sh*back+ch*side,ROAD_Y,D.start.z-ch*back-sh*side); v.heading=D.h; };
+  for(const v of vehicles) if(v!==player.vehicle&&(v.role==='traffic'||v.police||Math.hypot(v.pos.x-D.start.x,v.pos.z-D.start.z)<30)) hideVehicle(v);
+  if(!player.vehicle){ // no car? borrow one
+    if(!RACE.loaner) RACE.loaner=createVehicle('sports','racer',{color:0x18a558});
+    place(RACE.loaner,14,3.6); RACE.loaner.hasDriver=false; RACE.loaner.mode='parked'; getInCar(RACE.loaner); }
+  const mine=player.vehicle; place(mine,14,3.6); if(mine.police) mine.crew=0; camYaw=D.h; camPitch=.22;
+  // the opponents get cars that match yours, so any car can win
+  const specs=[['muscle',0xff6d00,'Rosa',.985],['sports',0x1e5fd0,'Dex',.955],['super',0xe02a8a,'Milo',.92]];
+  while(RACE.cars.length<3){ const s=specs[RACE.cars.length]; const v=createVehicle(s[0],'racer',{color:s[1]}); v.racer={name:s[2],skill:s[3]}; RACE.cars.push(v); }
+  RACE.cars.forEach((v,i)=>{ if(v===mine){ v=RACE.cars[i]=createVehicle(specs[i][0],'racer',{color:specs[i][1]}); v.racer={name:specs[i][2],skill:specs[i][3]}; }
+    place(v,[14,6,6][i],[-3.6,3.6,-3.6][i]); v.mode='racer'; v.hasDriver=true; v.acc=Math.max(13,mine.acc);
+    Object.assign(v.racer,{cp:0,lap:0,off:[-5,5,0][i],stuck:0,done:0,base:mine.max}); });
+  RACE.count=3.99; RACE.last=4; toast(`🏁 ${D.name.toUpperCase()} — ${D.laps>1?D.laps+' laps':'1 lap'}, first of 4 wins $${D.prize.toLocaleString()}`,'#38c8ff');
+}
+const raceProg=(D,cp,lap,p)=>{ const q=D.cps[cp]; return lap*D.len+q.at-Math.hypot(q.x-p.x,q.z-p.z); };
+function raceAI(v,dt){
+  const r=v.racer, D=RACE.def; if(!r||!RACE.on||RACE.count>0){ driveVehicle(v,BRAKE_INPUT,dt); return; }
+  let q=D.cps[r.cp]; const n=D.cps[(r.cp+1)%D.cps.length];
+  // aim at the checkpoint, keeping to this driver's side of the road
+  const a=r.cp?D.cps[r.cp-1]:(r.lap?D.cps[D.cps.length-1]:D.start), len=Math.hypot(q.x-a.x,q.z-a.z)||1, ux=(q.x-a.x)/len, uz=(q.z-a.z)/len;
+  const along=clamp((v.pos.x-a.x)*ux+(v.pos.z-a.z)*uz+16,0,len), tx=a.x+ux*along-uz*r.off, tz=a.z+uz*along+ux*r.off;
+  const left=(q.x-v.pos.x)*ux+(q.z-v.pos.z)*uz, sp=v.vel.length(), diff=angDiff(v.heading,Math.atan2(tx-v.pos.x,tz-v.pos.z));
+  const gap=raceProg(D,r.cp,r.lap,v.pos)-raceProg(D,RACE.cp,RACE.lap,focusPos());
+  v.max=r.base*r.skill*clamp(1-gap/500,.82,1.1);                                       // stay in sight of the player
+  if(r.done) v.max=14;
+  const slow=q.turn&&left<sp*sp/36+6&&sp>17;
+  driveVehicle(v,{throttle:!slow,reverse:slow,steer:clamp(diff*2.4,-1,1),handbrake:false},dt);
+  if(left<9){ r.cp++; if(r.cp>=D.cps.length){ r.cp=0; r.lap++; if(r.lap>=D.laps&&!r.done){ r.done=++RACE.finished; toast(`${r.name} finishes ${['','1st','2nd','3rd','4th'][r.done]}`,'#ffd23f'); } } }
+  r.stuck=sp<2.5?r.stuck+dt:0;
+  if(r.stuck>1.6){ r.stuck=0; const k=clamp(along-16,0,len-10); v.pos.x=a.x+ux*k-uz*r.off; v.pos.z=a.z+uz*k+ux*r.off; v.heading=Math.atan2(ux,uz); v.vel.set(ux*10,0,uz*10); }
+  if(!v.lastHitByPlayer) v.health=Math.max(v.health,60);                                // they don't wreck themselves
+}
+function endRace(){ RACE.on=false; RACE.count=0; RACE.cleanT=20; raceBeams.forEach(b=>b.visible=false);
+  for(const v of RACE.cars) if(v.mode==='racer'){ v.hasDriver=true; if(!trySnapLane(v)){ v.mode='free'; v.stall=1e9; } } }
+function failRace(why){ if(!RACE.on) return; ui.big.style.opacity=0; endRace(); toast('RACE OVER — '+why,'#ff7070'); sfxBeep(300,.4,.1,'sawtooth',-150); }
+function finishRace(){
+  const D=RACE.def, F=SAVE.fun, place=++RACE.finished, t=RACE.t, pay=[0,D.prize,Math.round(D.prize*.4),Math.round(D.prize*.2),0][place];
+  const record=!F.best[RACE.idx]||t<F.best[RACE.idx]; if(record) F.best[RACE.idx]=+t.toFixed(1);
+  if(place===1) F.wins|=1<<RACE.idx;
+  bigText(['','1ST PLACE!','2ND PLACE','3RD PLACE','4TH PLACE'][place],place===1?'#ffd23f':'#a9edc2'); setTimeout(()=>{ if(!cutscene) ui.big.style.opacity=0; },2600);
+  if(pay) reward(pay); toast(`${D.name}: ${fmtTime(t)}${record?' — NEW RECORD':''}${pay?` · +$${pay.toLocaleString()}`:''}`,'#7ef0a0');
+  if(place===1){ fireworks(4); [523,659,784,1046].forEach((f,i)=>setTimeout(()=>sfxBeep(f,.18,.12),i*130)); } else sfxBeep(660,.3,.1);
+  endRace();
+}
+function updateRace(dt){
+  if(!RACE.on){
+    for(const [i,f] of raceFlags.entries()) f.beam.visible=!quest&&!UFO.on;
+    if(RACE.cleanT>0){ RACE.cleanT-=dt; const fp=focusPos(); for(const v of [...RACE.cars,RACE.loaner]) if(v&&v!==player.vehicle&&v.mode!=='hidden'&&(RACE.cleanT<=0||v.mode==='wreck'?v.pos.distanceTo(fp)>40:v.pos.distanceTo(fp)>120)) hideVehicle(v);
+      if(RACE.cleanT<=0&&[...RACE.cars,RACE.loaner].some(v=>v&&v!==player.vehicle&&v.mode!=='hidden')) RACE.cleanT=2; }
+    return; }
+  raceFlags.forEach(f=>f.beam.visible=false);
+  if(cutscene){ failRace(cutscene.type==='busted'?'busted':'wasted'); ui.big.style.opacity=1; return; }
+  if(interior||HEIST.phase==='gather'||HEIST.phase==='in'){ failRace('you left the race'); return; }
+  const D=RACE.def, v=player.vehicle;
+  if(RACE.count>0){ if(RACE.count>5) return;                                             // still fading to the grid
+    RACE.count-=dt; const n=Math.ceil(RACE.count);
+    if(n!==RACE.last){ RACE.last=n; if(n>0){ bigText(String(n),'#ffffff'); sfxBeep(440,.18,.14); } else { RACE.count=0; bigText('GO!','#7ef0a0'); sfxBeep(880,.5,.16); setTimeout(()=>{ if(!cutscene) ui.big.style.opacity=0; },700); } }
+    if(!v){ failRace('you left your car'); return; } }
+  else{
+    RACE.t+=dt; if(RACE.t>420){ failRace('out of time'); return; }
+    if(!v){ RACE.offT+=dt; if(RACE.offT>12){ failRace('you left your car'); return; } } else RACE.offT=0;
+    const q=D.cps[RACE.cp];
+    if(v&&Math.hypot(q.x-v.pos.x,q.z-v.pos.z)<15){ sfxBeep(988,.1,.1); RACE.cp++; if(RACE.cp>=D.cps.length){ RACE.cp=0; RACE.lap++; if(RACE.lap>=D.laps){ finishRace(); return; } toast(RACE.lap===D.laps-1?'FINAL LAP':'LAP '+(RACE.lap+1),'#38c8ff'); } }
+  }
+  const mine=raceProg(D,RACE.cp,RACE.lap,focusPos()); RACE.pos=1+RACE.cars.filter(c=>c.mode==='racer'&&(c.racer.done||raceProg(D,c.racer.cp,c.racer.lap,c.pos)>mine)).length;
+  raceBeams.forEach((b,i)=>{ const k=RACE.cp+i, last=RACE.lap===D.laps-1&&k>=D.cps.length; b.visible=!last; const q=D.cps[k%D.cps.length]; b.position.set(q.x,30,q.z); });
+}
+
+// =====================================================================
+// STUNT RAMPS: ten ramps around the city and the freeway. The longer the jump, the bigger the bonus.
+// =====================================================================
+(()=>{
+  const sh=new THREE.Shape(); sh.moveTo(-RAMP_L/2,0); sh.lineTo(RAMP_L/2,0); sh.lineTo(RAMP_L/2,RAMP_H-.04); sh.closePath();
+  const body=new THREE.ExtrudeGeometry(sh,{depth:RAMP_W,bevelEnabled:false}); body.translate(0,0,-RAMP_W/2); body.rotateY(-Math.PI/2);
+  const deck=new THREE.PlaneGeometry(RAMP_W,Math.hypot(RAMP_L,RAMP_H)).rotateX(-Math.PI/2).rotateY(Math.PI).rotateX(-Math.atan2(RAMP_H,RAMP_L)).translate(0,RAMP_H/2+.02,0);
+  const tex=ctex(256,768,(c,w,h)=>{ c.fillStyle='#ff7a1a'; c.fillRect(0,0,w,h); c.fillStyle='#1b1d20'; c.fillRect(0,0,w,46);
+    for(let x=-40;x<w;x+=64){ c.fillStyle='#ffd23f'; c.beginPath(); c.moveTo(x,46); c.lineTo(x+32,46); c.lineTo(x+64,0); c.lineTo(x+32,0); c.fill(); }
+    c.fillStyle='#ffffff'; for(const y of [130,330,530]){ c.beginPath(); c.moveTo(128,y); c.lineTo(214,y+90); c.lineTo(214,y+140); c.lineTo(128,y+52); c.lineTo(42,y+140); c.lineTo(42,y+90); c.fill(); }
+    c.fillRect(0,46,10,h); c.fillRect(w-10,46,10,h); });
+  const top=mat(0xffffff,.7,.1,{map:tex,emissive:0xffffff,emissiveMap:tex,emissiveIntensity:.18}), side=mat(0x3a3f46,.6,.5);
+  for(const r of RAMPS){ const g=new THREE.Group(); const a=new THREE.Mesh(body,side), b=new THREE.Mesh(deck,top); a.castShadow=a.receiveShadow=b.receiveShadow=true; g.add(a,b);
+    g.position.set(r.x,(Math.abs(r.x)>HALF+ROAD_HALF||Math.abs(r.z)>HALF+ROAD_HALF)?0:ROAD_Y,r.z); g.rotation.y=r.h*Math.PI/2; scene.add(g); }
+})();
+function landCar(v){
+  const d=Math.hypot(v.pos.x-v.airX,v.pos.z-v.airZ);
+  for(const s of [-1,1]) emit(v.pos.x+s,.3,v.pos.z,rr(-1,1),rr(.5,1.5),rr(-1,1),0xb8b0a0,.6,1,3,-.2,.5);
+  if(v!==player.vehicle||cutscene) return;
+  shake=Math.max(shake,.35); sfxNoise(.5,.25,350); if(d<15) return;
+  const F=SAVE.fun, bit=1<<v.jumpRamp, first=!(F.ramps&bit), bonus=Math.min(600,Math.round(d*6/10)*10)+(first?500:0);
+  F.ramps|=bit; const best=d>F.jump; if(best) F.jump=+d.toFixed(1);
+  reward(bonus); sfxBeep(660,.15,.1,'square',300);
+  toast(`🚗 STUNT JUMP ${Math.round(d)} m · ${v.airT.toFixed(1)} s in the air · +$${bonus}${first?` · ramp ${bits(F.ramps)}/${RAMPS.length}`:best?' · YOUR BEST':''}`,'#ff9f43');
+}
+
+// =====================================================================
+// GOLDEN TACOS: twenty are hidden around the city. Find them all to earn the jetpack.
+// =====================================================================
+const bits=n=>{ let c=0; for(;n;n&=n-1) c++; return c; };
+const TACOS=(()=>{
+  const spots=[[24,56],[-138,-60],[108,-306],[-306,228],[276,192],[-222,-270],[396,-108],[-60,396],   // streets, plazas and alleys
+    [454,-454],[-454,454],[-500,-300],                                                               // out by the freeway
+    [AX+118,AZ+30],[AX-300,AZ+200]];                                                                 // LAX
+  const T=spots.map(([x,z])=>{ for(let k=0;k<200;k++){ const a=k*2.4, d=Math.sqrt(k)*1.3, px=x+Math.cos(a)*d, pz=z+Math.sin(a)*d; if(!circleVsWorld(px,pz,1.4)) return {x:px,y:groundY(px,pz)+1.1,z:pz}; } return {x,y:1.3,z}; });
+  for(const [i,d] of [[1,26],[4,24],[7,30]]){ const r=RAMPS[i], [fx,fz]=DIRS[r.h]; T.push({x:r.x+fx*d,y:5.2,z:r.z+fz*d,air:true}); }     // you have to jump for these
+  for(const [x,z,y] of [[0,0,95],[-210,-84,75],[252,252,60],[AX,AZ,70]]) T.push({x,y,z,sky:true});                                          // and fly for these
+  // a taco: two leaning half-discs and a row of filling, all gold
+  const parts=[]; const add=g=>parts.push(g.index?g.toNonIndexed():g);
+  for(const s of [-1,1]) add(new THREE.CylinderGeometry(.62,.62,.07,20,1,false,0,Math.PI).rotateX(Math.PI/2).rotateZ(-Math.PI/2).rotateZ(Math.PI/2).rotateX(s*.24).translate(0,0,s*.13));
+  for(let i=0;i<9;i++){ const a=(i+.5)/9*Math.PI; add(new THREE.SphereGeometry(.13,8,6).translate(Math.cos(a)*.5,Math.sin(a)*.5,(i%2?.05:-.05))); }
+  const geo=mergeGeometries(parts), m=mat(0xffc62e,.25,.85,{envMap:envTex,emissive:0xffa000,emissiveIntensity:.55});
+  const halo=new THREE.SpriteMaterial({map:GLOW_TEX,color:0xffd23f,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending});
+  for(const t of T){ t.m=new THREE.Mesh(geo,m); const h=new THREE.Sprite(halo); h.scale.setScalar(3); t.m.add(h); t.m.scale.setScalar(t.sky?2.4:1.15); t.m.position.set(t.x,t.y,t.z); scene.add(t.m); }
+  return T;
+})();
+const ALL_TACOS=(1<<TACOS.length)-1;
+const myPos=()=>JET.inside?JET.pos:PH.inside?PH.pos:focusPos();
+function updateTacos(dt){
+  const F=SAVE.fun, p=myPos(), r=JET.inside?16:PH.inside?9:player.vehicle?4:2.4;
+  TACOS.forEach((t,i)=>{ const have=!!(F.tacos>>i&1); t.m.visible=!have; if(have) return;
+    t.m.rotation.y+=dt*2; t.m.position.y=t.y+Math.sin(gameTime*2+i)*.18;
+    if(interior||cutscene||Math.hypot(t.x-p.x,t.z-p.z)>r||Math.abs(t.y-p.y-(t.sky?0:1))>Math.max(2.2,r)) return;
+    F.tacos|=1<<i; t.m.visible=false; reward(500); const n=bits(F.tacos);
+    for(let k=0;k<16;k++) emit(t.x,t.y,t.z,rr(-4,4),rr(0,5),rr(-4,4),0xffd23f,.2,.8,1,6,.9);
+    [784,988,1318].forEach((f,k)=>setTimeout(()=>sfxBeep(f,.12,.1),k*80));
+    if(n===TACOS.length){ bigText('JETPACK!','#ffd23f'); setTimeout(()=>{ if(!cutscene) ui.big.style.opacity=0; },3000); toast(`🌮 All ${n} golden tacos! ${MOB.on?'Tap FLY':'Press B'} to fly with your jetpack`,'#ffd23f'); fireworks(6); saveNow(); }
+    else toast(`🌮 GOLDEN TACO ${n}/${TACOS.length}  +$500${t.sky?' — nice flying':t.air?' — what a jump':''}`,'#ffd23f'); });
+}
+function tacoHint(){
+  const p=myPos(); let best=null, bd=1e9;
+  TACOS.forEach((t,i)=>{ if(SAVE.fun.tacos>>i&1) return; const d=Math.hypot(t.x-p.x,t.z-p.z); if(d<bd){ bd=d; best=t; } });
+  if(!best) return hasJetpack()?`🌮 All ${TACOS.length} golden tacos found — ${MOB.on?'FLY button':'B'} = jetpack`:'';
+  return `🌮 Golden tacos ${bits(SAVE.fun.tacos)}/${TACOS.length} — nearest ${Math.round(bd)} m ${compass((best.x-p.x)*9,(best.z-p.z)*9)||'away'}${best.sky?', high in the sky':best.air?', in the air past a stunt ramp':''}`;
+}
+const PACK={g:null,flames:[]};
+function toggleJetpack(){
+  const o=player.obj.position; if(cutscene) return;
+  ZEUS.fly=!ZEUS.fly;
+  if(ZEUS.fly){ cover=null; player.vel.set(0,6,0); toast('🚀 JETPACK — WASD fly where you look · Space up · Ctrl down · Shift = fast · B = land','#ffd23f'); sfxNoise(.4,.6,900); }
+  else if(o.y-groundY(o.x,o.z)>12) startPara(false);
+}
+function jetpackFx(dt){
+  const o=player.obj.position, s=Math.sin(player.facing), c=Math.cos(player.facing), h=player.model; if(h.real){ h.amt=0; h.speed=0; }
+  for(const f of PACK.flames) f.scale.y=.8+Math.random()*.5;
+  if(Math.random()<dt*30) emit(o.x-s*.3,o.y+.8,o.z-c*.3,rr(-.4,.4),-4,rr(-.4,.4),Math.random()<.5?0xffa030:0x999999,.22,.5,2,0,.6);
+}
+function updateJetpack(){
+  const on=hasJetpack()&&!isZeus()&&!isAres()&&!isHades();
+  if(on&&!PACK.g){ const g=new THREE.Group(), steel=mat(0xb9bec4,.3,.8), gold=mat(0xffc62e,.3,.85);
+    for(const s of [-1,1]){ const t=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.46,14),steel); t.position.x=s*.11; const n=new THREE.Mesh(new THREE.SphereGeometry(.09,14,8),gold); n.position.set(s*.11,.23,0);
+      const z=new THREE.Mesh(new THREE.CylinderGeometry(.05,.085,.1,14),gold); z.position.set(s*.11,-.28,0);
+      const f=new THREE.Mesh(new THREE.ConeGeometry(.07,.6,10,1,true).rotateX(Math.PI).translate(0,-.3,0),new THREE.MeshBasicMaterial({color:0xffa040,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false})); f.position.set(s*.11,-.32,0);
+      PACK.flames.push(f); g.add(t,n,z,f); }
+    g.position.set(0,1.28,-.24); player.obj.add(g); PACK.g=g; }
+  if(PACK.g){ PACK.g.visible=on; for(const f of PACK.flames) f.visible=ZEUS.fly; }
+}
+
+// =====================================================================
+// ALIEN INVASION: three waves of flying saucers, then the mothership. They kidnap people with tractor beams:
+// shoot the saucer down in time and the person is saved. The police leave you alone meanwhile.
+// =====================================================================
+const UFO={on:false,wave:0,t:0,next:0,cd:0,saved:0,wrecks:[],rays:[],WAVES:[3,5,2]};
+const UFOM=(()=>{ const hull=new THREE.MeshStandardMaterial({color:0x9aa7b3,roughness:.25,metalness:.95,envMap:envTex,envMapIntensity:1.2});
+  const glass=new THREE.MeshStandardMaterial({color:0x7dffb0,roughness:.1,metalness:.2,transparent:true,opacity:.45,emissive:0x1fbf60,emissiveIntensity:.5});
+  const light=new THREE.MeshBasicMaterial({color:0x6bff9a}), skin=new THREE.MeshStandardMaterial({color:0x7ad46a,roughness:.6}), eye=new THREE.MeshStandardMaterial({color:0x050505,roughness:.1});
+  const beam=new THREE.MeshBasicMaterial({color:0x7dffb0,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending,fog:false});
+  const bolt=new THREE.MeshBasicMaterial({color:0x8dff5a});
+  const pr=[[0,-.22],[.35,-.24],[.62,-.12],[1,0],[.98,.05],[.6,.17],[.36,.22]].map(([x,y])=>new THREE.Vector2(x,y));
+  return {hull,glass,light,skin,eye,beam,bolt,body:new THREE.LatheGeometry(pr,40),dome:new THREE.SphereGeometry(.36,24,12,0,Math.PI*2,0,Math.PI/2),lamp:new THREE.SphereGeometry(.05,8,6),ball:new THREE.SphereGeometry(1,14,10)}; })();
+function makeUfoMesh(r){
+  const g=new THREE.Group(), s=new THREE.Group(); s.scale.setScalar(r); g.add(s);
+  const b=new THREE.Mesh(UFOM.body,UFOM.hull); b.castShadow=true; s.add(b);
+  const d=new THREE.Mesh(UFOM.dome,UFOM.glass); d.position.y=.18; s.add(d);
+  const head=new THREE.Mesh(UFOM.ball,UFOM.skin); head.scale.set(.12,.15,.12); head.position.y=.33; s.add(head);          // the pilot
+  for(const k of [-1,1]){ const e=new THREE.Mesh(UFOM.ball,UFOM.eye); e.scale.set(.035,.055,.03); e.position.set(k*.05,.34,.1); e.rotation.z=-k*.4; s.add(e); }
+  const ring=new THREE.Group(); s.add(ring); for(let i=0;i<14;i++){ const l=new THREE.Mesh(UFOM.lamp,UFOM.light); const a=i/14*Math.PI*2; l.position.set(Math.cos(a)*.86,-.06,Math.sin(a)*.86); ring.add(l); }
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.6,2.2,1,20,1,true).translate(0,-.5,0),UFOM.beam); beam.visible=false; g.add(beam);
+  return {g,s,ring,beam};
+}
+function spawnUfo(mother){
+  const t=bossTarget(), a=Math.random()*Math.PI*2, r=mother?13:3, m=makeUfoMesh(r); m.g.position.set(t.x+Math.sin(a)*220,t.y+150,t.z+Math.cos(a)*220); scene.add(m.g);
+  const b={alien:true,kind:mother?'mothership':'ufo',title:'THE MOTHERSHIP',alive:true,hp:mother?2200:130,maxHp:mother?2200:130,r,m,pos:m.g.position,a,vel:new THREE.Vector3(),shotT:rr(2,4),rayT:7,abT:rr(3,8),ped:null,spawnT:12,
+    spheres(){ return [[this.pos,r*.8,1]]; },
+    hurt(d){ if(!this.alive) return; this.hp-=d; sparks(this.pos.x,this.pos.y,this.pos.z,3); if(this.hp<=0) ufoDown(this); }};
+  BOSSES.push(b); return b;
+}
+function ufoRelease(b,saved){ const p=b.ped; b.ped=null; b.m.beam.visible=false; if(!p||p.state!=='beam') return;
+  knockPed(p,0,0,0);
+  if(saved){ UFO.saved++; SAVE.fun.saved++; reward(100); toast('🙌 You saved someone from the aliens! +$100','#7ef0a0'); } }
+function ufoDown(b){
+  const p=b.pos, had=!!b.ped; b.alive=false; ufoRelease(b,true); UFO.wrecks.push({g:b.m.g,vy:0,vx:b.vel.x*.4,vz:b.vel.z*.4,r:b.r});
+  for(let i=0;i<14;i++) emit(p.x,p.y,p.z,rr(-7,7),rr(-2,7),rr(-7,7),i%2?0x7dff6a:0xffa030,rr(.6,1.5),1,2,3,.9); sfxNoise(.8,.8,500);
+  SAVE.stats.kills=(SAVE.stats.kills|0)+1;
+  if(b.kind==='mothership'){ reward(5000); for(const o of BOSSES) if(o.alien&&o.alive) o.hurt(1e6); winInvasion(); }
+  else{ reward(250); if(!had) toast('🛸 SAUCER DOWN  +$250','#7dffb0'); }
+}
+function startInvasion(){
+  const why=funBlocked()||(UFO.cd>0?`The aliens are regrouping — ${Math.ceil(UFO.cd)} s`:''); if(why){ toast(why,'#ffd23f'); return false; }
+  Object.assign(UFO,{on:true,wave:0,t:0,next:3,saved:0});
+  if(!WEAPON_ORDER.some(k=>k!=='fists'&&inv.owned[k])&&!isGod()){ inv.owned.pistol=true; inv.clip.pistol=magSize('pistol'); inv.ammo.pistol=Math.max(inv.ammo.pistol|0,150); equip('pistol'); }   // you can't punch a saucer
+  bigText('ALIEN INVASION','#7dffb0'); setTimeout(()=>{ if(!cutscene) ui.big.style.opacity=0; },2600); toast('🛸 Shoot the saucers down — save the people in the green beams!','#7dffb0');
+  [220,180,140].forEach((f,i)=>setTimeout(()=>sfxBeep(f,.6,.12,'sawtooth',-60),i*450)); ufoTint(true); return true;
+}
+function ufoTint(on){ if(!UFO.el){ const d=document.createElement('div'); d.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity 2s;background:radial-gradient(ellipse at top,#20ff7038,#0a3a2030)'; document.body.appendChild(d); UFO.el=d; } UFO.el.style.opacity=on?1:0; }
+function endInvasion(){
+  UFO.on=false; UFO.cd=90; ufoTint(false);
+  for(const b of BOSSES) if(b.alien&&b.alive){ b.alive=false; ufoRelease(b,false); UFO.wrecks.push({g:b.m.g,vy:0,up:true,r:b.r}); }
+  for(let i=BOSSES.length-1;i>=0;i--) if(BOSSES[i].alien) BOSSES.splice(i,1);
+  for(const y of UFO.rays) scene.remove(y.g); UFO.rays.length=0;
+}
+function winInvasion(){ SAVE.fun.ufo++; UFO.won=true; bigText('EARTH IS SAFE','#7ef0a0'); setTimeout(()=>{ if(!cutscene) ui.big.style.opacity=0; },3200);
+  toast(`👽 Mothership destroyed! +$5,000 · ${UFO.saved} people saved`,'#7ef0a0'); fireworks(8); }
+function updateInvasion(dt){
+  UFO.cd=Math.max(0,UFO.cd-dt);
+  for(let i=UFO.wrecks.length-1;i>=0;i--){ const w=UFO.wrecks[i], p=w.g.position;                       // shot down: tumble and crash · retreating: fly away
+    w.vy+=(w.up?40:-GRAVITY)*dt; p.y+=w.vy*dt;
+    if(w.up){ if(p.y>400){ scene.remove(w.g); UFO.wrecks.splice(i,1); } continue; }
+    p.x+=w.vx*dt; p.z+=w.vz*dt; w.g.rotation.z+=dt*1.6; w.g.rotation.x+=dt; if(Math.random()<.6) emit(p.x,p.y,p.z,rr(-1,1),rr(0,2),rr(-1,1),0x2a2a2a,w.r*.4,1.6,2,0,.6);
+    if(p.y<=groundY(p.x,p.z)+.5||pointInBuilding(p.x,p.y,p.z)){ explodeAt(p.x,p.y,p.z,w.r+3,25,false); scene.remove(w.g); UFO.wrecks.splice(i,1); } }
+  for(let i=UFO.rays.length-1;i>=0;i--){ const y=UFO.rays[i]; y.t-=dt; y.ring.scale.setScalar(.85+.15*Math.sin(gameTime*20));                   // the death ray: get out of the circle
+    if(y.t<=0&&!y.fired){ y.fired=true; y.beam.visible=true; explodeAt(y.x,groundY(y.x,y.z)+.4,y.z,7.5,70,false); sfxBeep(90,.7,.2,'sawtooth',500);
+      const q=bossTarget(); if((JET.inside||PH.inside)&&Math.hypot(q.x-y.x,q.z-y.z)<7) hitPlayerHard(45); }
+    if(y.t<-.35){ scene.remove(y.g); UFO.rays.splice(i,1); } }
+  if(!UFO.on) return;
+  if(UFO.won){ UFO.won=false; endInvasion(); return; }
+  if(cutscene){ endInvasion(); toast('👽 The aliens got away…','#ff7070'); return; }
+  if(interior) return;                                                                                    // they wait outside
+  UFO.t+=dt; if(UFO.t>600){ endInvasion(); toast('👽 The aliens got bored and left','#ffd23f'); return; }
+  for(let i=BOSSES.length-1;i>=0;i--) if(BOSSES[i].alien&&!BOSSES[i].alive) BOSSES.splice(i,1);
+  if(!BOSSES.some(b=>b.alien)){ UFO.next-=dt;
+    if(UFO.next<=0){ const n=UFO.WAVES[UFO.wave++]; UFO.next=4; for(let i=0;i<n;i++) spawnUfo(false); if(UFO.wave===3) spawnUfo(true);
+      toast(UFO.wave===3?'👽 THE MOTHERSHIP! Get out of the green circles':`🛸 WAVE ${UFO.wave}: ${n} saucers`,'#7dffb0'); sfxBeep(300,.8,.12,'sine',-180); } }
+}
+const _uw=new THREE.Vector3(), _ud=new THREE.Vector3();
+function updateUfo(b,dt){
+  if(!b.alive) return;
+  const mother=b.kind==='mothership', t=bossTarget(), p=b.pos, base=Math.max(t.y,groundY(t.x,t.z));
+  b.m.ring.rotation.y+=dt*2.5; b.a+=dt*(mother?.15:.38);
+  // where to hover: circle above you, or right above the person being kidnapped; never inside a tower
+  const q=b.ped&&b.ped.state==='beam'?b.ped.obj.position:null; if(b.ped&&!q){ b.ped=null; b.m.beam.visible=false; }
+  const H=mother?48:17+Math.sin(b.a*3)*3, R0=mother?34:24;
+  if(q) _uw.set(q.x,b.beamY,q.z);
+  else for(const k of [1,.7,.45,.2,0]){ _uw.set(t.x+Math.sin(b.a)*R0*k,base+H,t.z+Math.cos(b.a)*R0*k); if(!pointInBuilding(_uw.x,_uw.y,_uw.z)) break; }
+  if(!q){ const far=Math.hypot(t.x-p.x,t.z-p.z)-R0*1.3; if(far>0) _uw.y+=Math.min(130,far*1.5); }                  // come in over the rooftops, then drop down to the street
+  _ud.subVectors(_uw,p); const d=_ud.length(); _ud.multiplyScalar(Math.min(mother?34:46,d*1.5)/Math.max(d,.01)); b.vel.lerp(_ud,Math.min(1,dt*2.5)); p.addScaledVector(b.vel,dt);
+  b.m.g.rotation.set(clamp(b.vel.z*.012,-.35,.35),0,clamp(-b.vel.x*.012,-.35,.35));
+  const dist=p.distanceTo(t);
+  // tractor beam
+  if(q){ const over=Math.hypot(p.x-q.x,p.z-q.z)<1.6; b.m.beam.visible=over;
+    if(over){ q.y+=dt*2.4; b.ped.obj.rotation.y+=dt*3; b.m.beam.scale.set(1,p.y-groundY(p.x,p.z),1); b.m.g.rotation.set(0,0,0); if(Math.random()<dt*2) sfxBeep(700+Math.random()*300,.2,.03,'sine',200);
+      if(q.y>p.y-2.2){ const v=b.ped; b.ped=null; b.m.beam.visible=false; spawnPed(v,true); toast('👽 The aliens took someone!','#ff9a70'); } } }
+  else if(!mother&&(b.abT-=dt)<=0){ b.abT=rr(7,13);
+    const free=o=>(o.state==='walk'||o.state==='run')&&!o.act&&!o.dead&&o.obj.visible&&!pointInBuilding(o.obj.position.x,16,o.obj.position.z)&&!BOSSES.some(u=>u.ped===o), away=o=>Math.hypot(o.obj.position.x-t.x,o.obj.position.z-t.z);
+    let v=peds.find(o=>free(o)&&away(o)<60);
+    if(!v){ const o=peds.find(o=>free(o)&&away(o)>120), s=o&&randomLanePoint(PED_LANE,t,18,50);                 // an empty street: bring someone over from across town
+      if(s&&!pointInBuilding(s.x,16,s.z)){ o.obj.position.set(s.x,SIDEWALK_Y,s.z); o.lane={x:s.x,z:s.z,h:s.h,nextH:s.h,turnAt:0}; plan(o.lane,PED_LANE,chooseRandom); v=o; } }
+    if(v){ b.ped=v; v.state='beam'; b.beamY=groundY(v.obj.position.x,v.obj.position.z)+16; scream(v.obj.position,!!v.female); scareFrom(v.obj.position,25,6); } }
+  // plasma bolts: slow enough to dodge
+  b.shotT-=dt;
+  if(b.shotT<=0&&!q&&dist<130){ b.shotT=mother?rr(.8,1.4):rr(2.4,4);
+    const m=new THREE.Mesh(UFOM.ball,UFOM.bolt); m.scale.setScalar(mother?.45:.3); m.position.copy(p); m.position.y-=b.r*.35; scene.add(m);
+    const dir=_uw.set(t.x+rr(-3,3)-m.position.x,t.y+.8-m.position.y,t.z+rr(-3,3)-m.position.z).normalize();
+    BOSS_SHELLS.push({m,vel:dir.clone().multiplyScalar(JET.inside?150:36),life:5,dmg:mother?9:6,r:2,grav:.01,trail:0x6bff5a,zap:true}); sfxBeep(1200,.18,.05,'square',-900); }
+  if(!mother) return;
+  if((b.rayT-=dt)<=0){ b.rayT=5.5; const g=new THREE.Group(), x=t.x, z=t.z, gy=groundY(x,z);
+    const ring=new THREE.Mesh(new THREE.RingGeometry(6.4,7.2,40).rotateX(-Math.PI/2),UFOM.light); ring.position.y=gy+.15;
+    const beam=new THREE.Mesh(new THREE.CylinderGeometry(2.2,6,90,24,1,true),UFOM.beam); beam.position.y=45; beam.visible=false; g.add(ring,beam); g.position.set(x,0,z); scene.add(g);
+    UFO.rays.push({g,ring,beam,x,z,t:1.7}); sfxBeep(200,1.5,.08,'sine',900); }
+  if((b.spawnT-=dt)<=0){ b.spawnT=14; if(BOSSES.filter(o=>o.alien&&o.alive&&o!==b).length<3){ const s=spawnUfo(false); s.pos.copy(p); s.pos.y-=4; } }
+}
+
+// =====================================================================
+// TROPHIES: fourteen things to do. Do them all to finish the game.
+// =====================================================================
+const SFUN=()=>SAVE.fun;
+const TROPHIES=[ // [icon, name, what to do, how far you are, how much is needed]
+  ['⭐','Errand Runner','Finish 7 quests',()=>SFUN().quests,7],
+  ['🏁','Street King','Win all 3 street races',()=>bits(SFUN().wins),RACES.length],
+  ['🚗','Daredevil','Jump all 10 stunt ramps',()=>bits(SFUN().ramps),RAMPS.length],
+  ['🦅','Big Air','Fly 80 m in one jump',()=>SFUN().jump,80],
+  ['🌀','Drift Master','Score 1,000 in one drift',()=>SFUN().drift,1000],
+  ['🌮','Taco Hunter','Find all 20 golden tacos',()=>bits(SFUN().tacos),TACOS.length],
+  ['👽','Earth Defender','Beat the alien invasion',()=>SFUN().ufo,1],
+  ['🙌','Guardian','Save 5 people from the aliens',()=>SFUN().saved,5],
+  ['🏦','Bank Job','Complete a bank heist',()=>SAVE.stats.heists|0,1],
+  ['✈️','Top Gun','Fly a fighter jet',()=>SFUN().jet,1],
+  ['🪂','Skydiver','Open a parachute',()=>SFUN().para,1],
+  ['🚘','Car Owner','Own a car from a dealership',()=>SAVE.cars.length,1],
+  ['🔫','Full Arsenal','Own every gun',()=>WEAPON_ORDER.filter(k=>k!=='fists'&&inv.owned[k]&&!(k==='rpg'&&RIDE.on&&!RIDE.hadRpg)).length,WEAPON_ORDER.length-1],
+  ['💰','High Roller','Have $100,000 at once',()=>cash,100000],
+];
+const trophyCount=()=>bits(SAVE.fun.got);
+const TRO={t:3,fireT:0,fwT:0,credits:null};
+function updateTrophies(dt){
+  const F=SAVE.fun; if(JET.inside) F.jet=1; if(PARA.on&&PARA.open) F.para=1;
+  if((TRO.t-=dt)>0||cutscene||RACE.count>0) return; TRO.t=1;
+  for(let i=0;i<TROPHIES.length;i++){ const [ic,name,what,have,need]=TROPHIES[i]; if(F.got>>i&1||have()<need) continue;
+    F.got|=1<<i; TRO.t=3; reward(250); toast(`${ic} TROPHY: ${name.toUpperCase()} — ${what} · ${trophyCount()}/${TROPHIES.length}`,'#ffd23f'); [659,784,1046].forEach((f,k)=>setTimeout(()=>sfxBeep(f,.16,.1),k*100)); return; }   // one at a time
+  if(!F.done&&trophyCount()===TROPHIES.length&&!RACE.on&&!UFO.on&&!quest&&!interior){ F.done=1; reward(25000); saveNow(); showEnding(); }
+}
+function fireworks(sec){ TRO.fireT=Math.max(TRO.fireT,sec); }
+function updateFireworks(dt){
+  if(TRO.fireT<=0) return; TRO.fireT-=dt; TRO.fwT-=dt; if(TRO.fwT>0) return; TRO.fwT=rr(.25,.55);
+  const p=myPos(), a=camYaw+rr(-.7,.7), d=rr(35,60), x=p.x+Math.sin(a)*d, y=p.y+rr(24,38), z=p.z+Math.cos(a)*d, col=pick([0xff4060,0xffd23f,0x40c8ff,0x7ef0a0,0xc070ff,0xffffff]);
+  for(let i=0;i<36;i++){ const u=Math.random()*2-1, th=Math.random()*6.283, k=Math.sqrt(1-u*u)*11; emit(x,y,z,k*Math.cos(th),u*11+2,k*Math.sin(th),col,.45,rr(1,1.7),.6,5,1); }
+  sfxNoise(.25,.5,500);
+}
+function showEnding(){
+  fireworks(25);
+  if(!TRO.credits){ const d=document.createElement('div'); d.id='ending'; d.style.cssText='position:fixed;left:0;right:0;top:16%;z-index:7;pointer-events:none;text-align:center;color:#fff;text-shadow:0 3px 12px #000;opacity:0;transition:opacity 1.2s;font:700 min(20px,4vw)/1.6 Arial';
+    d.innerHTML='<div style="font:900 min(84px,11vw)/1.1 \'Arial Black\',Arial;color:#ffd23f;letter-spacing:.06em">CITY LEGEND</div><div>You raced it, jumped it, robbed it and saved it from aliens.</div><div>Every trophy is yours. +$25,000</div><div style="margin-top:14px;opacity:.85">CITY CHAOS · thanks for playing</div>'; document.body.appendChild(d); TRO.credits=d; }
+  requestAnimationFrame(()=>{ TRO.credits.style.opacity=1; }); clearTimeout(TRO.hideT); TRO.hideT=setTimeout(()=>{ TRO.credits.style.opacity=0; },14000);
+  [523,659,784,1046,784,1046,1318].forEach((f,i)=>setTimeout(()=>sfxBeep(f,.3,.12,'triangle'),i*220));
+}
+
+// ---------- menu pages, HUD panel, hints and map for all of the above ----------
+function openFun(mode){ imenuMode=mode; imenuIdx=0; drawIMenu(); }
+function funItems(){
+  const F=SAVE.fun;
+  return [
+    ...RACES.map((r,i)=>({t:`🏁 Race: ${r.name}${F.wins>>i&1?' 🥇':''}${F.best[i]?' · best '+fmtTime(F.best[i]):''}`,f:()=>{ closeIMenu(); startRace(i); }})),
+    ...(RACE.on?[{t:'🏳️ Quit the race',f:()=>{ closeIMenu(); failRace('you quit'); }}]:[]),
+    UFO.on?{t:'🏳️ Run from the aliens',f:()=>{ closeIMenu(); endInvasion(); toast('👽 The aliens fly home… for now','#ffd23f'); }}:{t:'👽 Fight the alien invasion'+(UFO.cd>0?` (${Math.ceil(UFO.cd)} s)`:''),f:()=>{ closeIMenu(); startInvasion(); }},
+    {t:tacoHint(),f:()=>{}},
+    {t:`🚗 Stunt ramps ${bits(F.ramps)}/${RAMPS.length}${F.jump?' · longest jump '+Math.round(F.jump)+' m':''} — orange on the radar`,f:()=>{}},
+    {t:`🏅 Trophies ${trophyCount()}/${TROPHIES.length}`,f:()=>openFun('trophies')},
+    ...(F.done?[{t:'🎆 Watch the ending again',f:()=>{ closeIMenu(); showEnding(); }}]:[]),
+    {t:'← Back',f:()=>openFun('main')} ];
+}
+function trophyItems(){
+  return [{t:'← Back',f:()=>openFun('fun')},...TROPHIES.map(([ic,name,what,have,need],i)=>{ const got=SAVE.fun.got>>i&1;
+    return {t:`${got?'✅':'⬜'} ${ic} <b>${name}</b><br><span style="font-size:12px;opacity:.75">${what}${got?'':need>1?` · ${Math.floor(Math.min(have(),need)).toLocaleString()} / ${need.toLocaleString()}`:''}</span>`,f:()=>{}}; })];
+}
+function funPanel(){ // the quest box shows the race or the invasion when there is no quest
+  let a='',b='',c='';
+  if(RACE.on&&RACE.count<5){ const D=RACE.def, r=SAVE.fun.best[RACE.idx]; a='🏁 '+D.name.toUpperCase(); b=!player.vehicle?`GET BACK IN A CAR — ${Math.ceil(12-RACE.offT)}`:`Position ${RACE.pos} / 4${D.laps>1?` · Lap ${Math.min(RACE.lap+1,D.laps)}/${D.laps}`:''} · Checkpoint ${RACE.cp}/${D.cps.length}`; c=`⏱ ${fmtTime(RACE.t)}${r?'  ·  best '+fmtTime(r):''}  ·  win $${D.prize.toLocaleString()}`; }
+  else if(UFO.on){ const n=BOSSES.filter(x=>x.alien&&x.alive).length; a='👽 ALIEN INVASION'; b=UFO.wave?(n?`Wave ${UFO.wave}/3 — ${n} left in the sky`:'More are coming…'):'They are on their way…'; c=`🙌 Saved ${UFO.saved}  ·  shoot saucers before they take people`; }
+  ui.quest.style.display=a?'block':'none'; if(a){ setText(ui.qtitle,a); setText(ui.qobj,b); setText(ui.qtime,c); }
+}
+function funHint(){ const r=raceStartNear(); return r?`🏁 ${MOB.on?'RACE':'B'} — Race: ${r.name}  ·  win $${r.prize.toLocaleString()}`:''; }
+function drawFunMap(){
+  const p=myPos();
+  for(const r of RAMPS){ mctx.fillStyle='#ff7a1a'; mctx.fillRect(r.x-4,r.z-4,8,8); }
+  TACOS.forEach((t,i)=>{ if(!(SAVE.fun.tacos>>i&1)&&Math.hypot(t.x-p.x,t.z-p.z)<90){ dot(t.x,t.z,6,'#000'); dot(t.x,t.z,4.5,'#ffe14d'); } });
+  if(RACE.on){ const D=RACE.def; mctx.strokeStyle='#38c8ff'; mctx.lineWidth=5; mctx.beginPath(); mctx.moveTo(D.start.x,D.start.z); for(const q of D.cps) mctx.lineTo(q.x,q.z); mctx.stroke();
+    const q=D.cps[RACE.cp]; dot(q.x,q.z,11,'#000'); dot(q.x,q.z,9,'#38c8ff'); for(const v of RACE.cars) if(v.mode==='racer') dot(v.pos.x,v.pos.z,6,'#ff50b0'); }
+  else if(!quest) for(const r of RACES){ dot(r.start.x,r.start.z,9,'#000'); dot(r.start.x,r.start.z,7,'#38c8ff'); }
+  for(const b of BOSSES) if(b.alien&&b.alive){ dot(b.pos.x,b.pos.z,b.r>5?13:7,'#000'); dot(b.pos.x,b.pos.z,b.r>5?11:5.5,'#5dff6a'); }
+}
+function updateFun(dt){ updateRace(dt); updateTacos(dt); updateJetpack(); updateInvasion(dt); updateTrophies(dt); updateFireworks(dt); }
+// =====================================================================
 // MAIN LOOP
 // =====================================================================
 const _lastGood=new THREE.Vector3(12.5,0,30);
@@ -8490,6 +8956,7 @@ function update(dt){
   duck=!!(player.vehicle&&keys.KeyX&&!VR.on);
   updatePickups(dt);
   updateQuests(dt);
+  updateFun(dt);
   updateHeat(dt);
   maintainT+=dt; if(maintainT>.5){maintainT=0;maintainWorld();}
   updateParticles(dt);
@@ -8530,7 +8997,7 @@ addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
-window.__game={bikeMissile,MISSILES,damageMyHeli,PH,spawnMyHeli,despawnMyHeli,updatePlayerHeli,heliKey,applyHadesLook,buildHadesParts,HERO,HLOOK,isHero,applyHeroLook,updateHero,SOULS,updateShades,units,heli,HDLOOK,SHADES,summonShade,isHades,dismissShades,JET_TYPES,jetInf,summonJet,damageJet,jetCrash,fireMissile,dropNuke,NUKE,spawnGunship,GS,updateBosses,FIGHTERS,applyHit,dmgMult,SPEARS,throwSpear,ARES_HP,ALOOK,isAres,isZeus,applyAresLook,HOLES,dentCar,RADIO,SKYD,updateHurt,applyZeusLook,ZLOOK,ZEUS,zeusThunderbolt,zeusToggleFly,summonJet,jetPanelItems,JET_TYPES,WANTED,explodeAt,BOSSES,spawnTank,spawnGranite,spawnVolt,spawnAurora,spawnWinston,updateHeroMusic,HM,set heat(v){heat=v},showLeaderboard,hideLeaderboard,postLeaderboard,isGod,hasInfiniteMoney,giftItems,giftMoney,watchGifts,SAVE_:()=>SAVE,openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
+window.__game={RACE,RACES,startRace,UFO,startInvasion,RAMPS,TACOS,TROPHIES,funItems,trophyItems,bikeMissile,MISSILES,damageMyHeli,PH,spawnMyHeli,despawnMyHeli,updatePlayerHeli,heliKey,applyHadesLook,buildHadesParts,HERO,HLOOK,isHero,applyHeroLook,updateHero,SOULS,updateShades,units,heli,HDLOOK,SHADES,summonShade,isHades,dismissShades,JET_TYPES,jetInf,summonJet,damageJet,jetCrash,fireMissile,dropNuke,NUKE,spawnGunship,GS,updateBosses,FIGHTERS,applyHit,dmgMult,SPEARS,throwSpear,ARES_HP,ALOOK,isAres,isZeus,applyAresLook,HOLES,dentCar,RADIO,SKYD,updateHurt,applyZeusLook,ZLOOK,ZEUS,zeusThunderbolt,zeusToggleFly,summonJet,jetPanelItems,JET_TYPES,WANTED,explodeAt,BOSSES,spawnTank,spawnGranite,spawnVolt,spawnAurora,spawnWinston,updateHeroMusic,HM,set heat(v){heat=v},showLeaderboard,hideLeaderboard,postLeaderboard,isGod,hasInfiniteMoney,giftItems,giftMoney,watchGifts,SAVE_:()=>SAVE,openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
   addHeat,toggleVehicle,buy,equip,tryFire,get quest(){return quest},openShop,closeShop,setAim:a=>{aiming=a},setYaw:(y,p)=>{camYaw=y;camPitch=p},raycastAll,camera,setDay:t=>{dayT=t},DOORS,STAFF,enterBuilding,exitBuilding,get interior(){return interior},get rob(){return rob},interiorUse,setYawOnly:y=>{camYaw=y},pedReact,VR,PAD,renderer,hurtPlayer,get DEAL(){return DEAL},punch,get CJ(){return CJ},CAR_TYPES,createVehicle,placeParked,carGeo,get camMode(){return camMode},get cover(){return cover},get stealth(){return stealth},get grenades(){return grenades},set grenades(n){grenades=n},special,get wheelOpen(){return wheelOpen},get imenuOpen(){return imenuOpen},get lightsMode(){return lightsMode},get duck(){return duck},get aiming(){return aiming},get camYaw(){return camYaw}};
 </script>
 </body>
