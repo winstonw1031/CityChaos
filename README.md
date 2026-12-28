@@ -11,11 +11,15 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 **Content:** violence — guns, fighting, blood, robbing banks, stealing cars and fighting the police — and online play in a shared world with other real players (there is no chat). Recommended for ages 13+.
 
 ## Features
-- **⛓ The cage of Hades (v10.4, needycinema account only, Open City only)**
+- **⛓ The cage of Hades (v10.5, needycinema account only, Open City only)**
   - **T** (the CAGE button on a phone) lists everyone else in Open City. Click a name and that player is brought to you in a cage for one minute. There is no cooldown, and several players can be caged at once
   - In the cage every god power, flight and the jetpack are off, and health is a plain 100. Powers come back when the minute is over. Going to the lobby or reloading doesn't end it
   - On citychaos.shifu.studio each cage also takes 5 minutes off that player's play time for the day. The game does this itself, in that browser: the website's own clock doesn't know about it
   - `database.rules.json` changed: it must be published in Firebase, so that nobody else can send a cage
+- **🏰 Three castles on Olympus (v10.4)**
+  - **Zeus** has a white marble castle with blue spires behind the temple: take the stairs behind the temple. **Hades** has a black castle with violet fire on an island to the west, and **Apollo** a golden-domed one to the east, each over a bridge from the plaza
+  - Walk through the open gates into the halls: thrones, fires and chandeliers, Hades' treasure and three-headed dog, Apollo's harp, sun chariot and moving model of the planets
+  - Everyone who is up there can visit all three. *Go to my castle* in the **M** menu takes Zeus, Hades and Apollo to their own. Gods who fly can land on the roofs
 - **🌸 A more beautiful Olympus (v10.3)**
   - Golden light, a rose-coloured horizon, a sea of clouds, snowy mountains and a rainbow
   - The temple has a painted ceiling with golden stars, a polished floor, a red carpet, drapes, lanterns and grander thrones
