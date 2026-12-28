@@ -11,6 +11,10 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 **Content:** violence — guns, fighting, blood, robbing banks, stealing cars and fighting the police — and online play in a shared world with other real players (there is no chat). Recommended for ages 13+.
 
 ## Features
+- **🏰 Three castles on Olympus (v10.4)**
+  - **Zeus** has a white marble castle with blue spires behind the temple: take the stairs behind the temple. **Hades** has a black castle with violet fire on an island to the west, and **Apollo** a golden-domed one to the east, each over a bridge from the plaza
+  - Walk through the open gates into the halls: thrones, fires and chandeliers, Hades' treasure and three-headed dog, Apollo's harp, sun chariot and moving model of the planets
+  - Everyone who is up there can visit all three. *Go to my castle* in the **M** menu takes Zeus, Hades and Apollo to their own. Gods who fly can land on the roofs
 - **🌸 A more beautiful Olympus (v10.3)**
   - Golden light, a rose-coloured horizon, a sea of clouds, snowy mountains and a rainbow
   - The temple has a painted ceiling with golden stars, a polished floor, a red carpet, drapes, lanterns and grander thrones
