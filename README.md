@@ -6,11 +6,19 @@ A GTA-style open-world browser game set in downtown Los Angeles, built with thre
 **Online: https://citychaos.shifu.studio** — always the newest version of this repo (it updates about two minutes after a push to `main`).
 On that site, pressing START first asks how long you want to play (5–30 minutes, 15 by default; each account can play up to 30 minutes a day), and the first visit asks your age: players under 13 play offline only, without an account.
 
-**Offline copy:** download `city-chaos.html` and open it in Chrome or Edge (internet is still needed — it loads three.js and the character models when it starts). A file on its own has no `people/` folder next to it, and browsers don't let a local file load other files anyway, so it uses the simpler built-in people instead of the realistic street people.
+**Offline copy:** download `city-chaos.html` and open it in Chrome or Edge (internet is still needed — it loads three.js and the character models when it starts). A file on its own has no `people/` folder next to it, and browsers don't let a local file load other files anyway, so it uses the simpler built-in people instead of the realistic street people, and drawn textures instead of the photo ones. To get everything offline, download the whole repo and serve the folder with any small web server.
 
 **Content:** violence — guns, fighting, blood, robbing banks, stealing cars and fighting the police — and online play in a shared world with other real players (there is no chat). Recommended for ages 13+.
 
 ## Features
+- **🌆 The real-life update (v7.0)** — a new look for the whole city, and a city that behaves more like one
+  - **Real materials**: photographed building fronts, asphalt, concrete, grass, bark and leaves; shop windows with goods inside; worn road paint, cracks, repairs and manhole covers; puddles that reflect the city after rain
+  - **Real light**: the sky lights the streets and shows up in glass, puddles and car paint; soft shadows where things touch the ground; lit offices, street lights and headlight beams at night
+  - **New cars**: every model has a rounded body, wheel arches, door and hood seams, real headlights, alloy wheels and glossy paint
+  - **Real driving**: tyres only grip so hard, so brake before a corner; cars take time to speed up and stop, coast when you let go and lean on their springs
+  - **Real traffic and people**: drivers brake smoothly, take corners in a curve, pull away at their own pace and honk when they're stuck; people keep their own line on the sidewalk and step aside for each other
+  - **Sound of the city**: distant traffic, wind, tyres, passing cars, footsteps, birds by day and crickets at night
+  - **Graphics setting** (M menu): Auto, High, Medium or Low. Auto turns itself down if the game runs slowly; phones start on Low
 - **🎉 Races, aliens, tacos and an ending (v6.0)** — all under the first line of the **M** menu
   - **🏁 Street races**: Downtown Dash ($2,000), Wilshire Grand Prix ($3,000) and Freeway 480 ($4,000) against Rosa, Dex and Milo. Drive to a blue flag and press **B** (or start one from the M menu — you get a loaner car). Your best times are saved
   - **🚗 10 stunt ramps** (orange on the radar): jump them for cash; the longer the jump, the more it pays
@@ -99,6 +107,7 @@ The same list is on the start menu and in the help panel (Esc).
 - Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0
 - Characters and animations: three.js examples (Mixamo, Ready Player Me)
 - Street people: [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) (MIT, see `people/LICENSE-Rocketbox.txt`), converted to GLB with their own idle, talking and phone motion capture
+- Photo textures: [ambientCG](https://ambientcg.com) (public domain, CC0 — see `textures/CREDITS.txt`)
 - Online play: Firebase (accounts, live world, saves) + PeerJS fallback
 
 `database.rules.json` holds the Firebase security rules (players can only change their own save).

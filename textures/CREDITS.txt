@@ -1,0 +1,7 @@
+Photo textures from ambientCG (https://ambientcg.com), released into the public domain under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/). Resized, recolored and converted to WebP for this game.
+
+Facade001, Facade002, Facade005, Facade006, Facade018A/B, Facade019A/B, Facade021A/B, Facade025A/B,
+Asphalt020L, Concrete042A, Grass004, Bark001, Leaf001, ManholeCover008
+
+File endings: _n = surface bumps, _r = gloss, _e = windows that light up at night
