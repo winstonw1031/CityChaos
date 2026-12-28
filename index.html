@@ -114,7 +114,7 @@ body.mobile #feed{top:60px;font-size:11px}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">ONE CITY, THREE GAMES · <span style="color:#ffd23f">v9.0</span></div>
+  <div class="sub">ONE CITY, THREE GAMES · <span style="color:#ffd23f">v9.1</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div id="askdev" style="margin:4px 0 6px;font:bold 15px Arial;letter-spacing:2px;color:#ffffffcc;display:none">ARE YOU ON A COMPUTER OR A PHONE / iPAD?</div>
   <div style="margin:4px 0 18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="start">START GAME</button><button id="startMobile" style="display:none">📱 MOBILE</button></div>
@@ -207,7 +207,7 @@ const CONTROLS=[
   ['Caps Lock','Special ability (slow-mo)'],['Z (hold)','Expand radar'],
   ['M','Interaction menu · gun shop'],['H','Headlights'],
   ['X','Duck (in car)'],['Esc / P','Help panel (frees the mouse) — press again to go back']
-,['J / N','Join / skip a bank heist'],['M → ✈️','Rideshare to LAX ($48)'],['E (LAX jet pad)','Fly a fighter jet ($8,500)'],['In the jet','W/S throttle · Space afterburner · mouse steers · click cannon · right click / Q missile · E nuke · F eject'],['Space (falling)','Open parachute · flare before landing'],['M → 🏆','Leaderboard'],['M → ✈️ Jet panel','Summon a RAPTOR or a fast STRIKER'],['T / B (winston)','Zeus: thunderbolt / fly'],['F (winston)','Ride the Cloud of Olympus'],['E (in prison)','Steal a keycard · open the gate · dig · pull the grate'],['M → 🚁','Buy / spawn helicopter ($20,000)'],['F (near heli)','Fly it / ask for a ride'],['Space / Shift','Heli up / down'],['Y / U','Accept / decline requests'],['M → 🤝','Alliances (no friendly fire)'],['M → 🎉','Races · alien invasion · golden tacos · trophies'],['B (blue flag, in a car)','Start a street race'],['B (with the jetpack)','Fly / land']];
+,['J / N','Join / skip a bank heist'],['M → ✈️','Rideshare to LAX ($48)'],['E (LAX jet pad)','Fly a fighter jet ($8,500)'],['In the jet','W/S throttle · Space afterburner · mouse steers · click cannon · right click / Q missile · E nuke · F eject'],['Space (falling)','Open parachute · put it away to fall faster · flare before landing'],['M → 🏆','Leaderboard'],['M → ✈️ Jet panel','Summon a RAPTOR or a fast STRIKER'],['T / B (winston)','Zeus: thunderbolt / fly'],['F (winston)','Ride the Cloud of Olympus'],['E (in prison)','Steal a keycard · open the gate · dig · pull the grate'],['M → 🚁','Buy / spawn helicopter ($20,000)'],['F (near heli)','Fly it / ask for a ride'],['Space / Shift','Heli up / down'],['Y / U','Accept / decline requests'],['M → 🤝','Alliances (no friendly fire)'],['M → 🎉','Races · alien invasion · golden tacos · trophies'],['B (blue flag, in a car)','Start a street race'],['B (with the jetpack)','Fly / land']];
 const keyHTML=CONTROLS.map(([k,d])=>`<div><b>${k}</b>${d}</div>`).join('')
 ;
 document.querySelector('#menuKeys').innerHTML=keyHTML;
@@ -5225,7 +5225,7 @@ function updateHUD(vF){
   if(CJ&&CJ.phase==='hold'){ const k=Math.min(1,(performance.now()-CJ.t0)/1000/CJ_HOLD); hint=`✋ Hold F…  ${'█'.repeat(Math.round(k*10))}${'░'.repeat(10-Math.round(k*10))}`; }
   if(JET.inside&&!JET.grounded&&JET.alt<160&&JET.fwd.y<0) hint=`🛬 LANDING  ${Math.round(JET.speed*3.6)} km/h ${JET.speed<90?'✅':'— slow below 320 (S at idle = speed brake)'} · sink ${Math.max(0,Math.round(-(JET.fwd.y*JET.speed)))} m/s ${-(JET.fwd.y*JET.speed)<10?'✅':'— too steep'} · ${Math.abs(JET.roll)<.5?'wings level ✅':'level the wings!'}`; else
   if(JET.inside) hint=JET.grounded?(JET.speed<1?'✈️ W = throttle up · steer with the mouse · F = get out':JET.speed<42?'✈️ Faster… lift off at 150 km/h':'✈️ Move the mouse UP to take off!'):'';
-  if(PARA.on) hint=PARA.open?`🪂 Steer with ${MOB.on?'the stick':'WASD'} · ${MOB.on?'JUMP':'Space'} just before landing to flare · ${Math.round(player.obj.position.y-groundY(player.obj.position.x,player.obj.position.z))} m`:`🪂 FREEFALL ${Math.round(-PARA.vel.y*3.6)} km/h · ${Math.round(player.obj.position.y-groundY(player.obj.position.x,player.obj.position.z))} m — ${MOB.on?'JUMP':'Space'} = open parachute`;
+  if(PARA.on) hint=PARA.open?`🪂 Steer with ${MOB.on?'the stick':'WASD'} · ${MOB.on?'JUMP':'Space'} ${canCloseChute()?'= put it away and fall faster':'just before landing to flare'} · ${Math.round(player.obj.position.y-groundY(player.obj.position.x,player.obj.position.z))} m`:`🪂 FREEFALL ${Math.round(-PARA.vel.y*3.6)} km/h · ${Math.round(player.obj.position.y-groundY(player.obj.position.x,player.obj.position.z))} m — ${MOB.on?'JUMP':'Space'} = open parachute`;
   if(inBR()) hint=brHint()||hint;
   else if(!hint||(v&&v.burn<=0)) hint=funHint()||hint;
   { const j=jailHint(); if(j) hint=j; }
@@ -5380,7 +5380,7 @@ function updateMobileUI(){
   const set=(id,txt)=>{ if(B[id]._t!==txt){ B[id].innerHTML=txt; B[id]._t=txt; } };
   set('use',JET.inside?'☢️<small>NUKE</small>':v?'HORN':'USE');
   set('car',JET.inside||PH.inside?'EXIT':v?'EXIT':'CAR');
-  set('jump',ZEUS.fly?'UP':PARA.on?(PARA.open?'FLARE':'🪂<small>OPEN</small>'):PH.inside?'UP':JET.inside?'BOOST':v?'BRAKE':'JUMP');
+  set('jump',ZEUS.fly?'UP':PARA.on?(PARA.open?(canCloseChute()?'🪂<small>CLOSE</small>':'FLARE'):'🪂<small>OPEN</small>'):PH.inside?'UP':JET.inside?'BOOST':v?'BRAKE':'JUMP');
   set('run',PH.inside?'DOWN':'RUN');
   set('q',JET.inside?'🚀<small>MISSILE</small>':'COVER');
   set('fire',JET.inside||PH.inside?'FIRE':v?'FIRE':'FIRE');
@@ -7018,7 +7018,7 @@ function makeCanopy(){
 }
 function startPara(open){
   if(!PARA.canopy){ PARA.canopy=makeCanopy(); scene.add(PARA.canopy); }
-  PARA.on=true; PARA.open=!!open; PARA.t=0; PARA.canopy.visible=PARA.open; PARA.canopy.scale.setScalar(PARA.open?.85:.05);
+  PARA.on=true; PARA.open=!!open; PARA.cut=false; PARA.latch=!!keys.Space; PARA.t=0; PARA.canopy.visible=PARA.open; PARA.canopy.scale.setScalar(PARA.open?.85:.05);
   if(!PARA.vel) PARA.vel=new THREE.Vector3();
   PARA.vel.copy(player.vel);
 }
@@ -7030,17 +7030,24 @@ function remoteSky(P,d,dt){
   if(d.pa===2&&!P.canopy){ P.canopy=makeCanopy(); P.canopy.position.y=6.2; h.group.add(P.canopy); }
   if(P.canopy) P.canopy.visible=d.pa===2;
 }
-function openChute(){ if(!PARA.on||PARA.open) return; PARA.open=true; PARA.t=0; PARA.canopy.visible=true; sfxNoise(.35,.5,700); toast('🪂 Parachute open — WASD to steer · Space to flare before landing','#7ef0a0'); }
+function openChute(){ if(!PARA.on||PARA.open) return; PARA.open=PARA.latch=true; PARA.t=0; PARA.canopy.visible=true; sfxNoise(.35,.5,700);
+  if(!PARA.cut) toast(`🪂 Parachute open — ${MOB.on?'JUMP':'Space'} = fall faster`,'#7ef0a0'); }
+// put it away in mid-air to fall fast again; it opens by itself one last time just before the ground
+function closeChute(){ PARA.open=false; PARA.cut=PARA.latch=true; PARA.t=0; PARA.canopy.visible=false; sfxNoise(.25,.4,1100); }
+const chuteAlt=()=>{ const o=player.obj.position, g=groundY(o.x,o.z); return o.y-(inBR()?Math.max(g,roofAt(o.x,o.z)):g); };   // height above whatever is below you
+const chuteAuto=()=>PARA.cut?(inBR()?30:45):inBR()?75:120;                                          // it opens by itself below this height
+const canCloseChute=()=>PARA.on&&PARA.open&&PARA.t>.3&&chuteAlt()>(inBR()?38:55);
 function updatePara(dt){
   const o=player.obj.position, gy=groundY(o.x,o.z), V=PARA.vel, alt=o.y-gy, br=inBR();
   const fw=(keys.KeyW?1:0)-(keys.KeyS?1:0), st=(keys.KeyD?1:0)-(keys.KeyA?1:0), sy=Math.sin(camYaw), cy=Math.cos(camYaw);
-  PARA.t+=dt;
+  PARA.t+=dt; if(!keys.Space) PARA.latch=false; const press=keys.Space&&!PARA.latch;             // one press does one thing
+  if(press&&canCloseChute()) closeChute();
   if(!PARA.open){
     // freefall: ~9.81 m/s² down to a terminal speed of ~55 m/s; you can track a little sideways
     if(br){ const k=Math.min(1,dt*1.6), dive=fw>0&&camPitch>.5, vy=dive?-62:-36, h=dive?12:26; V.y+=(vy-V.y)*Math.min(1,dt*.9); V.x+=((sy*fw-cy*st)*h-V.x)*k; V.z+=((cy*fw+sy*st)*h-V.z)*k; }
     else{ V.y=Math.max(-55,V.y-9.81*dt); V.x+=((sy*fw-cy*st)*6-V.x)*dt*.6; V.z+=((cy*fw+sy*st)*6-V.z)*dt*.6; }
-    if(keys.Space&&!(br&&(PARA.t<1||alt>260))) openChute();
-    if((br?o.y-Math.max(gy,roofAt(o.x,o.z))<75:alt<120)&&PARA.t>.8) openChute();                     // automatic activation device
+    if(press&&!PARA.latch&&!(br&&(PARA.t<(PARA.cut?.3:1)||alt>260))) openChute();
+    if(chuteAlt()<chuteAuto()&&PARA.t>(PARA.cut?.3:.8)) openChute();                     // automatic activation device
   } else {
     const k=Math.min(1,PARA.t/1.2); PARA.canopy.scale.setScalar(.15+.7*k);   // canopy inflates
     const flare=keys.Space&&alt<12;
@@ -9978,7 +9985,7 @@ function brHint(){
   if(cutscene) return '';
   if(BR.st==='d') return BR.spec?`Watching ${BR.spec.d.n}${brFoes().length>1?` · ${K} = next player`:''}`:'The match is over';
   if(!BR.jumped){ const w=BR.st==='p'?BR_JUMP[0]-brTime():0; return w>0?`Get ready… ${Math.ceil(w)}`:`${K} — Jump!`; }
-  if(PARA.on) return PARA.open?`Steer with ${MOB.on?'the stick':'WASD'}`:`${MOB.on?'Stick':'WASD'} to glide · look down and go forward to dive · ${K} opens the parachute low down`;
+  if(PARA.on) return PARA.open?`Steer with ${MOB.on?'the stick':'WASD'}${canCloseChute()?` · ${K} = fall faster`:''}`:`${MOB.on?'Stick':'WASD'} to glide · look down and go forward to dive · ${K} opens the parachute low down`;
   if(BR.st==='p'){ const Z=brRingAt(brTime()), d=Math.hypot(p.x-Z.x,p.z-Z.z)-Z.r; if(d>0) return `🔥 OUTSIDE THE RING — run ${Math.ceil(d)} m to the ${compass(Z.x-p.x,Z.z-p.z)||'middle'}!`; }
   return '';
 }

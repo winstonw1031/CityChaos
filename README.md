@@ -16,7 +16,7 @@ On that site, pressing START first asks how long you want to play (5–30 minute
   - **⛓ Jailbreak** — start locked up in Eastgate Prison (below)
   - **🪂 Sky Drop** — real players only, last one standing wins. No police, street people, traffic or cars
     - A match starts 20 seconds after two or more players are waiting. Until then you can practise alone, and nobody gets hurt
-    - Everyone starts on a platform 420 m up, each at a different place around the ring. **Space** to jump, look down and go forward to dive, **Space** again for the parachute
+    - Everyone starts on a platform 420 m up, each at a different place around the ring. **Space** to jump, look down and go forward to dive, **Space** again for the parachute. Once more puts it away so you fall faster, and you can reopen it; it always opens by itself just above the ground (v9.1)
     - You land with your fists. Guns, ammo, shields, health and grenades lie on the sidewalks under light beams; walk over them to pick them up
     - The ring closes in over about five minutes and hurts anyone outside it. When you're out, you watch the players who are left
     - $250 for each player you take out and $2,500 for winning. Your own guns are put away during a match and come back afterwards
@@ -53,7 +53,7 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 - **Everyone online, always** (ages 13+ on citychaos.shifu.studio) — no account needed: press START and you join the shared world as a guest. See and fight every other real player; kills pay $250
 - **Helicopters**: buy one for $20,000 in the M menu, fly it (Space/Shift up/down) with a nose gun; other players press F to request a ride, and riders get a rocket launcher
 - **Mobile (phones & iPads)**: after loading, pick 💻 COMPUTER or 📱 MOBILE. Mobile gives you a thumb-stick on the left (walk, drive, fly — push it all the way to run), drag anywhere to look, and buttons for FIRE (drag it to aim while shooting), AIM, JUMP, USE, CAR, RELOAD, RUN, WEAPON and COVER; ☰ opens the menu and the gun shop. Buttons change with what you're doing (HORN/BRAKE in a car, UP/DOWN in the helicopter, NUKE/MISSILE/BOOST in the jet)
-- **Skydiving & landing**: jump out of a helicopter high up or eject from the jet (F) to freefall — Space / JUMP opens a steerable parachute (it opens by itself near the ground), and Space just before touching down flares for a soft landing. Jets can land on any runway: come in slow (under ~320 km/h), with a gentle descent and wings level — an on-screen landing guide helps, the jet levels itself out on final approach, and S at idle throttle is the speed brake / wheel brakes
+- **Skydiving & landing**: jump out of a helicopter high up or eject from the jet (F) to freefall — Space / JUMP opens a steerable parachute (it opens by itself near the ground), Space again puts it away so you fall faster, and Space just before touching down flares for a soft landing. Jets can land on any runway: come in slow (under ~320 km/h), with a gentle descent and wings level — an on-screen landing guide helps, the jet levels itself out on final approach, and S at idle throttle is the speed brake / wheel brakes
 - **Wanted levels 6–10★**: 6★ army tanks shell you and two enemy fighter jets make strafing runs with cannons and homing missiles (break line of sight to dodge them, shoot them down for $3,000). At 7★, 22 police helicopters swarm you with machine guns and rockets (each one shot down pays $400 and another takes its place; hide under cover — they need a clear shot). From 7★ it's also a boss ladder — crimes can only take you up to 7★, where GRANITE (a living-stone brawler who leaps across the city) hunts you. Beat him to unlock 8★ and VOLT (a flying hero who throws lightning); beat Volt for 9★ and AURORA (heat-vision, rams aircraft); beat Aurora for 10★ and WINSTON, a 60-metre giant whose footsteps crush cars. Beat Winston and the city gives up the chase. Each boss has a health bar and pays cash; jet missiles lock onto them; an original heroic score plays from 7★
 - **🏆 Leaderboard** (M menu): richest players, most kills and most heists — signed-up accounts only, money checked against the cloud save so it can't be faked
 - **LAX airport** southwest of downtown, laid out like the real one: 4 runways (6L/24R, 6R/24L, 7L/25R, 7R/25L), Terminals 1–8 around the horseshoe, Tom Bradley International, the Theme Building, the control tower, the glowing Gateway pylons and the LAX letters on Century Blvd, parked airliners and planes taking off. Drive there down Sepulveda/Century Blvd or take a $48 rideshare from the M menu
@@ -116,7 +116,7 @@ The same list is on the start menu and in the help panel (Esc).
 | Space / Shift | Helicopter up / down |
 | Y / U | Accept / decline ride & alliance requests |
 | **In a jet** | W/S throttle · Space afterburner · mouse steer · A/D roll · click cannon · right click / Q missile · **E nuke** · F eject |
-| Space (Sky Drop) | Jump off the platform · open the parachute · next player while watching |
+| Space (Sky Drop) | Jump off the platform · open the parachute · put it away again · next player while watching |
 | E (in prison) | Steal a keycard · open the gate · dig · pull the grate |
 | F (winston) | Ride the Cloud of Olympus |
 | Esc / P | Help panel (frees the mouse) — press again to go back |
