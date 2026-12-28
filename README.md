@@ -11,10 +11,20 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 **Content:** violence — guns, fighting, blood, robbing banks, stealing cars and fighting the police — and online play in a shared world with other real players (there is no chat). Recommended for ages 13+.
 
 ## Features
+- **🤝 Allies in every mode, and allies who become gods (v10.0)**
+  - **Make an ally**: stand next to another player and press **L** (USE on a phone), or pick them under *Alliances* in the **M** menu. They say yes with **Y**. Allies can't hurt each other, and an alliance counts in all three modes until one of you ends it
+  - **Sky Drop teams**: allies who start a match together are a team, see each other's name and a green dot, and win together ($2,500 each, also if you were taken out before your team won). Teams are fixed when a match starts. If everybody in a match is allied, that match is everyone for themselves
+  - **Ride with Zeus** (Open City and Jailbreak): up to five allies can stand on the Cloud of Olympus. Walk up to it and press **F**, or Winston picks *Call my allies onto the cloud* in the M menu and you press **Y**; this even gets you out of prison. The cloud takes you along to Mount Olympus and home again. **F** steps off
+  - **Servants of Olympus**: eight computer-controlled servants greet you, and give you ambrosia with **E**: full health, full armor and your power ready again
+  - **Become a god**: walk up to an altar in the temple and press **E**, or use the M menu up there. Each god can be only one player at a time in each mode. A god has **1,000,000 health** (not infinite, like Zeus) and heals quickly
+    - 🔱 Poseidon: tidal wave · 🦉 Athena: golden shield over you and allies beside you · ☀️ Apollo: sunbeam (hold) · 🏹 Artemis: five homing arrows · 👟 Hermes: super speed, flying (B) and a dash · 🔨 Hephaestus: falling fire hammer · 💖 Aphrodite: the police forget you, allies are healed · 🌾 Demeter: vines that hold enemies · 🗡️ Ares: spears and the war-bike · 💀 Hades: skeleton soldiers
+    - Use the power with **T**, or attack with the fists slot (FIRE or the round button on a phone). In Open City, Ares and Hades stay reserved for Will and needycinema; in Jailbreak they are free
+    - You stay a god in the city too, until you go back to the lobby, log out, or your alliance with Zeus ends. You can go back up by yourself and switch to another free god
+  - **Titan fights together**: when Zeus lights the Sacred Flame, allies up there see the Titan and can help beat it
 - **🎮 The lobby: one city, three games (v9.0)** — press START (logged in or as a guest) and pick a mode. Each card shows how many people are playing it, and you only meet players who picked the same one. *Back to the lobby* is in the Esc panel and the M menu. Your cash, guns and cars are shared by all three
   - **🌆 Open City** — the GTA-style game: start downtown and do whatever you like
   - **⛓ Jailbreak** — start locked up in Eastgate Prison (below)
-  - **🪂 Sky Drop** — real players only, last one standing wins. No police, street people, traffic or cars
+  - **🪂 Sky Drop** — real players only, the last one (or the last team of allies) standing wins. No police, street people, traffic or cars
     - A match starts 20 seconds after two or more players are waiting. Until then you can practise alone, and nobody gets hurt
     - Everyone starts on a platform 420 m up, each at a different place around the ring. **Space** to jump, look down and go forward to dive, **Space** again for the parachute. Once more puts it away so you fall faster, and you can reopen it; it always opens by itself just above the ground (v9.1)
     - You land with your fists. Guns, ammo, shields, health and grenades lie on the sidewalks under light beams; walk over them to pick them up
@@ -27,7 +37,7 @@ On that site, pressing START first asks how long you want to play (5–30 minute
   - Escaping gives you your weapons back, $500, two wanted stars and a getaway car by the prison road. Then the whole city is yours: heists, races, shops, jets and quests
   - **Busted or wasted = back to prison.** Players are always criminals; every police officer and guard is computer-controlled
 - **☁️ The Cloud of Olympus (winston account only)** — Winston is Zeus, in all three modes: infinite health, never locked up or arrested. In Jailbreak he starts outside the prison gate next to his cloud. **F** to ride, WASD to fly, Space / Shift up and down, B = boost, click = lightning. It can't be broken, rises over buildings, and other players see him standing on it. Bring it anywhere from the M menu
-- **🏛 Mount Olympus (v9.3, winston account only)** — a secret city above the clouds, in Open City and Jailbreak. Winston sees a golden ring of cloud 330 m over downtown (gold dot on the radar): fly into it, or use the first lines of the **M** menu. Nobody else sees the ring or the menu lines
+- **🏛 Mount Olympus (v9.3; Winston, and since v10.0 the allies he brings)** — a secret city above the clouds, in Open City and Jailbreak. Winston sees a golden ring of cloud 330 m over downtown (gold dot on the radar): fly into it, or use the first lines of the **M** menu. Nobody else sees the ring or the menu lines, except allies who became gods up there
   - Press **E** at the Sacred Flame to face three Titans, one after the other: the **Cyclops** (hit the eye), the **Hydra** (knock out all five heads before they wake up) and **Cronus** (smash the crystals that feed his shield). Winston can't be hurt, but if the flame goes out he has to try again
   - Powers up there: **T** thunderbolt, **G** storm, **Q** aegis (a shield over the flame), **B** fly. On a phone, RELOAD becomes STORM and COVER becomes AEGIS
   - Each Titan's statue turns to gold when he beats it, and it is saved with his account. After all three, the storm works in the city too
@@ -74,7 +84,7 @@ On that site, pressing START first asks how long you want to play (5–30 minute
   - *Police*: cops who see you run a red light or speed (130+ km/h) come after you; firing from a fighter jet triggers a 4-star response; you can't be arrested while flying; busted = a fine ($1,000 per star), the gun you were holding is confiscated; wasted = a medical bill (in Jailbreak, both put you back in prison)
   - *Money*: guns, ammo and cars at roughly real US prices
   - *Traffic & people*: cars stop at red lights and yellow lights they can stop for; pedestrians wait at the curb for the walk signal; people and cars no longer appear out of nowhere in front of you
-- **Alliances** (M menu): allies can't hurt each other
+- **Alliances** (**L** next to a player, or M menu): allies can't hurt each other, in any mode
 - **Other real players show as blue dots** on the map (allies green) with blue name tags
 - **Living streets**: 84 pedestrians who chat in pairs, take phone calls, sit on benches, wait at bus stops and go shopping; **witnesses** who see a crime call 911
 - **Smarter police**: they only know where you are when they see you — flashing stars and a search circle on the map; escape the circle unseen to lose them; roadblocks at 3+ stars, flanking police cars, a police helicopter that searches with a spotlight
