@@ -6,11 +6,35 @@ A GTA-style open-world browser game set in downtown Los Angeles, built with thre
 **Online: https://citychaos.shifu.studio** — always the newest version of this repo (it updates about two minutes after a push to `main`).
 On that site, pressing START first asks how long you want to play (5–30 minutes, 15 by default; each account can play up to 30 minutes a day), and the first visit asks your age: players under 13 play offline only, without an account.
 
-**Offline copy:** download `city-chaos.html` and open it in Chrome or Edge (internet is still needed — it loads three.js and the character models when it starts). A file on its own has no `people/` folder next to it, and browsers don't let a local file load other files anyway, so it uses the simpler built-in people instead of the realistic street people.
+**Offline copy:** download `city-chaos.html` and open it in Chrome or Edge (internet is still needed — it loads three.js and the character models when it starts). A file on its own has no `people/` folder next to it, and browsers don't let a local file load other files anyway, so it uses the simpler built-in people instead of the realistic street people, drawn textures instead of the photo ones, and a lobby without pictures. To get everything offline, download the whole repo and serve the folder with any small web server.
 
 **Content:** violence — guns, fighting, blood, robbing banks, stealing cars and fighting the police — and online play in a shared world with other real players (there is no chat). Recommended for ages 13+.
 
 ## Features
+- **🎮 The lobby: one city, three games (v9.0)** — press START (logged in or as a guest) and pick a mode. Each card shows how many people are playing it, and you only meet players who picked the same one. *Back to the lobby* is in the Esc panel and the M menu. Your cash, guns and cars are shared by all three
+  - **🌆 Open City** — the GTA-style game: start downtown and do whatever you like
+  - **⛓ Jailbreak** — start locked up in Eastgate Prison (below)
+  - **🪂 Sky Drop** — real players only, last one standing wins. No police, street people, traffic or cars
+    - A match starts 20 seconds after two or more players are waiting. Until then you can practise alone, and nobody gets hurt
+    - Everyone starts on a platform 420 m up, each at a different place around the ring. **Space** to jump, look down and go forward to dive, **Space** again for the parachute
+    - You land with your fists. Guns, ammo, shields, health and grenades lie on the sidewalks under light beams; walk over them to pick them up
+    - The ring closes in over about five minutes and hurts anyone outside it. When you're out, you watch the players who are left
+    - $250 for each player you take out and $2,500 for winning. Your own guns are put away during a match and come back afterwards
+    - Everyone is equal: nobody has god powers here, Winston included (`ZEUS_IN_SKYDROP` in the code switches his back on)
+- **⛓ Jailbreak (v8.0, its own mode since v9.0)** — everyone starts locked up in **Eastgate Prison**, at the end of Prison Road east of the city, in an orange jumpsuit and without weapons
+  - **Three ways out** (green dots on the map): steal a **keycard** from behind a guard (or knock one out) and open the main gate; pull up the **sewer grate** in the last cell; or **dig a tunnel** by the south wall. Tap **E** for all of them
+  - Guards who see you digging, or catch you stealing, chase you; if they reach you it's back to your cell. Hold still out of sight, or sneak with Ctrl
+  - Escaping gives you your weapons back, $500, two wanted stars and a getaway car by the prison road. Then the whole city is yours: heists, races, shops, jets and quests
+  - **Busted or wasted = back to prison.** Players are always criminals; every police officer and guard is computer-controlled
+- **☁️ The Cloud of Olympus (winston account only)** — Winston is Zeus, in Open City and Jailbreak: infinite health, never locked up or arrested. In Jailbreak he starts outside the prison gate next to his cloud. **F** to ride, WASD to fly, Space / Shift up and down, B = boost, click = lightning. It can't be broken, rises over buildings, and other players see him standing on it. Bring it anywhere from the M menu
+- **🌆 The real-life update (v7.0)** — a new look for the whole city, and a city that behaves more like one
+  - **Real materials**: photographed building fronts, asphalt, concrete, grass, bark and leaves; shop windows with goods inside; worn road paint, cracks, repairs and manhole covers; puddles that reflect the city after rain
+  - **Real light**: the sky lights the streets and shows up in glass, puddles and car paint; soft shadows where things touch the ground; lit offices, street lights and headlight beams at night
+  - **New cars**: every model has a rounded body, wheel arches, door and hood seams, real headlights, alloy wheels and glossy paint
+  - **Real driving**: tyres only grip so hard, so brake before a corner; cars take time to speed up and stop, coast when you let go and lean on their springs
+  - **Real traffic and people**: drivers brake smoothly, take corners in a curve, pull away at their own pace and honk when they're stuck; people keep their own line on the sidewalk and step aside for each other
+  - **Sound of the city**: distant traffic, wind, tyres, passing cars, footsteps, birds by day and crickets at night
+  - **Graphics setting** (M menu): Auto, High, Medium or Low. Auto turns itself down if the game runs slowly; phones start on Low
 - **🎉 Races, aliens, tacos and an ending (v6.0)** — all under the first line of the **M** menu
   - **🏁 Street races**: Downtown Dash ($2,000), Wilshire Grand Prix ($3,000) and Freeway 480 ($4,000) against Rosa, Dex and Milo. Drive to a blue flag and press **B** (or start one from the M menu — you get a loaner car). Your best times are saved
   - **🚗 10 stunt ramps** (orange on the radar): jump them for cash; the longer the jump, the more it pays
@@ -35,14 +59,14 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 - **LAX airport** southwest of downtown, laid out like the real one: 4 runways (6L/24R, 6R/24L, 7L/25R, 7R/25L), Terminals 1–8 around the horseshoe, Tom Bradley International, the Theme Building, the control tower, the glowing Gateway pylons and the LAX letters on Century Blvd, parked airliners and planes taking off. Drive there down Sepulveda/Century Blvd or take a $48 rideshare from the M menu
 - **✈️ Jet panel** (M menu, or E at the LAX jet pad): summon a **RAPTOR** (balanced) or a **STRIKER** (60% faster, red, but its cannon and missiles do much less damage). At the hangar it starts on the runway; anywhere else it arrives in the sky and you take over at 180 m
 - **⚡ Zeus (winston account only)** — looks like Zeus (curly white beard and swept-back hair like a marble statue, golden laurel wreath, white robes and a cloak hanging in folds with a Greek-key hem, a sash, gold clasps, belt and bracers, and a glowing, crackling thunderbolt in hand; other online players see it too) and has his powers: B = fly anywhere (WASD where you look, Space up, Ctrl down, Shift = fast), T = throw a thunderbolt — lightning from your hand and the sky at whatever you aim at, and it kills anything it hits (infinite damage)
-- **💀 Hades, god of the underworld (needycinema account only)** — can't be hurt; black robes and a cloak with glowing purple trim, a spiked iron crown with soul-gems, a long dark beard, and a wand with a glowing purple orb (other online players see the look). His attack (the fists slot, 🪄 WAND) raises a 5.5-metre skeleton soldier of the underworld from a portal in the ground — black bronze armour, a purple-crested helmet, burning eyes, a glowing sword and a sigil shield. Up to 6 at a time (a 7th makes the oldest crumble). They follow Hades, can't be hurt, and kill anything they hit: cops, SWAT, tanks and bosses with the sword; jets and helicopters with thrown soul-fire javelins.
+- **💀 Hades, god of the underworld (needycinema account only, Open City only)** — can't be hurt; black robes and a cloak with glowing purple trim, a spiked iron crown with soul-gems, a long dark beard, and a wand with a glowing purple orb (other online players see the look). His attack (the fists slot, 🪄 WAND) raises a 5.5-metre skeleton soldier of the underworld from a portal in the ground — black bronze armour, a purple-crested helmet, burning eyes, a glowing sword and a sigil shield. Up to 6 at a time (a 7th makes the oldest crumble). They follow Hades, can't be hurt, and kill anything they hit: cops, SWAT, tanks and bosses with the sword; jets and helicopters with thrown soul-fire javelins.
 - **⚡ OLYMPUS — Winston's own jet**: Winston's jet panel has only one plane, OLYMPUS, a polished-gold fighter that is indestructible (it bounces off buildings and the ground), with unlimited missiles and unlimited nukes (E, a 3-second re-arm between drops). Other accounts can't summon it; their panel still has RAPTOR and STRIKER.
-- **🔱 Ares, god of war (Will account only)** — a bronze Corinthian helmet with a red horsehair crest, bronze armour, a red cape, a leather war-skirt, greaves, a round shield and a spear on his back (other online players see it too). He has **infinite health** (nothing can hurt him) and his attack (the fists slot) **throws spears that do 5,000 damage** — they arc through the air and stick in walls and the ground. His other weapons and his money work normally.
+- **🔱 Ares, god of war (Will account only, Open City only)** — a bronze Corinthian helmet with a red horsehair crest, bronze armour, a red cape, a leather war-skirt, greaves, a round shield and a spear on his back (other online players see it too). He has **infinite health** (nothing can hurt him) and his attack (the fists slot) **throws spears that do 5,000 damage** — they arc through the air and stick in walls and the ground. His other weapons and his money work normally.
   - **🏍️ Ares' war-bike**: from the M menu Ares summons a red-and-bronze motorcycle with twin rocket boosters and missile pods. He rides it on the road (W/S, A/D or the mouse to steer, B = turbo up to ~340 km/h), SPACE fires the rockets to take off and fly, SHIFT brings it down, click fires homing missiles (unlimited) and F gets off. On a phone, hold the TURBO button. Other online players see him riding it. It can't be broken — it bounces off walls and shrugs off missiles.
 - **Fighter jets** (modeled on the F-22 Raptor at real size — diamond wings, canted twin tails, gold canopy, panel lines and two-tone grey paint; ailerons, flaperons, stabilators, rudders and thrust-vectoring nozzles move as you fly, the landing gear retracts, afterburner shock diamonds, wingtip vapour in hard turns, contrails up high, navigation lights and strobe): step on the green ring at the LAX Jet Hangar and press E ($8,500 per flight for fuel, maintenance and missiles). W/S throttle, Space afterburner, the mouse steers, pull up past 150 km/h to take off; left click = cannon, right click or Q = homing missiles (lock on to police helicopters, cop cars, SWAT and other players), E = drop a nuke (destroys everything within 150 m — including you if you're too close; 30 s to re-arm), F = eject with a parachute. Other online players see your jet and can shoot it down
 - **Real-world logic**:
   - *Physics*: real gravity (9.81 m/s²) and a ~1 m jump; falls over ~3 m hurt and big falls can kill; hard crashes injure the driver; bullets lose damage at long range; police can barely hit a fast jet in the air
-  - *Police*: cops who see you run a red light or speed (130+ km/h) come after you; firing from a fighter jet triggers a 4-star response; you can't be arrested while flying; busted = bail ($1,000 per star) and the gun you were holding is confiscated; wasted = a hospital bill
+  - *Police*: cops who see you run a red light or speed (130+ km/h) come after you; firing from a fighter jet triggers a 4-star response; you can't be arrested while flying; busted = a fine ($1,000 per star), the gun you were holding is confiscated; wasted = a medical bill (in Jailbreak, both put you back in prison)
   - *Money*: guns, ammo and cars at roughly real US prices
   - *Traffic & people*: cars stop at red lights and yellow lights they can stop for; pedestrians wait at the curb for the walk signal; people and cars no longer appear out of nowhere in front of you
 - **Alliances** (M menu): allies can't hurt each other
@@ -92,13 +116,16 @@ The same list is on the start menu and in the help panel (Esc).
 | Space / Shift | Helicopter up / down |
 | Y / U | Accept / decline ride & alliance requests |
 | **In a jet** | W/S throttle · Space afterburner · mouse steer · A/D roll · click cannon · right click / Q missile · **E nuke** · F eject |
-| Click (needycinema) | Hades: the wand raises a soldier of the underworld |
+| Space (Sky Drop) | Jump off the platform · open the parachute · next player while watching |
+| E (in prison) | Steal a keycard · open the gate · dig · pull the grate |
+| F (winston) | Ride the Cloud of Olympus |
 | Esc / P | Help panel (frees the mouse) — press again to go back |
 
 ## Credits
 - Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0
 - Characters and animations: three.js examples (Mixamo, Ready Player Me)
 - Street people: [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) (MIT, see `people/LICENSE-Rocketbox.txt`), converted to GLB with their own idle, talking and phone motion capture
+- Photo textures: [ambientCG](https://ambientcg.com) (public domain, CC0 — see `textures/CREDITS.txt`)
 - Online play: Firebase (accounts, live world, saves) + PeerJS fallback
 
 `database.rules.json` holds the Firebase security rules (players can only change their own save).
