@@ -96,11 +96,11 @@ border-radius:14px;padding:22px 26px;text-align:left}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">OPEN WORLD CITY GAME · <span style="color:#ffd23f">v7.0 · THE REAL-LIFE UPDATE</span></div>
+  <div class="sub">PRISON ESCAPE CITY GAME · <span style="color:#ffd23f">v8.0 · JAILBREAK MODE</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div id="askdev" style="margin:4px 0 6px;font:bold 15px Arial;letter-spacing:2px;color:#ffffffcc;display:none">ARE YOU ON A COMPUTER OR A PHONE / iPAD?</div>
   <div style="margin:4px 0 18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="start">START GAME</button><button id="startMobile" style="display:none">📱 MOBILE</button></div>
-  <div class="sub" style="font-size:13px;margin-top:-6px">Earn cash, buy guns, run quests at the yellow beams, race, jump the ramps, hunt golden tacos — and stop the alien invasion.</div>
+  <div class="sub" style="font-size:13px;margin-top:-6px">You start in prison. Steal a keycard, crawl through the sewer or dig a tunnel — then rob banks, race and stay ahead of the police.</div>
   <div class="keys" id="menuKeys"></div>
 </div>
 
@@ -176,7 +176,7 @@ const CONTROLS=[
   ['Caps Lock','Special ability (slow-mo)'],['Z (hold)','Expand radar'],
   ['M','Interaction menu · gun shop'],['H','Headlights'],
   ['X','Duck (in car)'],['Esc / P','Help panel (frees the mouse) — press again to go back']
-,['J / N','Join / skip a bank heist'],['M → ✈️','Rideshare to LAX ($48)'],['E (LAX jet pad)','Fly a fighter jet ($8,500)'],['In the jet','W/S throttle · Space afterburner · mouse steers · click cannon · right click / Q missile · E nuke · F eject'],['Space (falling)','Open parachute · flare before landing'],['M → 🏆','Leaderboard'],['M → ✈️ Jet panel','Summon a RAPTOR or a fast STRIKER'],['T / B (winston)','Zeus: thunderbolt / fly'],['Click (needycinema)','Hades: wand raises a soldier of the underworld'],['M → 🚁','Buy / spawn helicopter ($20,000)'],['F (near heli)','Fly it / ask for a ride'],['Space / Shift','Heli up / down'],['Y / U','Accept / decline requests'],['M → 🤝','Alliances (no friendly fire)'],['M → 🎉','Races · alien invasion · golden tacos · trophies'],['B (blue flag, in a car)','Start a street race'],['B (with the jetpack)','Fly / land']];
+,['J / N','Join / skip a bank heist'],['M → ✈️','Rideshare to LAX ($48)'],['E (LAX jet pad)','Fly a fighter jet ($8,500)'],['In the jet','W/S throttle · Space afterburner · mouse steers · click cannon · right click / Q missile · E nuke · F eject'],['Space (falling)','Open parachute · flare before landing'],['M → 🏆','Leaderboard'],['M → ✈️ Jet panel','Summon a RAPTOR or a fast STRIKER'],['T / B (winston)','Zeus: thunderbolt / fly'],['F (winston)','Ride the Cloud of Olympus'],['E (in prison)','Steal a keycard · open the gate · dig · pull the grate'],['M → 🚁','Buy / spawn helicopter ($20,000)'],['F (near heli)','Fly it / ask for a ride'],['Space / Shift','Heli up / down'],['Y / U','Accept / decline requests'],['M → 🤝','Alliances (no friendly fire)'],['M → 🎉','Races · alien invasion · golden tacos · trophies'],['B (blue flag, in a car)','Start a street race'],['B (with the jetpack)','Fly / land']];
 const keyHTML=CONTROLS.map(([k,d])=>`<div><b>${k}</b>${d}</div>`).join('')
 ;
 document.querySelector('#menuKeys').innerHTML=keyHTML;
@@ -1230,6 +1230,7 @@ buildStreetSigns();
 function streetAt(x,z){
   if(typeof AX!=='undefined'&&inAirport(x,z)){ const lx=x-AX, lz=z-AZ; return {street:Math.abs(lz)>200?'Runway '+(lz<0?(lz<-275?'6L/24R':'6R/24L'):(lz>275?'7R/25L':'7L/25R')):Math.abs(lz)<100&&lx>-80?'World Way':'Airfield',dist:'LAX · Los Angeles International Airport',lm:Math.hypot(lx-118,lz)<40?'Theme Building':Math.hypot(lx+330,lz-186)<30?'LAX Jet Hangar':null}; }
   if(typeof AX!=='undefined'&&x<-400&&z>590) return {street:z>1070&&z<1090?'Century Blvd':'Sepulveda Blvd',dist:'Westchester',lm:null};
+  if(x>590&&Math.abs(z-JAIL.z)<90) return {street:x>JAIL.x-95?'Prison yard':'Prison Road',dist:'Eastgate',lm:x>JAIL.x-95?'Eastgate Prison':null};
   const i=clamp(Math.round(x/BLOCK),-NH,NH), j=clamp(Math.round(z/BLOCK),-NH,NH);
   const bx=Math.floor((x+HALF)/BLOCK), bz=Math.floor((z+HALF)/BLOCK);
   const outside=bx<0||bx>NB-1||bz<0||bz>NB-1;
@@ -2609,6 +2610,9 @@ const keys={};
 const isPaused=()=>menuPaused||shopOpen;
 
 function focusPos(){ if(interior) return interior.outside; return player.vehicle?player.vehicle.pos:player.obj.position; }
+// jailbreak: 'none' until you press START, then 'in' (a prisoner) or 'free'. The prison itself is further down
+const JAIL={state:'none',x:760,z:0,card:false,alarm:0,mash:0,sus:0,spot:null,gun:null,busy:false,car:null,lit:false};
+const jailed=()=>JAIL.state==='in';
 // 1–6★ fill up as usual; from 7★ you only go up a level by beating that level's boss
 const WANTED={maxStars:7};
 const heatCap=()=>WANTED.maxStars*100-1;
@@ -2725,6 +2729,7 @@ let fireCD=0, reloadT=0, aimT=0;
 
 function equip(k){
   if(!inv.owned[k]) return;
+  if(jailed()&&k!=='fists'){ toast('⛓ The guards locked your weapons away — you get them back when you escape','#ffd23f'); return; }
   inv.cur=k; reloadT=0;
   const w=WEAPONS[k];
   gunMesh.visible=!w.melee;
@@ -2780,6 +2785,7 @@ function buy(id){
   renderShop();
 }
 function openShop(){
+  if(needFreedom()) return;
   if(cutscene||!started) return;
   shopOpen=true; firing=false; aiming=false; renderShop(); ui.shop.style.display='grid';
   if(document.pointerLockElement) document.exitPointerLock();
@@ -3016,6 +3022,7 @@ function vehicleKey(){
 function contextKey(){
   if(cutscene) return;
   if(interior){ interiorUse(); return; }
+  if(jailUse()) return;
   if(JET.inside){ dropNuke(); return; }
   if(PARA.on) return;
   if(nearJetPad()){ useJetPad(); return; }
@@ -3049,7 +3056,7 @@ function toggleSpecial(){
 const nades=[], NADE_GEO=new THREE.SphereGeometry(.13,10,8), NADE_MAT=new THREE.MeshStandardMaterial({color:0x3d4a33,roughness:.55,metalness:.3});
 const _nd=new THREE.Vector3();
 function throwGrenade(){
-  if(cutscene) return;
+  if(cutscene||needFreedom()) return;
   if(grenades<=0){ toast('No grenades — buy them at Ammu-Nation (M)','#ffd23f'); sfxBeep(250,.08,.06); return; }
   grenades--; cover=null;
   const m=new THREE.Mesh(NADE_GEO,NADE_MAT), pp=player.obj.position;
@@ -3110,12 +3117,13 @@ function imenuItems(){
   {t:'🏆 Leaderboard',f:()=>{ closeIMenu(); showLeaderboard('cash'); }},
   {t:'Ammu-Nation (gun shop)',f:()=>{ closeIMenu(); openShop(); }},
   {t:`🤝 Alliances${ONLINE.joined?' ('+Object.keys(ONLINE.allies).length+' allies)':''}`,f:()=>{ imenuMode='allies'; imenuIdx=0; drawIMenu(); }},
+  isZeus()?(PH.spawned?{t:'☁️ Put the Cloud of Olympus away',f:()=>{ despawnMyHeli(); closeIMenu(); }}:{t:'☁️ Summon the Cloud of Olympus (flies · lightning · unbreakable)',f:()=>{ spawnMyHeli(); closeIMenu(); }}):
   isAres()?(PH.spawned?{t:'🏍️ Put the war-bike away',f:()=>{ despawnMyHeli(); closeIMenu(); }}:{t:'🏍️ Summon Ares\' war-bike (rocket boosters · missiles · flies · unbreakable)',f:()=>{ spawnMyHeli(); closeIMenu(); }}):
   SAVE.heli?(PH.spawned?{t:'🚁 Put my helicopter away',f:()=>{ despawnMyHeli(); closeIMenu(); }}
                        :{t:PH.downT>0?`🚁 Helicopter repairing (${Math.ceil(PH.downT)} s)`:'🚁 Spawn my helicopter',f:()=>{ if(PH.downT>0) return; spawnMyHeli(); closeIMenu(); }})
            :{t:`🚁 Buy helicopter with gun — $${HELI_PRICE.toLocaleString()}`,f:()=>{ if(cash<HELI_PRICE){ toast(`You need $${HELI_PRICE.toLocaleString()} (you have $${Math.floor(cash).toLocaleString()})`,'#ff7070'); return; }
              cash-=HELI_PRICE; SAVE.heli=true; saveNow(); toast('Helicopter bought! It\'s yours forever','#7ef0a0'); spawnMyHeli(); closeIMenu(); }},
-  {t:'✈️ Rideshare to LAX — $48',f:()=>{ if(interior||player.vehicle||PH.inside||JET.inside){ toast('Get out on foot first','#ffd23f'); return; } if(cash<48){ toast('You need $48','#ff7070'); return; }
+  {t:'✈️ Rideshare to LAX — $48',f:()=>{ if(needFreedom()) return; if(interior||player.vehicle||PH.inside||JET.inside){ toast('Get out on foot first','#ffd23f'); return; } if(cash<48){ toast('You need $48','#ff7070'); return; }
     cash-=48; player.obj.position.set(JET_PAD.x+8,0,JET_PAD.z-4); player.vel.set(0,0,0); camYaw=0; toast('Welcome to LAX! Step on the green ring and press E for a jet','#7ef0a0'); closeIMenu(); }},
   {t:`🚗 My cars (${SAVE.cars.length})`,f:()=>{ imenuMode='cars'; imenuIdx=0; drawIMenu(); }},
   ...(quest?[{t:'Abandon quest: '+quest.def.title,f:()=>{ failQuest('Abandoned'); closeIMenu(); }}]:[]),
@@ -3180,11 +3188,10 @@ async function goOnlineAsGuest(){
 }
 function startGame(){
   goOnlineAsGuest();
-  if(!MOB.on) setTimeout(()=>toast('🚁 Press M → Buy helicopter ($20,000) · fly with F, Space/Shift, click to shoot','#9fd8ff'),6000);
   ui.menu.style.display='none'; ui.hud.style.display='block'; started=true;
   initAudio(); AC?.resume(); applyTouchUI(); if(!MOB.on) requestLock();
   setTimeout(()=>{ if(!everLocked) lockSupported=false; },1500);
-  toast(MOB.on?'Left stick = move · drag the screen = look · ☰ = menu & gun shop':'Head to a yellow beam for a quest ★  ·  M = menu & gun shop','#ffd23f');
+  if(isZeus()) zeusFree(true); else jailPlayer('start');
 }
 $('#start').onclick=()=>{ MOB.on=false; startGame(); };
 $('#startMobile').onclick=()=>{ MOB.on=true; startGame(); };
@@ -4189,6 +4196,7 @@ function damageUnit(u,dmg,vx,vz,up,byPlayer){
     u.state='dead'; u.deadT=0; u.vel.set(vx,Math.max(up,2),vz); u.spin.set(rr(-6,6),rr(-2,2),rr(-6,6)); u.obj.position.y+=.2;
     if(byPlayer){ SAVE.stats.kills=(SAVE.stats.kills|0)+1; reward(u.kind==='swat'?150:75); addHeat(u.kind==='swat'?80:70); questHook('kill',u.kind); toast(u.kind==='swat'?'SWAT DOWN':'COP DOWN','#ffd23f'); }
   }else if(u.state==='return'){ u.state='active'; }
+  if(u.guard) guardHit(u,byPlayer);
 }
 
 // =====================================================================
@@ -4596,6 +4604,7 @@ function enemyShoot(from,to,dmg,chance){
   }
 }
 function updateUnit(u,dt){
+  if(u.guard){ updateGuard(u,dt); return; }
   if(u.state==='hidden') return;
   const o=u.obj, mb=u.model.body;
   if(u.state==='dead'){
@@ -4885,12 +4894,12 @@ function updateHeat(dt){
   const ns=heat>0?Math.min(10,1+Math.floor(heat/100)):0;
   if(ns!==stars){
     if(ns>stars){toast(['','','','','','★★★★★ SWAT & CHOPPER DEPLOYED','6★ ARMY TANKS DEPLOYED','7★ GRANITE IS HUNTING YOU','8★ VOLT JOINS THE HUNT','9★ AURORA IS COMING','10★ ☠ WINSTON HAS AWOKEN ☠'][ns]||'WANTED LEVEL UP',ns>5?'#ff5050':'#ffd23f');sfxBeep(880,.2,.1,'square',-300);}
-    else if(ns===0) toast('YOU LOST THE COPS','#7ef0a0');
+    else if(ns===0&&!jailed()) toast('YOU LOST THE COPS','#7ef0a0');
     stars=ns;
     starEls.forEach((s,i)=>s.classList.toggle('on',i<stars)); ui.stars.classList.toggle('over',stars>5);
   }
   ui.stars.classList.toggle('blink',stars>0&&!POL.seen);
-  if(stars>0&&!cutscene&&!interior&&!(JET.inside&&!JET.grounded)&&!(PH.inside&&PH.pos.y-groundY(PH.pos.x,PH.pos.z)>3)&&!PARA.on){
+  if(stars>0&&!isZeus()&&!cutscene&&!interior&&!(JET.inside&&!JET.grounded)&&!(PH.inside&&PH.pos.y-groundY(PH.pos.x,PH.pos.z)>3)&&!PARA.on){
     let near=false;
     for(const v of [...copCars,...swatVans]){
       if(v.mode==='hidden'||v.mode==='wreck'||v===player.vehicle||v.crew<=0) continue;
@@ -4922,7 +4931,7 @@ function maintainWorld(){
   manageFleet(copCars,RACE.on&&stars===0?0:[1,1,2,3,3,4][Math.min(5,stars)],'POLICE INBOUND');
   manageFleet(swatVans,stars>=5?2:0,'SWAT TEAM INBOUND');
   for(const v of vehicles){
-    if(v.police||v===player.vehicle||v.role==='racer'||(RACE.on&&v.role==='traffic')) continue;   // the streets are closed during a race
+    if(v.police||v===player.vehicle||v.role==='racer'||v.role==='getaway'||(RACE.on&&v.role==='traffic')) continue;   // the streets are closed during a race
     const d=v.mode==='hidden'?999:v.pos.distanceTo(fp);
     const off=v.role==='traffic'&&v.mode!=='lane';
     if(d>230||(off&&d>130)||(v.mode==='wreck'&&v.wreckT>25&&d>70)){
@@ -4930,7 +4939,7 @@ function maintainWorld(){
       if(sp&&spotFree(sp)){ if(v.role==='traffic') placeOnLane(v,sp); else placeParked(v,sp); }
     }
   }
-  for(const u of units) if((u.state==='active'||u.state==='return')&&u.obj.position.distanceTo(fp)>200) hideUnit(u);
+  for(const u of units) if(!u.guard&&(u.state==='active'||u.state==='return')&&u.obj.position.distanceTo(fp)>200) hideUnit(u);
 }
 function startCutscene(type){
   if(cutscene) return;
@@ -4946,23 +4955,22 @@ function finishCutscene(){
   const type=cutscene.type, starsWas=cutscene.stars|0; cutscene=null; ui.big.style.opacity=0;
   if(player.vehicle) exitVehicle(true);
   if(type==='busted'){
-    // booked at LAPD: bail goes up with how wanted you were, and the gun you had on you is confiscated as evidence
+    // caught: the fine goes up with how wanted you were, and the gun you had on you is confiscated as evidence
     const bail=Math.min(cash,1000*Math.max(1,starsWas)+250), held=inv.cur;
     cash-=bail;
     if(held!=='fists'&&inv.owned[held]){ inv.owned[held]=false; inv.clip[held]=0; inv.ammo[held]=0; equip('fists'); }
-    toast(`BOOKED AT LAPD — bail $${bail.toLocaleString()}${held!=='fists'?' · your '+WEAPONS[held].name+' was confiscated':''}`,'#ff7070');
+    toast(`BUSTED — back to prison · fine $${bail.toLocaleString()}${held!=='fists'?' · your '+WEAPONS[held].name+' was confiscated':''}`,'#ff7070');
   } else {
     // ambulance + ER bill
     const bill=Math.min(cash,1800+Math.round(cash*.03));
-    cash-=bill; toast(`Released from Good Samaritan Hospital — medical bill $${bill.toLocaleString()}`,'#ff7070');
+    cash-=bill; toast(`Patched up in the prison infirmary — medical bill $${bill.toLocaleString()}`,'#ff7070');
   }
   heat=0; player.health=player.maxHealth; player.stun=0; player.vel.set(0,0,0); cover=null; stealth=false; special.on=false;
-  player.obj.position.copy(SPAWN); player.facing=0; camYaw=0; camPitch=.25; if(VR.on) VR.yaw=Math.PI;
   player.model.body.rotation.set(0,0,0); player.model.body.position.set(0,0,0);
   for(const v of [...copCars,...swatVans]) if(v.mode!=='hidden') hideVehicle(v);
-  for(const u of units) hideUnit(u);
+  for(const u of units) if(!u.guard) hideUnit(u);
   if(heli.state!=='hidden'){hideHeli();} heli.respawnT=0;
-  camera.position.set(SPAWN.x,5,SPAWN.z-6);
+  if(isZeus()) zeusFree(false); else jailPlayer(type);        // everyone else wakes up in a cell
 }
 function updatePickups(dt){
   const fp=focusPos(), r=player.vehicle?3.2:1.8;
@@ -5036,7 +5044,7 @@ function updateCamera(dt,vF){
   if(t<len){_des.copy(_tgt).addScaledVector(_dir,Math.max(.8,t-.4)); camera.position.lerp(_des,Math.min(1,dt*25));}
   else camera.position.lerp(_des,1-Math.exp(-(v?10:(over?22:14))*dt));
   camera.position.y=Math.max(camera.position.y,groundY(camera.position.x,camera.position.z)+.4);
-  if(interior) camera.position.y=Math.min(camera.position.y,interior.cfg.h-.3);
+  if(interior) camera.position.y=Math.min(camera.position.y,interior.cfg.h-.3); else if(inCellBlock(player.obj.position)) camera.position.y=Math.min(camera.position.y,6.8);
   if(shake>0){camera.position.x+=rr(-1,1)*shake*.3;camera.position.y+=rr(-1,1)*shake*.3;camera.position.z+=rr(-1,1)*shake*.3;shake*=Math.exp(-6*dt);if(shake<.01)shake=0;}
   if(camPitch<-.12){ // look along the full pitch so you can aim at the sky
     const ch=Math.cos(camPitch); _v1.set(camera.position.x+Math.sin(camYaw)*ch*20,camera.position.y-Math.sin(camPitch)*20,camera.position.z+Math.cos(camYaw)*ch*20);
@@ -5124,7 +5132,7 @@ function updateHUD(vF){
   if(hasInfiniteMoney()){ if(cash<99999999){ cash=99999999; } setText(ui.cash,'$∞'); }
   if(isGod()){ player.health=player.maxHealth; armor=Math.max(armor,100); }
   if(!hasInfiniteMoney()) setText(ui.cash,'$'+Math.floor(cash).toLocaleString());
-  setText(ui.mode,JET.inside?`${(JET.T||JET_TYPES.raptor).name} · ${Math.round(JET.speed*3.6)} km/h · ALT ${Math.round(JET.alt)} m · THR ${Math.round(JET.throttle*100)}%${JET.boost?' · AFTERBURNER':''} · 🚀 ${jetInf()?'∞':JET.missiles} · ☢️ ${jetInf()?'∞ ':''}${NUKE.cd>0?Math.ceil(NUKE.cd)+'s':'READY (E)'} · ${jetInf()?'∞ HEALTH':Math.max(0,Math.round(JET.health/(JET.T||JET_TYPES.raptor).hp*100))+'%'}`+(JET.lock?' · 🎯 LOCKED':''):(v?(v.police?'DRIVING · POLICE CAR':'DRIVING')+(duck?' · DUCKING':''):(PH.inside?(PH.bike?`🏍️ ARES WAR-BIKE · ${Math.round(Math.hypot(PH.vel.x,PH.vel.z,PH.vel.y)*3.6)} km/h${PH.pos.y-groundY(PH.pos.x,PH.pos.z)>1?' · ALT '+Math.round(PH.pos.y-groundY(PH.pos.x,PH.pos.z))+' m':''}${PH.turbo?' · 🔥 TURBO':''} · 🚀 ∞ · UNBREAKABLE`:'HELICOPTER · '+Math.max(0,Math.round(PH.health/4))+'% · GUN '+(PH.heat>.9?'HOT':'READY')):RIDE.on?'RIDING · ROCKET SEAT':cover?'IN COVER':stealth?'STEALTH':'ON FOOT'))+(special.on?' · SLOW-MO':''));
+  setText(ui.mode,JET.inside?`${(JET.T||JET_TYPES.raptor).name} · ${Math.round(JET.speed*3.6)} km/h · ALT ${Math.round(JET.alt)} m · THR ${Math.round(JET.throttle*100)}%${JET.boost?' · AFTERBURNER':''} · 🚀 ${jetInf()?'∞':JET.missiles} · ☢️ ${jetInf()?'∞ ':''}${NUKE.cd>0?Math.ceil(NUKE.cd)+'s':'READY (E)'} · ${jetInf()?'∞ HEALTH':Math.max(0,Math.round(JET.health/(JET.T||JET_TYPES.raptor).hp*100))+'%'}`+(JET.lock?' · 🎯 LOCKED':''):(v?(v.police?'DRIVING · POLICE CAR':'DRIVING')+(duck?' · DUCKING':''):(PH.inside?(PH.cloud?`☁️ CLOUD OF OLYMPUS · ${Math.round(Math.hypot(PH.vel.x,PH.vel.z,PH.vel.y)*3.6)} km/h · ALT ${Math.max(0,Math.round(PH.pos.y-groundY(PH.pos.x,PH.pos.z)))} m${PH.turbo?' · ⚡ BOOST':''} · ⚡ ∞ · UNBREAKABLE`:PH.bike?`🏍️ ARES WAR-BIKE · ${Math.round(Math.hypot(PH.vel.x,PH.vel.z,PH.vel.y)*3.6)} km/h${PH.pos.y-groundY(PH.pos.x,PH.pos.z)>1?' · ALT '+Math.round(PH.pos.y-groundY(PH.pos.x,PH.pos.z))+' m':''}${PH.turbo?' · 🔥 TURBO':''} · 🚀 ∞ · UNBREAKABLE`:'HELICOPTER · '+Math.max(0,Math.round(PH.health/4))+'% · GUN '+(PH.heat>.9?'HOT':'READY')):RIDE.on?'RIDING · ROCKET SEAT':(isZeus()?'⚡ ZEUS · ∞ HEALTH · ':jailed()?'⛓ PRISONER · ':'CRIMINAL · ')+(cover?'IN COVER':stealth?'STEALTH':'ON FOOT')))+(special.on?' · SLOW-MO':''));
   $('#specbar i').style.width=special.meter+'%';
   ui.hp.style.width=(player.health/player.maxHealth*100)+'%';
   ui.armor.style.width=armor+'%';
@@ -5161,6 +5169,7 @@ function updateHUD(vF){
   if(JET.inside) hint=JET.grounded?(JET.speed<1?'✈️ W = throttle up · steer with the mouse · F = get out':JET.speed<42?'✈️ Faster… lift off at 150 km/h':'✈️ Move the mouse UP to take off!'):'';
   if(PARA.on) hint=PARA.open?`🪂 Steer with ${MOB.on?'the stick':'WASD'} · ${MOB.on?'JUMP':'Space'} just before landing to flare · ${Math.round(player.obj.position.y-groundY(player.obj.position.x,player.obj.position.z))} m`:`🪂 FREEFALL ${Math.round(-PARA.vel.y*3.6)} km/h · ${Math.round(player.obj.position.y-groundY(player.obj.position.x,player.obj.position.z))} m — ${MOB.on?'JUMP':'Space'} = open parachute`;
   if(!hint||(v&&v.burn<=0)) hint=funHint()||hint;
+  { const j=jailHint(); if(j) hint=j; }
   if(HEIST.hint) hint=HEIST.hint;
   ui.hint.style.display=hint?'block':'none'; setText(ui.hint,hint);
   if(driftScore>0){ui.drift.style.opacity=1;setText(ui.drift,`DRIFT ${Math.floor(driftScore)}`);} else ui.drift.style.opacity=0;
@@ -5218,6 +5227,8 @@ body.mobile{touch-action:none;-webkit-user-select:none;user-select:none;overscro
 body.mobile #mapwrap{left:10px;bottom:auto;top:44px;transform:scale(.62);transform-origin:left top}
 body.mobile #mapwrap.big{transform:scale(1.4)}
 body.mobile #loc{left:12px;bottom:auto;top:178px;font-size:11px;max-width:46vw}
+body.mobile #quest{left:142px;top:88px;max-width:36vw;padding:6px 10px;font-size:11px}
+body.mobile #quest #qobj,body.mobile #quest #qtime{font-size:11px}
 body.mobile #mode{font-size:10px;top:10px;left:12px;letter-spacing:1px;max-width:70vw}
 body.mobile #hint{bottom:auto;top:52px;font-size:13px;white-space:normal;max-width:60vw;text-align:center}
 body.mobile #imenu{left:50%;transform:translateX(-50%);top:6vh;max-height:86vh;overflow:auto;width:min(340px,90vw)}
@@ -5318,7 +5329,7 @@ function updateMobileUI(){
   if(B.zbolt) set('zbolt',isHero()?'👁<small>LASER</small>':'⚡<small>BOLT</small>');
   if(B.zbolt) B.zbolt.style.display=isZeus()||isHero()?'grid':'none';
   if(B.zfly){ const bike=PH.inside&&PH.bike, race=raceStartNear(), fly=canFly()&&!v&&!PH.inside&&!JET.inside&&!PARA.on&&!interior;
-    set('zfly',bike?'🔥<small>TURBO</small>':race?'🏁<small>RACE</small>':ZEUS.fly?'🕊<small>LAND</small>':'🕊<small>FLY</small>'); B.zfly.style.display=bike||race||fly?'grid':'none'; }
+    set('zfly',bike?(PH.cloud?'⚡<small>BOOST</small>':'🔥<small>TURBO</small>'):race?'🏁<small>RACE</small>':ZEUS.fly?'🕊<small>LAND</small>':'🕊<small>FLY</small>'); B.zfly.style.display=bike||race||fly?'grid':'none'; }
 }
 // =====================================================================
 // ONLINE BANK HEISTS
@@ -5370,6 +5381,7 @@ function heistBanner(title,sub,lobby){
 const mmss=s=>{ s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
 function heistKey(yes){
   if(HEIST.phase!=='invite') return false;
+  if(yes&&needFreedom()) return true;
   if(yes){ HEIST.phase='lobby'; HEIST.crew=new Set(); netConnect('r'+HEIST.round); toast('Joined the robbery server — get ready','#7ef0a0'); sfxBeep(880,.1,.1); }
   else{ HEIST.declined=HEIST.round; HEIST.phase='idle'; heistBar.style.display='none'; }
   return true;
@@ -5626,7 +5638,7 @@ function updateHeist(dt){
   HEIST.hint='';
   if(!started) return;
   const {r,t}=heistClock();
-  if((RACE.on||UFO.on)&&(HEIST.phase==='idle'||HEIST.phase==='invite')){      // no invitations in the middle of a race or an invasion
+  if((RACE.on||UFO.on||jailed())&&(HEIST.phase==='idle'||HEIST.phase==='invite')){      // no invitations in the middle of a race or an invasion
     if(HEIST.phase==='invite'){ HEIST.phase='idle'; HEIST.round=-1; heistBar.style.display='none'; }
     return; }
   // a new heist is announced at the start of every round
@@ -5728,11 +5740,12 @@ const INFINITE_EMAILS=['winston@citychaos.game'];
 const canGift=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='winston@citychaos.game');
 const hasInfiniteMoney=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&INFINITE_EMAILS.includes(ONLINE.user.email));
 // "winston" can't die
-const GOD_EMAILS=['winston@citychaos.game','will@citychaos.game','needycinema@citychaos.game'];   // can't be hurt: winston (Zeus), Will (Ares), needycinema (Hades)
-const isGod=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&GOD_EMAILS.includes(ONLINE.user.email));     // can't be hurt
+const GOD_EMAILS=['winston@citychaos.game'];   // can't be hurt: only winston (Zeus)
+const OTHER_GODS=false;   // v8.0: Winston is the only god. true gives Will his Ares powers and needycinema the Hades powers back
+const isGod=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&GOD_EMAILS.includes(ONLINE.user.email))||isAres()||isHades();     // can't be hurt
 const isZeus=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='winston@citychaos.game');  // winston: Zeus look + powers
-const isHades=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='needycinema@citychaos.game'); // needycinema: Hades — can't be hurt, wand summons soldiers
-const isAres=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='will@citychaos.game'); // Will: Ares — infinite health, throws spears (5,000 damage)
+const isHades=()=>OTHER_GODS&&!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='needycinema@citychaos.game'); // needycinema: Hades — can't be hurt, wand summons soldiers
+const isAres=()=>OTHER_GODS&&!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='will@citychaos.game'); // Will: Ares — infinite health, throws spears (5,000 damage)
 const isHero=()=>false;   // the caped superhero (v5.1) is switched off: needycinema is Hades now
 const hasJetpack=()=>SAVE.fun.tacos===ALL_TACOS;       // the reward for finding every golden taco
 const canFly=()=>isZeus()||isHero()||hasJetpack();
@@ -5789,9 +5802,10 @@ $('#accOut').onclick=async()=>{ await saveNow(); worldLeave(); try{ await ONLINE
 try{ if(localStorage.getItem('cc_acc')) fbLoad().catch(()=>{}); }catch(e){}
 
 async function onAuth(u){
-  if(!u){ ONLINE.user=null; ONLINE.uid=null; ONLINE.name=null; ONLINE.ready=false;
+  if(!u){ const had=ONLINE.user&&!ONLINE.guest; ONLINE.user=null; ONLINE.uid=null; ONLINE.name=null; ONLINE.ready=false;
     accBox.querySelector('.acc-in').style.display=''; accBox.querySelector('.acc-out').style.display='none';
-    try{ localStorage.removeItem('cc_acc'); }catch(e){} badge.style.display='none'; return; }
+    try{ localStorage.removeItem('cc_acc'); }catch(e){} badge.style.display='none';
+    if(had){ resetProgress(); applySave(localSave()); } return; }      // the next player on this computer starts with their own things
   ONLINE.user=u; ONLINE.uid=u.uid; ONLINE.guest=!!u.isAnonymous;
   if(ONLINE.guest){ // playing online without an account
     let gname; try{ gname=localStorage.getItem('cc_guest'); if(!gname){ gname='Guest-'+(1000+Math.floor(Math.random()*9000)); localStorage.setItem('cc_guest',gname); } }catch(e){ gname='Guest-'+(1000+Math.floor(Math.random()*9000)); }
@@ -5893,6 +5907,7 @@ function getSave(){
 }
 function applySave(s){
   if(!s||typeof s!=='object') return;
+  for(const k in inv.owned) if(k!=='fists') delete inv.owned[k]; inv.ammo={}; inv.clip={}; equip('fists');      // a save replaces what you had, it never adds to it
   cash=Math.max(0,s.cash|0); armor=s.armor|0; grenades=s.grenades|0;
   for(const k in s.owned||{}) if(WEAPONS[k]) inv.owned[k]=true;
   for(const k in s.ammo||{}) if(WEAPONS[k]) inv.ammo[k]=s.ammo[k]|0;
@@ -5905,6 +5920,7 @@ function applySave(s){
   player.maxHealth=isAres()?10000:100+upg.health*25; player.health=player.maxHealth;
   SAVE.fun=loadFun(s.fun);
 }
+function resetProgress(){ if(PH.spawned) despawnMyHeli(); applySave({}); SAVE.gifted=0; ONLINE.giftOff?.(); ONLINE.giftOff=null; }
 async function loadSave(){
   try{
     if(ONLINE.uid){ const s=await ONLINE.fb.D.get(R('saves/'+ONLINE.uid)); if(s.exists()) applySave(s.val()); else applySave(localSave()); }
@@ -5993,9 +6009,9 @@ function worldSend(dt){
     s:+Math.hypot(player.vel.x,player.vel.z).toFixed(1),w:myWhereKey(),hp:Math.round(player.health),t:Date.now()};
   if(v) d.car={t:v.type,c:v.baseColor,x:+v.pos.x.toFixed(2),z:+v.pos.z.toFixed(2),y:+v.pos.y.toFixed(2),h:+v.heading.toFixed(3)};
   if(PH.spawned) d.heli={x:+PH.pos.x.toFixed(2),y:+PH.pos.y.toFixed(2),z:+PH.pos.z.toFixed(2),ry:+PH.yaw.toFixed(3),
-    p:+PH.g.rotation.x.toFixed(3),r:+PH.g.rotation.z.toFixed(3),on:PH.inside?1:0,hp:Math.round(PH.health),seats:PH.riders.length,b:PH.bike?1:0,tb:PH.bike&&PH.inside&&PH.turbo?1:0};
+    p:+PH.g.rotation.x.toFixed(3),r:+PH.g.rotation.z.toFixed(3),on:PH.inside?1:0,hp:Math.round(PH.health),seats:PH.riders.length,b:PH.cloud?2:PH.bike?1:0,tb:PH.bike&&PH.inside&&PH.turbo?1:0};
   if(JET.spawned&&(JET.inside||JET.ghost)) d.jet={x:+JET.pos.x.toFixed(1),y:+JET.pos.y.toFixed(1),z:+JET.pos.z.toFixed(1),ry:+JET.yaw.toFixed(3),p:+JET.pitch.toFixed(3),r:+JET.roll.toFixed(3),s:Math.round(JET.speed),k:JET.type||'raptor'};
-  if(isZeus()) d.zeus=1; if(isAres()) d.ares=1; if(isHades()) d.hades=1; if(isHero()) d.hero=1;
+  if(jailed()) d.pr=1; if(isZeus()) d.zeus=1; if(isAres()) d.ares=1; if(isHades()) d.hades=1; if(isHero()) d.hero=1;
   if(HERO.firing) d.lz=[+HERO.end.x.toFixed(1),+HERO.end.y.toFixed(1),+HERO.end.z.toFixed(1)];
   if(RIDE.on) d.ride=RIDE.host;
   if(cutscene) d.dead=1;
@@ -6011,6 +6027,7 @@ function updatePlayers(dt){
     const onBike=here&&!d.dead&&!!(d.heli&&d.heli.on&&d.heli.b), onFoot=here&&!d.car&&!d.dead&&!(d.heli&&d.heli.on);
     if((onFoot||onBike)&&!P.h){ P.h=makeHuman(randomPerson()); scene.add(P.h.group); P.h.group.position.copy(P.pos); tagPlayer(P); }
     if(P.h&&d.zeus){ dressRemoteZeus(P.h); zeusFlicker(P.h,1/30); }
+    if(P.h&&!d.zeus) prisonClothes(P.h,!!d.pr);
     if(P.h&&d.ares) dressRemoteAres(P.h);
     if(P.h&&d.hades){ dressRemoteHades(P.h); }
     if(P.h&&d.hero) dressRemoteHero(P.h);
@@ -6033,9 +6050,9 @@ function updatePlayers(dt){
     syncRemoteJet(P,d.w==='o'&&w==='o'?d:{n:d.n},dt);
     // their helicopter
     const hv=d.heli&&d.w==='o'&&w==='o';
-    if(hv&&P.heli&&!!P.heli.bike!==!!d.heli.b){ scene.remove(P.heli.g); P.heli=null; }
-    if(hv&&!P.heli){ P.heli=d.heli.b?makeWarBike():makeHeliModel(0x7a1c1c); P.heli.g.rotation.order='YXZ'; scene.add(P.heli.g); P.heli.g.position.set(d.heli.x,d.heli.y,d.heli.z);
-      const tg=nameTag(d.n+(d.heli.b?"'s war-bike":"'s heli")); tg.position.y=d.heli.b?2:3.2; P.heli.g.add(tg); P.heli.tag=tg; }
+    if(hv&&P.heli&&(P.heli.cloud?2:P.heli.bike?1:0)!==(d.heli.b|0)){ scene.remove(P.heli.g); P.heli=null; }
+    if(hv&&!P.heli){ P.heli=d.heli.b===2?makeCloud():d.heli.b?makeWarBike():makeHeliModel(0x7a1c1c); P.heli.g.rotation.order='YXZ'; scene.add(P.heli.g); P.heli.g.position.set(d.heli.x,d.heli.y,d.heli.z);
+      const tg=nameTag(d.n+(d.heli.b===2?"'s cloud":d.heli.b?"'s war-bike":"'s heli")); tg.position.y=d.heli.b?2:3.2; P.heli.g.add(tg); P.heli.tag=tg; }
     if(!hv&&P.heli){ scene.remove(P.heli.g); P.heli=null; }
     if(P.heli){ const g=P.heli.g, H=d.heli; _v1.set(H.x,H.y,H.z);
       if(g.position.distanceTo(_v1)>30) g.position.copy(_v1); else g.position.lerp(_v1,Math.min(1,dt*8));
@@ -6043,11 +6060,11 @@ function updatePlayers(dt){
       P.heli.rotor.rotation.y+=dt*(H.on?40:4); P.heli.tail.rotation.x+=dt*(H.on?60:6);
       P.heli.pilot.visible=!!H.on;
       if(P.heli.bike){ const sp=Math.hypot(g.position.x-(P.heli.px??g.position.x),g.position.z-(P.heli.pz??g.position.z))/Math.max(dt,1e-3); P.heli.px=g.position.x; P.heli.pz=g.position.z;
-        bikeFx(P.heli,dt,!!H.on,H.y-groundY(H.x,H.z)>1,!!H.tb,sp);
+        if(P.heli.cloud) cloudFx(P.heli,dt,!!H.on,sp); else bikeFx(P.heli,dt,!!H.on,H.y-groundY(H.x,H.z)>1,!!H.tb,sp);
         P.heli.tag.visible=!onBike;                         // the rider's own name tag is enough
-        if(onBike&&P.h){ if(!P.riding){ P.riding=true; if(P.h.real) freezeIdle(P.h); }
-          const r=P.h.group; r.position.copy(_bk.copy(BIKE_SEAT).applyEuler(g.rotation).add(g.position)); r.rotation.copy(g.rotation);
-          if(P.h.real&&!P.h.ridePosed){ ridePose(P.h); P.h.ridePosed=true; } } } }
+        if(onBike&&P.h){ if(!P.riding){ P.riding=true; if(P.h.real&&!P.heli.cloud) freezeIdle(P.h); }
+          const r=P.h.group; if(P.heli.cloud) P.h.amt=0; r.position.copy(_bk.copy(P.heli.cloud?CLOUD_DECK:BIKE_SEAT).applyEuler(g.rotation).add(g.position)); r.rotation.copy(g.rotation);
+          if(P.h.real&&!P.h.ridePosed&&!P.heli.cloud){ ridePose(P.h); P.h.ridePosed=true; } } } }
     if(P.h&&!P.riding) P.h.ridePosed=false;
   }
   badge.textContent=`● ONLINE · ${ONLINE.name}${ONLINE.guest?' (guest)':''} · ${1+Object.keys(ONLINE.players).length} players${SAVE.heli?'':' · M = 🚁 helicopter'}`;
@@ -6150,23 +6167,25 @@ function makeHeliModel(bodyCol){
 const PH={spawned:false,inside:false,g:null,m:null,pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,health:400,riders:[],seatOf:{},gunCD:0,heat:0,downT:0};
 const RIDE={on:false,host:null,seat:0,prevWeapon:null};
 function spawnSavedCar(c){
+  if(needFreedom()) return;
   if(interior){ toast('Go outside first','#ffd23f'); return; }
   const p=player.obj.position, f=player.facing, v=createVehicle(c.type,'parkedCar',{color:c.color});
   const x=p.x+Math.sin(f+1.2)*5, z=p.z+Math.cos(f+1.2)*5;
   placeParked(v,{x,z,h:0}); v.heading=f; v.owned=true; toast('Your '+CAR_TYPES[c.type].name+' is here','#7ef0a0');
 }
 function spawnMyHeli(){
+  if(needFreedom()) return;
   if(interior){ toast('Go outside first','#ffd23f'); return; }
-  const wantBike=isAres();
-  if(PH.m&&!!PH.bike!==wantBike){ scene.remove(PH.g); PH.m=null; }
-  if(!PH.m){ PH.m=wantBike?makeWarBike():makeHeliModel(0x1f3f8a); PH.g=PH.m.g; PH.g.rotation.order='YXZ'; scene.add(PH.g); PH.pos=PH.g.position; PH.bike=wantBike; }
+  const cloud=isZeus(), wantBike=cloud||isAres();
+  if(PH.m&&(!!PH.bike!==wantBike||!!PH.cloud!==cloud)){ scene.remove(PH.g); PH.m=null; }
+  if(!PH.m){ PH.m=cloud?makeCloud():wantBike?makeWarBike():makeHeliModel(0x1f3f8a); PH.g=PH.m.g; PH.g.rotation.order='YXZ'; scene.add(PH.g); PH.pos=PH.g.position; PH.bike=wantBike; PH.cloud=cloud; }
   const p=player.obj.position, f=player.facing;
   let x=p.x+Math.sin(f)*9, z=p.z+Math.cos(f)*9;
   for(let i=0;i<8&&pointInBuilding(x,2,z);i++){ x=p.x+Math.sin(f+i)*12; z=p.z+Math.cos(f+i)*12; }
   if(PH.bike){ x=p.x; z=p.z; }
-  PH.pos.set(x,groundY(x,z)+(PH.bike?0:1.45),z); PH.vel.set(0,0,0); PH.yaw=f; PH.g.rotation.set(0,f,0); PH.g.visible=true;
+  PH.pos.set(x,groundY(x,z)+(PH.cloud?.45:PH.bike?0:1.45),z); PH.vel.set(0,0,0); PH.yaw=f; PH.g.rotation.set(0,f,0); PH.g.visible=true;
   PH.spawned=true; PH.health=400; PH.riders=[]; PH.seatOf={};
-  if(PH.bike){ enterHeli(); sfxNoise(.5,.8,200); for(let i=0;i<14;i++) emit(x+rr(-1.5,1.5),PH.pos.y+.3,z+rr(-1.5,1.5),rr(-2,2),rr(.5,2),rr(-2,2),i%2?0xff6a20:0x333333,rr(.3,.7),.8,2,0,.7); return; }
+  if(PH.bike){ enterHeli(); sfxNoise(.5,.8,200); for(let i=0;i<14;i++) emit(x+rr(-1.5,1.5),PH.pos.y+.3,z+rr(-1.5,1.5),rr(-2,2),rr(.5,2),rr(-2,2),PH.cloud?0xffffff:i%2?0xff6a20:0x333333,rr(.3,.7),.8,2,0,.7); return; }
   toast('Your helicopter is here — walk up and press F to fly','#7ef0a0'); sfxBeep(500,.2,.1);
 }
 function despawnMyHeli(){
@@ -6179,6 +6198,7 @@ function leaveHeli(force){
   PH.inside=false; player.obj.visible=true; if(PH.bike) dismountBike();
   const s=Math.sin(PH.yaw+Math.PI/2), c=Math.cos(PH.yaw+Math.PI/2);
   const x=PH.pos.x+s*2.6, z=PH.pos.z+c*2.6; player.obj.position.set(x,Math.max(groundY(x,z),PH.pos.y-1.4),z); player.vel.set(0,0,0);
+  if(PH.cloud){ if(!force&&PH.pos.y-groundY(PH.pos.x,PH.pos.z)>4) zeusToggleFly(); return; }      // Zeus steps off and flies
   if(PH.pos.y-groundY(PH.pos.x,PH.pos.z)>12&&!force){ player.vel.set(0,0,0); startPara(false); toast('🪂 Skydiving! Space (JUMP) opens the parachute — it opens by itself low down','#ffd23f'); }
   else if(PH.pos.y-groundY(PH.pos.x,PH.pos.z)>4&&!force) toast('You jumped out!','#ffd23f');
 }
@@ -6199,6 +6219,7 @@ function heliGunFire(){
   scareFrom(PH.pos,60);
 }
 function updatePlayerHeli(dt){
+  if(PH.cloud){ updateCloud(dt); return; }
   if(PH.bike){ updateWarBike(dt); return; }
   const g=PH.g, gy=groundY(PH.pos.x,PH.pos.z);
   PH.yaw+=angDiff(PH.yaw,camYaw)*Math.min(1,dt*3);
@@ -6225,6 +6246,7 @@ function updatePlayerHeli(dt){
 function updateMyHeliIdle(dt){
   PH.downT=Math.max(0,PH.downT-dt);
   if(!PH.spawned) return;
+  if(PH.cloud){ if(!isZeus()){ despawnMyHeli(); return; } cloudIdle(dt); return; }
   if(PH.bike){ if(!isAres()){ despawnMyHeli(); return; } warBikeIdle(dt); return; }
   PH.m.rotor.rotation.y+=dt*(PH.inside?40:2); PH.m.tail.rotation.x+=dt*(PH.inside?60:3);
   PH.m.pilot.visible=PH.inside;
@@ -7214,6 +7236,7 @@ function jetPanelItems(){
     {t:'← Back',f:()=>{ imenuMode='main'; imenuIdx=0; drawIMenu(); }}];
 }
 function summonJet(type){
+  if(needFreedom()) return;
   if(JET_TYPES[type]&&!!JET_TYPES[type].winston!==isZeus()){ toast(isZeus()?'Winston flies OLYMPUS only':'That jet belongs to Winston','#ffd23f'); return; }
   if(PH.inside||player.vehicle||JET.inside||interior||PARA.on){ toast('Get out on foot first','#ffd23f'); return; }
   if(cash<JET_FEE){ toast(`A flight costs $${JET_FEE.toLocaleString()} (fuel, maintenance & missiles) — you have $${Math.floor(cash).toLocaleString()}`,'#ff7070'); return; }
@@ -7793,7 +7816,7 @@ function heroMusicTick(){
 // =====================================================================
 const ZEUS={fly:false,cd:0,aura:0};
 function zeusToggleFly(){
-  if(!canFly()) return; if(player.vehicle||PH.inside||JET.inside||interior||PARA.on) return;
+  if(!canFly()||needFreedom()) return; if(player.vehicle||PH.inside||JET.inside||interior||PARA.on) return;
   if(!isZeus()&&!isHero()){ toggleJetpack(); return; }
   ZEUS.fly=!ZEUS.fly; const hero=isHero();
   if(ZEUS.fly){ player.vel.set(0,hero?9:6,0); toast(hero?'🦸 FLIGHT — WASD fly where you look · Space up · Ctrl down · Shift = fast · hold T = laser eyes · B to land':'⚡ ZEUS FLIGHT — WASD fly where you look · Space up · Ctrl down · Shift = fast · B to land',hero?'#ffd23f':'#ffe066'); sfxNoise(.4,.6,hero?700:1600); }
@@ -8497,6 +8520,7 @@ function bikeFx(m,dt,on,air,turbo,speed=0){
 const _bk=new THREE.Vector3(), _bkD=new THREE.Vector3();
 function mountBike(){
   const h=player.model; player.obj.visible=true;
+  if(PH.cloud){ toast('☁️ CLOUD OF OLYMPUS: WASD fly · SPACE up · SHIFT down · B boost · click = lightning · F = step off','#ffe066'); return; }
   if(h&&h.real){ freezeIdle(h); ridePose(h); }
   toast('🏍️ WAR-BIKE: W go · S brake · A/D or mouse steer · SPACE rockets up · SHIFT down · B turbo · click = missiles · F = get off','#ff9a5a');
 }
@@ -8572,6 +8596,57 @@ function warBikeIdle(dt){
   PH.g.rotation.x*=.9; PH.g.rotation.z+=(.18-PH.g.rotation.z)*Math.min(1,dt*3);                             // leans on its kickstand
   bikeFx(PH.m,dt,false,false,false);
 }
+
+// =====================================================================
+// THE CLOUD OF OLYMPUS (winston): Zeus stands on it and flies. It can't be broken, glides over buildings and throws lightning.
+// =====================================================================
+function makeCloud(){
+  const g=new THREE.Group(), body=new THREE.Group(); g.add(body);
+  const R=(()=>{ let s=77; return ()=>(s=(s*16807)%2147483647)/2147483647; })(), geos=[];
+  const lumps=[[0,-.1,0,1.25,.62,1.5],[.95,-.05,.5,.8,.6,.85],[-.95,-.05,.5,.8,.6,.85],[.9,0,-.7,.85,.66,.9],[-.9,0,-.7,.85,.66,.9],[0,.02,1.35,.85,.55,.8],[0,.05,-1.5,.95,.7,.85],[1.5,-.12,-.1,.55,.42,.7],[-1.5,-.12,-.1,.55,.42,.7],[.55,-.4,.2,.9,.5,1.1],[-.55,-.4,-.3,.9,.5,1.1],[.5,.02,-2.15,.5,.4,.55],[-.45,-.1,2,.45,.34,.45]];
+  for(const [x,y,z,sx,sy,sz] of lumps){ const q=new THREE.IcosahedronGeometry(1,5), P=q.attributes.position, a=R()*9;
+    for(let i=0;i<P.count;i++){ const X=P.getX(i),Y=P.getY(i),Z=P.getZ(i), n=1+.09*Math.sin(X*5+a)*Math.cos(Z*5.3+a)+.06*Math.sin(Y*9+X*7+a)+.035*Math.cos(Z*15+Y*11); P.setXYZ(i,X*n,Y*n,Z*n); }
+    q.scale(sx,sy,sz).translate(x,y,z); geos.push(q); }
+  const w=mergeGeometries(geos), P=w.attributes.position, V=new Map(), N=w.attributes.normal, col=new Float32Array(P.count*3);
+  w.computeVertexNormals();                                                                  // smooth normals: share them between touching triangles
+  const key=i=>P.getX(i).toFixed(3)+','+P.getY(i).toFixed(3)+','+P.getZ(i).toFixed(3); for(let i=0;i<P.count;i++){ const k=key(i), v=V.get(k)||V.set(k,new THREE.Vector3()).get(k); v.x+=N.getX(i); v.y+=N.getY(i); v.z+=N.getZ(i); }
+  for(let i=0;i<P.count;i++){ const v=V.get(key(i)), l=v.length()||1; N.setXYZ(i,v.x/l,v.y/l,v.z/l); const k=.72+.28*clamp((P.getY(i)+.7)/1.1,0,1); col[i*3]=k; col[i*3+1]=k; col[i*3+2]=Math.min(1,k*1.05); }
+  w.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const puff=new THREE.Mesh(w,new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1,emissive:0xbfd0ee,emissiveIntensity:.22})); puff.castShadow=true; puff.receiveShadow=true; body.add(puff);
+  const soft=ctexN(64,64,(c,W,H)=>{ const r=c.createRadialGradient(32,32,2,32,32,32); r.addColorStop(0,'rgba(255,255,255,.75)'); r.addColorStop(1,'rgba(255,255,255,0)'); c.clearRect(0,0,W,H); c.fillStyle=r; c.fillRect(0,0,W,H); });
+  const mist=[]; for(let i=0;i<12;i++){ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:soft,transparent:true,opacity:.4,depthWrite:false})), a=i/12*Math.PI*2; s.position.set(Math.cos(a)*1.7,-.3+.15*Math.sin(i*2.3),Math.sin(a)*2.1); s.scale.setScalar(1.5+.5*Math.sin(i*4)); s.userData.a=a; body.add(s); mist.push(s); }
+  // a golden thunderbolt on the prow and a laurel of gold around the deck
+  const gold=new THREE.MeshStandardMaterial({color:0xe3b84a,metalness:.95,roughness:.24,envMap:envTex,envMapIntensity:1.4,emissive:0xffb020,emissiveIntensity:.18}), sh=new THREE.Shape(); [[.1,.55],[-.24,-.04],[-.03,-.04],[-.12,-.55],[.25,.1],[.03,.1]].forEach(([x,y],i)=>i?sh.lineTo(x,y):sh.moveTo(x,y));
+  const bolt=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:.07,bevelEnabled:true,bevelSize:.02,bevelThickness:.02,bevelSegments:2}),gold); bolt.position.set(0,.72,1.85); bolt.rotation.x=.35; bolt.castShadow=true; body.add(bolt);
+  const leaf=new THREE.SphereGeometry(1,8,6), lv=[]; for(let i=0;i<34;i++){ const a=Math.PI/2+(i%2?1:-1)*(.35+Math.floor(i/2)*.155), q=leaf.clone().scale(.05,.022,.15).rotateY(-a+(i%2?.5:-.5)).rotateX(-.2).translate(Math.cos(a)*1.32,.5,Math.sin(a)*1.62); lv.push(q); }
+  const laurel=new THREE.Mesh(mergeGeometries(lv),gold); laurel.castShadow=true; body.add(laurel);
+  const light=new THREE.Object3D(), pilot=new THREE.Object3D(), rotor=new THREE.Object3D(), tail=new THREE.Object3D(); g.add(light,pilot,rotor,tail);
+  return {g,body,puff,mist,pilot,rotor,tail,bike:true,cloud:true,t:0,zap:1};
+}
+const CLOUD_DECK=new THREE.Vector3(0,.5,-.1);
+function cloudFx(m,dt,on,speed){ // it breathes, the mist drifts, and small lightning plays underneath while Zeus rides
+  m.t+=dt; m.body.position.y=Math.sin(m.t*1.6)*.06; m.puff.scale.set(1+Math.sin(m.t*1.1)*.012,1+Math.sin(m.t*1.7)*.025,1+Math.cos(m.t*1.3)*.012);
+  m.mist.forEach((s,i)=>{ const a=s.userData.a+m.t*.25; s.position.x=Math.cos(a)*1.7; s.position.z=Math.sin(a)*2.1; s.material.opacity=.28+.14*Math.sin(m.t*1.3+i*2); });
+  const p=m.g.position;
+  if(on&&speed>6&&Math.random()<dt*22) emit(p.x+rr(-1,1),p.y-.1,p.z+rr(-1,1),rr(-.6,.6),rr(-.5,.3),rr(-.6,.6),0xf4f7ff,rr(.5,1),1.1,2,0,.55);
+  if(on&&(m.zap-=dt)<0){ m.zap=rr(.25,.9); const a=new THREE.Vector3(p.x+rr(-1.2,1.2),p.y-.35,p.z+rr(-1.4,1.4)); lightning(a,a.clone().add(new THREE.Vector3(rr(-1,1),rr(-1.6,-.5),rr(-1,1))),0xfff4a0); }
+}
+function updateCloud(dt){
+  const g=PH.g, fw=(keys.KeyW?1:0)-(keys.KeyS?1:0), st=(keys.KeyD?1:0)-(keys.KeyA?1:0), up=(keys.Space?1:0)-(keys.ShiftLeft||keys.ShiftRight||keys.Sprint?1:0);
+  PH.turbo=!!keys.KeyB&&fw>0; const top=PH.turbo?120:48, sy=Math.sin(camYaw), cy=Math.cos(camYaw);
+  const k=Math.min(1,dt*2.6); PH.vel.x+=((sy*fw-cy*st*.7)*top-PH.vel.x)*k; PH.vel.z+=((cy*fw+sy*st*.7)*top-PH.vel.z)*k; PH.vel.y+=(up*(PH.turbo?40:22)-PH.vel.y)*Math.min(1,dt*3.5);
+  PH.yaw+=angDiff(PH.yaw,camYaw)*Math.min(1,dt*5);
+  const nx=PH.pos.x+PH.vel.x*dt, nz=PH.pos.z+PH.vel.z*dt; let ny=PH.pos.y+PH.vel.y*dt; const hs=Math.hypot(PH.vel.x,PH.vel.z);
+  if(pointInBuilding(nx+Math.sign(PH.vel.x)*1.4,ny-.2,nz+Math.sign(PH.vel.z)*1.4)||pointInBuilding(nx,ny-.2,nz)){ ny=PH.pos.y+Math.max(22,hs*1.2)*dt; }      // rises up the wall and over the roof
+  else{ PH.pos.x=nx; PH.pos.z=nz; }
+  PH.pos.y=clamp(ny,groundY(PH.pos.x,PH.pos.z)+.45,700);
+  const f=PH.vel.x*Math.sin(PH.yaw)+PH.vel.z*Math.cos(PH.yaw), s=-PH.vel.x*Math.cos(PH.yaw)+PH.vel.z*Math.sin(PH.yaw); g.rotation.set(clamp(f*.0035,-.2,.28),PH.yaw,clamp(s*.006,-.25,.25));
+  cloudFx(PH.m,dt,true,hs);
+  player.obj.position.copy(_bk.copy(CLOUD_DECK).applyEuler(g.rotation).add(PH.pos)); player.obj.position.y+=PH.m.body.position.y; player.obj.rotation.set(0,PH.yaw,0); player.facing=PH.yaw; player.vel.set(PH.vel.x,0,PH.vel.z); animHuman(player.model,0,0,0);
+  if(firing&&!cutscene) zeusThunderbolt();
+  if(hs>12) scareFrom(PH.pos,20);
+}
+function cloudIdle(dt){ if(PH.inside) return; const gy=groundY(PH.pos.x,PH.pos.z)+.45; if(PH.pos.y>gy) PH.pos.y=Math.max(gy,PH.pos.y-dt*12); PH.g.rotation.x*=.9; PH.g.rotation.z*=.9; cloudFx(PH.m,dt,false,0); }
 
 // =====================================================================
 // REALISM: sky dome (sun, glow, drifting clouds, moon), camera vignette and eye adaptation
@@ -8973,6 +9048,7 @@ const raceFlags=RACES.map(r=>{ const g=new THREE.Group(), c=Math.cos(r.h), s=Mat
   scene.add(g); return {g,beam}; });
 // what stops you from starting an event right now ('' = nothing)
 function funBlocked(){
+  if(jailed()) return '⛓ Break out of prison first';
   if(cutscene||interior) return 'Go outside first';
   if(PH.inside||JET.inside||PARA.on||RIDE.on||ZEUS.fly) return 'Land first';
   if(CJ) return 'Not now';
@@ -9329,10 +9405,12 @@ function funPanel(){ // the quest box shows the race or the invasion when there 
   let a='',b='',c='';
   if(RACE.on&&RACE.count<5){ const D=RACE.def, r=SAVE.fun.best[RACE.idx]; a='🏁 '+D.name.toUpperCase(); b=!player.vehicle?`GET BACK IN A CAR — ${Math.ceil(12-RACE.offT)}`:`Position ${RACE.pos} / 4${D.laps>1?` · Lap ${Math.min(RACE.lap+1,D.laps)}/${D.laps}`:''} · Checkpoint ${RACE.cp}/${D.cps.length}`; c=`⏱ ${fmtTime(RACE.t)}${r?'  ·  best '+fmtTime(r):''}  ·  win $${D.prize.toLocaleString()}`; }
   else if(UFO.on){ const n=BOSSES.filter(x=>x.alien&&x.alive).length; a='👽 ALIEN INVASION'; b=UFO.wave?(n?`Wave ${UFO.wave}/3 — ${n} left in the sky`:'More are coming…'):'They are on their way…'; c=`🙌 Saved ${UFO.saved}  ·  shoot saucers before they take people`; }
+  else{ const j=jailPanel(); if(j) [a,b,c]=j; }
   ui.quest.style.display=a?'block':'none'; if(a){ setText(ui.qtitle,a); setText(ui.qobj,b); setText(ui.qtime,c); }
 }
 function funHint(){ const r=raceStartNear(); return r?`🏁 ${MOB.on?'RACE':'B'} — Race: ${r.name}  ·  win $${r.prize.toLocaleString()}`:''; }
 function drawFunMap(){
+  drawJailMap();
   const p=myPos();
   for(const r of RAMPS){ mctx.fillStyle='#ff7a1a'; mctx.fillRect(r.x-4,r.z-4,8,8); }
   TACOS.forEach((t,i)=>{ if(!(SAVE.fun.tacos>>i&1)&&Math.hypot(t.x-p.x,t.z-p.z)<90){ dot(t.x,t.z,6,'#000'); dot(t.x,t.z,4.5,'#ffe14d'); } });
@@ -9342,6 +9420,192 @@ function drawFunMap(){
   for(const b of BOSSES) if(b.alien&&b.alive){ dot(b.pos.x,b.pos.z,b.r>5?13:7,'#000'); dot(b.pos.x,b.pos.z,b.r>5?11:5.5,'#5dff6a'); }
 }
 function updateFun(dt){ updateRace(dt); updateTacos(dt); updateJetpack(); updateInvasion(dt); updateTrophies(dt); updateFireworks(dt); }
+// =====================================================================
+// JAILBREAK (v8.0): Eastgate Prison, east of the city at the end of Prison Road. Every player starts here as a prisoner;
+// the guards (and all other police) are computer-controlled. Three ways out: a stolen keycard, the sewer, or a tunnel.
+// Winston is Zeus: he is never locked up. Built with its own random numbers so the shared city stays identical for everyone.
+// =====================================================================
+const PX=JAIL.x, PZ=JAIL.z, PRISON=new THREE.Group(); scene.add(PRISON);
+const CELLS=[]; for(const s of [-1,1]) for(let i=0;i<8;i++) CELLS.push({x:19.5+i*7,z:s*14,s});
+const GATE={x:-95,open:0,t:0,cols:[]}, CELLDOORS={open:0,t:0,cols:[],g:new THREE.Group()};
+const SEWER={x:68.5,z:-15,need:12,out:[-110,-44]}, TUNNEL={x:-60,z:66.5,need:16,out:[-60,75.5]};
+const citySeed=seed;
+{
+  const con=mat(0xb9b6ad,.92), dark=mat(0x8b8982,.92), floor=mat(0xa3a5a4,.6), steel=mat(0x5b6268,.4,.75), paint=mat(0x9fb3a8,.85), bed=mat(0xd9d4c6,.95), blanket=mat(0x4d6a86,.95),
+    porcelain=mat(0xe9ecec,.2,.1), wood=mat(0x8a5f3a,.8), court=mat(0x7d4a35,.9), white=mat(0xe6e6e0,.8), light=mat(0xffffff,.4,0,{emissive:0xf4f8ff,emissiveIntensity:1.5}), dirt=mat(0x4a3624,1), red=mat(0x9c2222,.6), hole=mat(0x0a0a0a,1);
+  concreteShader(con,.2); concreteShader(dark,.16,.8);
+  const X=x=>PX+x, Z=z=>PZ+z;
+  const pb=(x,y,z,w,h,d,m,col=false,parent=PRISON)=>{ const o=box(parent,parent===PRISON?X(x):x,y,parent===PRISON?Z(z):z,w,h,d,m); if(col) addCol(X(x),Z(z),w,d,y+h/2); return o; };
+  const cyl=(x,y,z,r,h,m,seg=8)=>{ const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,seg),m); o.position.set(X(x),y,Z(z)); o.castShadow=true; PRISON.add(o); return o; };
+  const board=(text,x,y,z,ry,h,fg,bg)=>{ const {t,aspect}=signTex(text,fg,bg,60), m=new THREE.MeshStandardMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.35,roughness:.7});
+    const o=new THREE.Mesh(new THREE.PlaneGeometry(h*aspect,h),m); o.position.set(X(x),y,Z(z)); o.rotation.y=ry; PRISON.add(o); };
+  // ---- the road in, the yard floor, the car park
+  roadPiece((586+X(-95))/2,PZ,X(-95)-586,18); roadPiece(X(-112),PZ+22,34,26); flushRoads();
+  pb(0,.01,0,190,.06,140,dark); AIR_RECTS.push([586,PZ-9,X(-95)-586,18,'#4a4e53'],[X(-95),Z(-70),190,140,'#8d8f8c']);
+  for(let x=600;x<X(-100);x+=9) box(PRISON,x,.055,PZ,4,.01,.22,white,false);
+  // ---- outer wall with razor wire, corner towers and the gatehouse
+  const W=9;
+  for(const [x,z,w,d] of [[0,-70,191.5,1.5],[0,70,191.5,1.5],[95,0,1.5,140],[-95,-37.5,1.5,65],[-95,37.5,1.5,65]]){ pb(x,W/2,z,w,W,d,con,true); pb(x,W+.12,z,w+.3,.24,d+.3,dark);
+    const n=Math.round(Math.max(w,d)/1.1), wire=new THREE.TorusGeometry(.42,.018,4,12); for(let i=0;i<n;i++){ const o=new THREE.Mesh(wire,steel), k=(i+.5)/n-.5; o.position.set(X(x+(w>d?k*w:0)),W+.62,Z(z+(w>d?0:k*d))); o.rotation.y=(w>d?Math.PI/2:0)+.35; PRISON.add(o); } }
+  JAIL.beams=[];
+  for(const sx of [-1,1]) for(const sz of [-1,1]){ const x=sx*95, z=sz*70; pb(x,6.5,z,5,13,5,con,true); pb(x,14.4,z,6.4,2.6,6.4,M.carGlass); pb(x,13.1,z,7,.3,7,dark); pb(x,15.9,z,7.4,.35,7.4,dark); pb(x,16.4,z,.8,.7,.8,light);
+    const m=new THREE.Mesh(new THREE.ConeGeometry(5,60,20,1,true).translate(0,-30,0),new THREE.MeshBasicMaterial({color:0xfff6d8,transparent:true,opacity:.07,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+    m.position.set(X(x),16.3,Z(z)); m.visible=false; m.rotation.order='YXZ'; scene.add(m); JAIL.beams.push(m); }
+  for(const s of [-1,1]) pb(-95,5.5,s*6.2,3.4,11,2.4,dark,true); pb(-95,9.6,0,3.4,2.4,10,dark);
+  board('EASTGATE PRISON',-96.8,9.6,0,-Math.PI/2,1.5,'#ffffff','#23282e'); board('ALL PRISONERS STAY INSIDE',-93.2,9.6,0,Math.PI/2,.75,'#ffd23f','#23282e');
+  for(const s of [-1,1]){ const g=new THREE.Group(); g.position.set(X(-95),0,Z(s*2.5)); scene.add(g); for(let i=0;i<10;i++) box(g,0,3.6,-2.25+i*.5,.14,7,.1,steel); for(const y of [.35,3.6,6.9]) box(g,0,y,0,.22,.22,5,steel);
+    mergeCarBody(g); addCol(X(-95),Z(s*2.5),.5,5,7.2); const c=colliders[colliders.length-1]; GATE.cols.push({c,g,s,z0:c.z0,z1:c.z1,gz:g.position.z}); }
+  pb(-92.6,1.3,6.9,.2,.5,.35,red); pb(-97.4,1.3,6.9,.2,.5,.35,red);                                    // keycard readers
+  // ---- cell block: a hall with eight cells down each side
+  const H=7.2, x0=10, x1=76, cx=(x0+x1)/2, L0=x1-x0;
+  pb(cx,.05,0,L0,.1,34,floor); pb(cx,H+.15,0,L0+1.2,.3,35.2,dark);
+  for(const s of [-1,1]) pb(cx,H/2,s*17.2,L0+.8,H,.6,con,true);
+  pb(x1+.2,H/2,0,.6,H,34,con,true); for(const s of [-1,1]) pb(x0-.2,H/2,s*9.75,.6,H,14.5,con,true); pb(x0-.2,5.6,0,.6,3.2,5.1,con);
+  board('CELL BLOCK A',x0-.52,5.4,0,-Math.PI/2,.9,'#ffffff','#23282e'); for(let i=0;i<5;i++) for(const s of [-1,1]) pb(20+i*11.5,H-.05,s*5,5,.08,.5,light);
+  for(const s of [-1,1]){ pb(cx,1,s*16.86,L0-.4,2,.05,paint); board('NO TALKING · NO RUNNING · NO DIGGING',cx,5.6,s*16.85,s>0?Math.PI:0,.55,'#2b3238','#c9ccc6'); }
+  const bar=new THREE.CylinderGeometry(.028,.028,3.2,6), dg=CELLDOORS.g; scene.add(dg);
+  const bars=(par,wx,wz)=>{ const o=new THREE.Mesh(bar.clone(),steel); o.position.set(wx,1.65,wz); o.castShadow=true; par.add(o); };
+  CELLS.forEach((c,i)=>{ const f=c.s*11;
+    pb(c.x+3.5,1.7,c.s*14,.22,3.4,6,con,true); if(i%8===0) pb(c.x-3.5,1.7,c.s*14,.22,3.4,6,con,true);
+    for(let k=0;k<=10;k++) for(const q of [-1,1]) bars(PRISON,X(c.x+q*(1+k*.25)),Z(f));
+    for(const q of [-1,1]){ for(const y of [.12,1.65,3.25]) pb(c.x+q*2.25,y,f,2.5,.07,.07,steel); addCol(X(c.x+q*2.25),Z(f),2.5,.16,3.3); } pb(c.x,3.25,f,2,.07,.07,steel);
+    for(let k=0;k<=8;k++) bars(dg,X(c.x-1+k*.25),Z(f-c.s*.1)); for(const y of [.12,1.65,3.2]) box(dg,X(c.x),y,Z(f-c.s*.1),2.05,.09,.09,steel);
+    addCol(X(c.x),Z(f-c.s*.1),2,.16,3.3); const col=colliders[colliders.length-1]; CELLDOORS.cols.push({c:col,x0:col.x0,x1:col.x1});
+    pb(c.x-2.6,.45,c.s*15.6,1,.12,2.2,steel); pb(c.x-2.6,.6,c.s*15.6,.95,.18,2.15,bed); pb(c.x-2.6,.71,c.s*15.1,.98,.06,1.2,blanket); pb(c.x-2.6,1.85,c.s*15.6,1,.1,2.2,steel); pb(c.x-2.6,1.98,c.s*15.6,.95,.16,2.15,bed); addCol(X(c.x-2.6),Z(c.s*15.6),1,2.2,2);
+    cyl(c.x+2.8,.22,c.s*16.3,.2,.44,porcelain,14); pb(c.x+2.8,.6,c.s*16.72,.42,.4,.18,porcelain); pb(c.x+1.8,.9,c.s*16.7,.5,.16,.36,porcelain); });
+  mergeCarBody(dg);
+  for(const x of [26,38,50,62]){ pb(x,.78,0,3.4,.09,1.1,steel,true); pb(x,.4,0,.3,.75,.3,steel); for(const s of [-1,1]) pb(x,.46,s*1,3.4,.07,.4,steel); }
+  { const g=pb(SEWER.x,.115,SEWER.z,1.3,.03,1.3,hole); g.castShadow=false; for(let i=0;i<6;i++) pb(SEWER.x-.55+i*.22,.15,SEWER.z,.07,.05,1.25,steel); }
+  // ---- the yard: basketball, weights, benches, and a patch of soft ground by the south wall
+  pb(-45,.05,-28,30,.03,17,court); for(const [x,z,w,d] of [[-45,-36.3,29,.12],[-45,-19.7,29,.12],[-59.4,-28,.12,16.6],[-30.6,-28,.12,16.6],[-45,-28,.12,16.6]]) pb(x,.07,z,w,.015,d,white);
+  for(const s of [-1,1]){ const x=-45+s*15; pb(x,1.7,-28,.18,3.4,.18,steel,true); pb(x-s*.6,3.4,-28,.1,1.1,1.8,white); const r=new THREE.Mesh(new THREE.TorusGeometry(.23,.02,6,18).rotateX(Math.PI/2),red); r.position.set(X(x-s*.9),3.05,Z(-28)); PRISON.add(r); }
+  for(let i=0;i<4;i++){ const x=-20+i*5; pb(x,.48,30,.45,.12,1.5,red); for(const s of [-1,1]) pb(x,.6,30+s*.35-.5,.08,1.2,.08,steel); const b=cyl(x,1.15,29.5,.025,2,steel); b.rotation.z=Math.PI/2; for(const s of [-1,1]){ const p=cyl(x+s*.85,1.15,29.5,.24,.1,dark,18); p.rotation.z=Math.PI/2; } addCol(X(x),Z(30),1.6,1.8,1.1); }
+  for(const [x,z] of [[-70,25],[-55,32],[-40,25],[-8,-55]]){ pb(x,.75,z,2.4,.1,1,wood,true); for(const s of [-1,1]){ pb(x,.45,z+s*.95,2.4,.08,.35,wood); pb(x+s*.9,.38,z,.12,.75,1.5,steel); } }
+  { const m=new THREE.Mesh(new THREE.SphereGeometry(1.5,18,8,0,Math.PI*2,0,Math.PI/2),dirt); m.scale.set(1,.16,.9); m.position.set(X(TUNNEL.x),.03,Z(TUNNEL.z)); m.receiveShadow=true; PRISON.add(m); pb(TUNNEL.x+1.1,.6,TUNNEL.z+1.4,.05,1.2,.05,wood).rotation.z=.4; }
+  // ---- outside: the end of the sewer pipe, and the hole you crawl out of
+  { const m=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,5,22,1,true),new THREE.MeshStandardMaterial({color:0x8b8982,roughness:.9,side:THREE.DoubleSide})); m.rotation.x=Math.PI/2; m.position.set(X(SEWER.out[0]),.9,Z(SEWER.out[1]-4)); m.castShadow=true; PRISON.add(m); addCol(X(SEWER.out[0]),Z(SEWER.out[1]-4),2.4,5,2);
+    pb(TUNNEL.out[0],.03,TUNNEL.out[1],1.8,.04,1.6,hole); }
+  mergeCarBody(PRISON);
+  WORLD_AREAS.push([570,X(-95),-9,9],[X(-140),X(108),Z(-88),Z(88)]);
+}
+// ---- the guards walk set routes; the first two are inside the cell block
+const GUARD_ROUTES=[[[14,6],[73,6],[73,-6],[14,-6]],[[73,-6],[14,-6],[14,6],[73,6]],[[-88,-9],[-88,9]],[[-72,-52],[0,-52],[0,52],[-72,52]],[[-85,60],[-25,60]],[[-104,-7],[-104,7]],[[0,52],[-72,52],[-72,-52],[0,-52]],[[-62,2],[-10,2]]];
+const GUARDS=GUARD_ROUTES.slice(0,LOW?6:8).map(r=>{ const u=makeUnit('guard'); u.guard={r:r.map(([x,z])=>({x:PX+x,z:PZ+z})),i:1,wait:0,down:0}; guardReset(u); return u; });
+seed=citySeed;
+function guardReset(u){ const p=u.guard.r[0]; u.state='active'; u.health=70; u.deadT=0; u.guard.i=1; u.guard.down=0; u.obj.position.set(p.x,.06,p.z); u.model.body.rotation.set(0,0,0); u.model.body.position.set(0,0,0); }
+const inPrison=(p,m=0)=>Math.abs(p.x-PX)<95+m&&Math.abs(p.z-PZ)<70+m;
+const inCellBlock=p=>p.x>PX+9&&p.x<PX+77&&Math.abs(p.z-PZ)<17.5&&p.y<7;
+function solid(col,on,a,b,ax='x'){ const p=ax+'0', q=ax+'1'; if((col[p]===a)===on) return; col[p]=on?a:1e7; col[q]=on?b:1e7; _colG.n=-1; }   // doors: move the wall away and refresh the collision grid
+const _gv=new THREE.Vector3(), _gd=new THREE.Vector3();
+function guardSees(u,range){ // in front of the guard, close enough, and nothing in the way
+  if(u.state!=='active') return false; const p=player.obj.position, o=u.obj.position; _gd.set(p.x-o.x,0,p.z-o.z); const d=_gd.length(); if(d>(stealth?range*.55:range)) return false; if(d<.1) return true; _gd.divideScalar(d);
+  if(d>2.2&&_gd.x*Math.sin(u.obj.rotation.y)+_gd.z*Math.cos(u.obj.rotation.y)<.35) return false;
+  _gv.set(o.x,1.6,o.z); return rayWorld(_gv,_gd,d)>=d-.3; }
+function jailAlarm(msg){ if(!jailed()) return; if(JAIL.alarm<=0){ toast('🚨 '+msg,'#ff7070'); sfxBeep(700,.35,.12,'square',-250); setTimeout(()=>sfxBeep(700,.35,.12,'square',-250),420); } JAIL.alarm=10; }
+function guardHit(u,byPlayer){ if(!byPlayer||!jailed()) return;
+  if(u.state==='dead'){ if(!JAIL.card){ JAIL.card=true; toast('🔑 You knocked out a guard and got a KEYCARD — use it at the main gate','#7ef0a0'); } }
+  if(GUARDS.some(g=>g!==u&&guardSees(g,24))||u.state!=='dead') jailAlarm('You hit a guard — RUN!'); }
+function updateGuard(u,dt){
+  const G=u.guard, o=u.obj, fp=focusPos(), near=Math.hypot(fp.x-PX,fp.z-PZ)<230;
+  o.visible=near&&u.state!=='hidden'; if(!near) return;
+  if(u.state!=='active'&&u.state!=='dead'){ G.down+=dt; if(G.down>25&&Math.hypot(fp.x-G.r[0].x,fp.z-G.r[0].z)>15) guardReset(u); return; }
+  if(u.state==='dead'){ ragdoll(o,u.model.body,u.vel,u.spin,dt); u.deadT+=dt; if(u.deadT>10) hideUnit(u); return; }
+  const pp=player.obj.position, dx=fp.x-o.position.x, dz=fp.z-o.position.z, d=Math.hypot(dx,dz)||1;
+  let mx=0,mz=0,sp=0,aim=false;
+  if(jailed()&&JAIL.alarm>0&&!interior){ // run the prisoner down
+    if(guardSees(u,26)) JAIL.alarm=Math.max(JAIL.alarm,7);
+    if(d<34){ mx=dx/d; mz=dz/d; sp=6.4; if(d<1.35&&Math.abs(pp.y-o.position.y)<1.5&&!JAIL.busy){ JAIL.busy=true; toast('⚡ TASED! Back to your cell','#ff7070'); sfxBeep(1400,.4,.1,'sawtooth',-900); player.stun=.8; fade(()=>{ JAIL.busy=false; if(jailed()) jailPlayer('caught'); }); } } }
+  else if(!jailed()&&stars>0&&!cutscene&&!interior&&d<55&&POL.seen){ // you're a wanted criminal: they shoot
+    aim=true; o.rotation.y+=angDiff(o.rotation.y,Math.atan2(dx,dz))*Math.min(1,dt*9); if(d>14&&inPrison(o.position,25)){ mx=dx/d; mz=dz/d; sp=5; }
+    u.fireT-=dt; if(u.fireT<=0){ _v1.set(o.position.x,o.position.y+1.42,o.position.z); _v2.set(fp.x,fp.y+1.15,fp.z); _cd.subVectors(_v2,_v1); const l=_cd.length(); _cd.divideScalar(l);
+      if(rayWorld(_v1,_cd,l)>=l-.5){ enemyShoot(_v1,_v2,7,clamp(.5-d*.009,.1,.5)); u.fireT=rr(.8,1.4); } else u.fireT=.4; } }
+  if(!sp&&!aim){ // walk the route, stopping at every corner
+    const q=G.r[G.i%G.r.length], ex=q.x-o.position.x, ez=q.z-o.position.z, e=Math.hypot(ex,ez);
+    if(G.wait>0) G.wait-=dt; else if(e<.8){ G.i=(G.i+1)%G.r.length; G.wait=rr(1,3); G.stuck=0; } else{ mx=ex/e; mz=ez/e; sp=1.7; G.stuck=(G.stuck||0)+dt; if(G.stuck>70){ G.stuck=0; if(d>40) guardReset(u); } } }
+  if(sp){ if(!aim) o.rotation.y+=angDiff(o.rotation.y,Math.atan2(mx,mz))*Math.min(1,dt*7); o.position.x+=mx*sp*dt; o.position.z+=mz*sp*dt; }
+  pushOutWorld(o.position,.4); o.position.y=.06; animHuman(u.model,u.phase+=dt*sp*2.2,sp?(sp>3?1.5:.8):0,sp); if(aim) aimPose(u.model,0,false);
+}
+// ---- the orange jumpsuit
+function prisonClothes(h,on){ if(!h||!h.real) return;
+  if(on&&!h.jumpsuit){ h.jumpsuit=[]; h.model.traverse(c=>{ if(c.isMesh&&c.material&&!Array.isArray(c.material)&&/Outfit_(Top|Bottom)/.test(c.material.name)){ h.jumpsuit.push([c.material,c.material.color.getHex()]); c.material.color.setHex(0xf26a12); } else if(c.isMesh&&c.visible&&/Headwear/.test(c.material.name||'')){ c.visible=false; h.jumpsuit.hat=c; } }); }
+  else if(!on&&h.jumpsuit){ for(const [m,c] of h.jumpsuit) m.color.setHex(c); if(h.jumpsuit.hat) h.jumpsuit.hat.visible=true; h.jumpsuit=null; } }
+function needFreedom(){ if(!jailed()) return false; toast('⛓ Not in prison — break out first!','#ffd23f'); return true; }
+function jailPlayer(why){ // lock the player in a cell
+  const c=CELLS[Math.floor(Math.random()*CELLS.length)%7+(Math.random()<.5?0:8)], p=player.obj.position;
+  if(!jailed()) JAIL.gun=inv.cur; equip('fists');
+  JAIL.state='in'; JAIL.card=false; JAIL.alarm=0; JAIL.mash=0; JAIL.sus=0; JAIL.t=0;
+  if(HEIST.phase!=='idle'){ HEIST.declined=HEIST.round; HEIST.phase='idle'; heistBar.style.display='none'; clearBots(); HEIST.lasers=[]; HEIST.stacks=[]; HEIST.guards=[]; netLeave(); }
+  ZEUS.fly=false; firing=aiming=false; cover=null; heat=0; player.stun=0;
+  p.set(PX+c.x,.1,PZ+c.s*13.4); player.vel.set(0,0,0); player.facing=camYaw=c.s>0?Math.PI:0; camPitch=.2; if(VR.on) VR.yaw=camYaw+Math.PI; camera.position.set(p.x,2.6,p.z+c.s*2);
+  CELLDOORS.t=why==='start'?6:8; GATE.t=0; prisonClothes(player.model,true);
+  if(why==='start') toast('⛓ You are a PRISONER. Cell doors open in a moment — find a way out!','#ffb070');
+}
+function escaped(how){
+  JAIL.state='free'; JAIL.card=false; JAIL.alarm=0; prisonClothes(player.model,false);
+  const g=[JAIL.gun,'rifle','smg','shotgun','pistol'].find(k=>k&&k!=='fists'&&inv.owned[k]); if(g) equip(g);
+  heat=Math.max(heat,160); lastCrime=gameTime; reward(500); bigText('ESCAPED!','#ffb040'); setTimeout(()=>{ if(!cutscene) ui.big.style.opacity=0; },2600);
+  toast(`${how||'You broke out!'} +$500 · take the car by the prison road and lose the cops`,'#7ef0a0'); [523,659,784].forEach((f,i)=>setTimeout(()=>sfxBeep(f,.16,.12),i*120));
+  if(!JAIL.car) JAIL.car=createVehicle('muscle','getaway',{color:0x1c1d20});
+  if(JAIL.car!==player.vehicle){ placeParked(JAIL.car,{x:PX-112,z:PZ+14,h:3}); }
+}
+function zeusFree(withCloud){ // Winston starts outside the gate, next to his cloud
+  JAIL.state='free'; JAIL.alarm=0; prisonClothes(player.model,false); const p=player.obj.position;
+  p.set(PX-116,.05,PZ); player.vel.set(0,0,0); player.facing=camYaw=-Math.PI/2; camPitch=.2; camera.position.set(p.x+5,3,p.z);
+  if(withCloud||!PH.spawned){ spawnMyHeli(); if(PH.cloud){ leaveHeli(true); PH.pos.set(p.x-5,groundY(p.x-5,PZ-3)+.45,PZ-3); p.set(PX-116,.05,PZ); toast('⚡ ZEUS — press F to ride the CLOUD OF OLYMPUS','#ffe066'); } }
+}
+const jailSpot=()=>{ // what E does where the prisoner is standing
+  const p=player.obj.position, at=(q,r)=>Math.hypot(p.x-PX-q.x,p.z-PZ-q.z)<r;
+  if(jailed()){ if(at(SEWER,1.7)) return SEWER; if(at(TUNNEL,2.2)) return TUNNEL; }
+  if(Math.abs(p.x-PX-GATE.x)<6&&Math.abs(p.z-PZ)<8&&GATE.t<=0) return GATE;
+  if(jailed()&&!JAIL.card) for(const u of GUARDS) if(u.state==='active'&&Math.hypot(u.obj.position.x-p.x,u.obj.position.z-p.z)<2) return u;
+  return null; };
+function jailUse(){
+  if(JAIL.state==='none'||player.vehicle||PH.inside||JET.inside||JAIL.busy) return false; const s=jailSpot(); if(!s) return false;
+  if(s===GATE){ if(jailed()&&!JAIL.card){ toast('🔒 The gate needs a KEYCARD — take one from a guard','#ffd23f'); sfxBeep(200,.15,.08); return true; }
+    GATE.t=9; toast('🔓 GATE OPEN','#7ef0a0'); sfxBeep(900,.1,.1); sfxNoise(.4,1,220); JAIL.sus=jailed()?9:0; return true; }
+  if(s===SEWER||s===TUNNEL){ if(JAIL.spot!==s){ JAIL.spot=s; JAIL.mash=0; } JAIL.mash++; JAIL.sus=1; player.punch=.35; sfxNoise(.2,.12,s===SEWER?1600:400); shake=Math.max(shake,.06);
+    const p=player.obj.position; for(let i=0;i<4;i++) emit(p.x+rr(-.4,.4),.3,p.z+rr(-.4,.4),rr(-1,1),rr(1,3),rr(-1,1),s===SEWER?0x777777:0x5a4028,.14,.5,1,8,.9);
+    if(JAIL.mash>=s.need){ JAIL.mash=0; JAIL.busy=true; fade(()=>{ JAIL.busy=false; if(!jailed()) return; player.obj.position.set(PX+s.out[0],.05,PZ+s.out[1]); player.vel.set(0,0,0); player.facing=camYaw=-Math.PI/2; escaped(s===SEWER?'You crawled out through the sewer!':'You dug under the wall!'); }); }
+    return true; }
+  const o=s.obj, p=player.obj.position, dx=p.x-o.position.x, dz=p.z-o.position.z, d=Math.hypot(dx,dz)||1;            // a guard: only from behind
+  if((dx*Math.sin(o.rotation.y)+dz*Math.cos(o.rotation.y))/d<-.1){ JAIL.card=true; toast('🔑 You stole a KEYCARD! Get to the main gate','#7ef0a0'); sfxBeep(1100,.1,.08); }
+  else jailAlarm('The guard caught you stealing — RUN!');
+  return true;
+}
+function jailHint(){
+  if(JAIL.state==='none'||player.vehicle||PH.inside||JET.inside||cutscene||interior) return ''; const s=jailSpot(), K=MOB.on?'USE':(VR.on||PAD.active)?'X':'E', bar=n=>'█'.repeat(Math.round(n*10))+'░'.repeat(10-Math.round(n*10));
+  if(JAIL.alarm>0) return '🚨 GUARDS ARE CHASING YOU — get out of sight!';
+  if(s===SEWER||s===TUNNEL) return `${s===SEWER?'🕳 Pull the grate open':'⛏ Dig under the wall'} — tap ${K} fast  ${bar((JAIL.spot===s?JAIL.mash:0)/s.need)}`;
+  if(s===GATE) return jailed()&&!JAIL.card?'🔒 Main gate — you need a KEYCARD':`🔑 ${K} — Open the gate`;
+  if(s) return `🤏 ${K} — Steal the keycard (only from BEHIND)`;
+  return '';
+}
+function jailPanel(){ // the box at the top left while you're locked up
+  if(!jailed()) return null;
+  return ['⛓ PRISONER — ESCAPE!',CELLDOORS.t>0?`Cell doors open in ${Math.ceil(CELLDOORS.t)}…`:JAIL.card?'You have a keycard — open the main gate (green dot)':'🔑 Steal a keycard from behind a guard · 🕳 sewer grate in the last cell · ⛏ soft ground by the south wall','Green dots on the map are ways out'+(MOB.on?'':' · Ctrl = sneak')];
+}
+function drawJailMap(){ if(!jailed()) return; for(const q of [SEWER,TUNNEL,{x:-92,z:0}]){ dot(PX+q.x,PZ+q.z,8,'#000'); dot(PX+q.x,PZ+q.z,6,'#38e070'); } }
+function updateJail(dt){
+  if(JAIL.state==='none') return;
+  if(jailed()&&isZeus()) zeusFree(true);                                                      // logged in after pressing START
+  const fp=focusPos(), near=Math.hypot(fp.x-PX,fp.z-PZ)<700; PRISON.visible=CELLDOORS.g.visible=near;
+  if(PRISON.visible!==JAIL.vis){ JAIL.vis=near; GATE.cols.forEach(q=>q.g.visible=near); }
+  JAIL.beams.forEach((m,i)=>{ m.visible=near&&night>.4; if(m.visible){ const c=i<2?1:-1; m.rotation.y=(i%2?Math.PI/2:0)+(i<2?0:Math.PI)+Math.sin(gameTime*.35+i*1.7)*.7; m.rotation.x=.95*c*(i<2?-1:1)*-1; } });
+  if(CELLDOORS.t>0){ CELLDOORS.t-=dt; if(CELLDOORS.t<=0&&jailed()){ toast('🔔 CELLS OPEN — free time!','#ffd23f'); sfxBeep(600,.6,.12,'square'); } }
+  CELLDOORS.open+=((CELLDOORS.t>0?0:1)-CELLDOORS.open)*Math.min(1,dt*5); CELLDOORS.g.position.x=CELLDOORS.open*1.95;
+  for(const q of CELLDOORS.cols) solid(q.c,CELLDOORS.t>0,q.x0,q.x1);
+  if(GATE.t>0) GATE.t-=dt;
+  GATE.open+=((GATE.t>0?1:0)-GATE.open)*Math.min(1,dt*3);
+  const inGate=Math.abs(fp.x-PX-GATE.x)<4&&Math.abs(fp.z-PZ)<6; if(GATE.t<=0&&GATE.open>.3&&inGate) GATE.t=.5;     // never shuts on you
+  for(const q of GATE.cols){ q.g.position.z=q.gz+q.s*GATE.open*4.8; solid(q.c,GATE.open<.55,q.z0,q.z1,'z'); }
+  if(!interior){ const on=near&&inCellBlock(camWorld); if(on||JAIL.lit){ JAIL.lit=on; ILIGHTS.forEach((l,i)=>{ l.intensity=on?45:0; l.distance=60; l.position.set(PX+(i?60:26),6.2,PZ); }); } } else JAIL.lit=false;
+  if(!jailed()) return;
+  JAIL.t+=dt; heat=0; player.stun=Math.min(player.stun,2); if(inv.cur!=='fists') equip('fists');
+  if(JAIL.sus>0){ JAIL.sus-=dt; if(JAIL.alarm<=0&&GUARDS.some(g=>guardSees(g,18))) jailAlarm('A guard saw you — RUN!'); }
+  if(JAIL.alarm>0){ JAIL.alarm-=dt; if(JAIL.alarm<=0) toast('The guards lost you','#7ef0a0'); }
+  if(!cutscene&&!interior&&!JAIL.busy&&!inPrison(player.obj.position,1.6)) escaped();
+}
+
 // =====================================================================
 // MAIN LOOP
 // =====================================================================
@@ -9355,7 +9619,7 @@ function sanePlayer(){ // safety net: a bad number can never freeze the game
 }
 function update(dt){
   if(!(dt>0&&dt<1)) dt=1/60;
-  gameTime+=dt; sanePlayer();
+  gameTime+=dt; sanePlayer(); updateJail(dt);
   updateStreetLife(dt); updateSpears(dt); updateShades(dt);
   updateGameplayRealism(dt);
   updateRealHumans(dt); updateDriverPool(dt); updateHeist(dt); updateChatter(dt); updateOnline(dt); updateLife(dt); updateWitnesses(dt);
@@ -9437,7 +9701,7 @@ addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight); GFX.resize();
 });
-window.__game={GFX,PHOTO,RACE,RACES,startRace,UFO,startInvasion,RAMPS,TACOS,TROPHIES,funItems,trophyItems,bikeMissile,MISSILES,damageMyHeli,PH,spawnMyHeli,despawnMyHeli,updatePlayerHeli,heliKey,applyHadesLook,buildHadesParts,HERO,HLOOK,isHero,applyHeroLook,updateHero,SOULS,updateShades,units,heli,HDLOOK,SHADES,summonShade,isHades,dismissShades,JET_TYPES,jetInf,summonJet,damageJet,jetCrash,fireMissile,dropNuke,NUKE,spawnGunship,GS,updateBosses,FIGHTERS,applyHit,dmgMult,SPEARS,throwSpear,ARES_HP,ALOOK,isAres,isZeus,applyAresLook,HOLES,dentCar,RADIO,SKYD,updateHurt,applyZeusLook,ZLOOK,ZEUS,zeusThunderbolt,zeusToggleFly,summonJet,jetPanelItems,JET_TYPES,WANTED,explodeAt,BOSSES,spawnTank,spawnGranite,spawnVolt,spawnAurora,spawnWinston,updateHeroMusic,HM,set heat(v){heat=v},showLeaderboard,hideLeaderboard,postLeaderboard,isGod,hasInfiniteMoney,giftItems,giftMoney,watchGifts,SAVE_:()=>SAVE,openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
+window.__game={JAIL,GUARDS,jailPlayer,CELLS,GATE,GFX,PHOTO,RACE,RACES,startRace,UFO,startInvasion,RAMPS,TACOS,TROPHIES,funItems,trophyItems,bikeMissile,MISSILES,damageMyHeli,PH,spawnMyHeli,despawnMyHeli,updatePlayerHeli,heliKey,applyHadesLook,buildHadesParts,HERO,HLOOK,isHero,applyHeroLook,updateHero,SOULS,updateShades,units,heli,HDLOOK,SHADES,summonShade,isHades,dismissShades,JET_TYPES,jetInf,summonJet,damageJet,jetCrash,fireMissile,dropNuke,NUKE,spawnGunship,GS,updateBosses,FIGHTERS,applyHit,dmgMult,SPEARS,throwSpear,ARES_HP,ALOOK,isAres,isZeus,applyAresLook,HOLES,dentCar,RADIO,SKYD,updateHurt,applyZeusLook,ZLOOK,ZEUS,zeusThunderbolt,zeusToggleFly,summonJet,jetPanelItems,JET_TYPES,WANTED,explodeAt,BOSSES,spawnTank,spawnGranite,spawnVolt,spawnAurora,spawnWinston,updateHeroMusic,HM,set heat(v){heat=v},showLeaderboard,hideLeaderboard,postLeaderboard,isGod,hasInfiniteMoney,giftItems,giftMoney,watchGifts,SAVE_:()=>SAVE,openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
   addHeat,toggleVehicle,buy,equip,tryFire,get quest(){return quest},openShop,closeShop,setAim:a=>{aiming=a},setYaw:(y,p)=>{camYaw=y;camPitch=p},raycastAll,camera,setDay:t=>{dayT=t},DOORS,STAFF,enterBuilding,exitBuilding,get interior(){return interior},get rob(){return rob},interiorUse,setYawOnly:y=>{camYaw=y},pedReact,VR,PAD,renderer,hurtPlayer,get DEAL(){return DEAL},punch,get CJ(){return CJ},CAR_TYPES,createVehicle,placeParked,carGeo,get camMode(){return camMode},get cover(){return cover},get stealth(){return stealth},get grenades(){return grenades},set grenades(n){grenades=n},special,get wheelOpen(){return wheelOpen},get imenuOpen(){return imenuOpen},get lightsMode(){return lightsMode},get duck(){return duck},get aiming(){return aiming},get camYaw(){return camYaw}};
 </script>
 </body>
