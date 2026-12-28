@@ -11,6 +11,13 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 **Content:** violence — guns, fighting, blood, robbing banks, stealing cars and fighting the police — and online play in a shared world with other real players (there is no chat). Recommended for ages 13+.
 
 ## Features
+- **🎉 Races, aliens, tacos and an ending (v6.0)** — all under the first line of the **M** menu
+  - **🏁 Street races**: Downtown Dash ($2,000), Wilshire Grand Prix ($3,000) and Freeway 480 ($4,000) against Rosa, Dex and Milo. Drive to a blue flag and press **B** (or start one from the M menu — you get a loaner car). Your best times are saved
+  - **🚗 10 stunt ramps** (orange on the radar): jump them for cash; the longer the jump, the more it pays
+  - **👽 Alien invasion**: three waves of flying saucers and then the mothership. Saucers kidnap people with green beams — shoot them down to save the person. Get out of the green circles
+  - **🌮 20 golden tacos** hidden around the city, $500 each. Find them all to unlock a **jetpack** (B on foot)
+  - **🏅 14 trophies**: get them all to see the ending and become the CITY LEGEND
+  - Races and aliens happen in your own game; other online players don't see them
 - Downtown LA street grid (Figueroa, Grand, Broadway, Wilshire, 7th…), freeway ring, landmarks, shops, hotels and banks with interiors full of staff, bosses and customers
 - GTA 5-style controls with always-on shift lock (Esc = help panel / controls list)
 - Traffic with many car models, hold **F** to carjack, shoot or scare drivers
@@ -31,7 +38,7 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 - **💀 Hades, god of the underworld (needycinema account only)** — can't be hurt; black robes and a cloak with glowing purple trim, a spiked iron crown with soul-gems, a long dark beard, and a wand with a glowing purple orb (other online players see the look). His attack (the fists slot, 🪄 WAND) raises a 5.5-metre skeleton soldier of the underworld from a portal in the ground — black bronze armour, a purple-crested helmet, burning eyes, a glowing sword and a sigil shield. Up to 6 at a time (a 7th makes the oldest crumble). They follow Hades, can't be hurt, and kill anything they hit: cops, SWAT, tanks and bosses with the sword; jets and helicopters with thrown soul-fire javelins.
 - **⚡ OLYMPUS — Winston's own jet**: Winston's jet panel has only one plane, OLYMPUS, a polished-gold fighter that is indestructible (it bounces off buildings and the ground), with unlimited missiles and unlimited nukes (E, a 3-second re-arm between drops). Other accounts can't summon it; their panel still has RAPTOR and STRIKER.
 - **🔱 Ares, god of war (Will account only)** — a bronze Corinthian helmet with a red horsehair crest, bronze armour, a red cape, a leather war-skirt, greaves, a round shield and a spear on his back (other online players see it too). He has **infinite health** (nothing can hurt him) and his attack (the fists slot) **throws spears that do 5,000 damage** — they arc through the air and stick in walls and the ground. His other weapons and his money work normally.
-  - **🏍️ Ares' war-bike**: from the M menu Ares summons a red-and-bronze motorcycle with twin rocket boosters and missile pods. He rides it on the road (W/S, A/D or the mouse to steer, B = turbo up to ~340 km/h), SPACE fires the rockets to take off and fly, SHIFT brings it down, click fires homing missiles (unlimited) and F gets off. It can't be broken — it bounces off walls and shrugs off missiles.
+  - **🏍️ Ares' war-bike**: from the M menu Ares summons a red-and-bronze motorcycle with twin rocket boosters and missile pods. He rides it on the road (W/S, A/D or the mouse to steer, B = turbo up to ~340 km/h), SPACE fires the rockets to take off and fly, SHIFT brings it down, click fires homing missiles (unlimited) and F gets off. On a phone, hold the TURBO button. Other online players see him riding it. It can't be broken — it bounces off walls and shrugs off missiles.
 - **Fighter jets** (modeled on the F-22 Raptor at real size — diamond wings, canted twin tails, gold canopy, panel lines and two-tone grey paint; ailerons, flaperons, stabilators, rudders and thrust-vectoring nozzles move as you fly, the landing gear retracts, afterburner shock diamonds, wingtip vapour in hard turns, contrails up high, navigation lights and strobe): step on the green ring at the LAX Jet Hangar and press E ($8,500 per flight for fuel, maintenance and missiles). W/S throttle, Space afterburner, the mouse steers, pull up past 150 km/h to take off; left click = cannon, right click or Q = homing missiles (lock on to police helicopters, cop cars, SWAT and other players), E = drop a nuke (destroys everything within 150 m — including you if you're too close; 30 s to re-arm), F = eject with a parachute. Other online players see your jet and can shoot it down
 - **Real-world logic**:
   - *Physics*: real gravity (9.81 m/s²) and a ~1 m jump; falls over ~3 m hurt and big falls can kill; hard crashes injure the driver; bullets lose damage at long range; police can barely hit a fast jet in the air
@@ -79,6 +86,7 @@ The same list is on the start menu and in the help panel (Esc).
 | H | Headlights |
 | X | Duck (in car) |
 | M | Interaction menu · gun shop · buy / spawn helicopter ($20,000) · rideshare to LAX ($48) · 🏆 leaderboard · alliances |
+| B | Start a race (in a car at a blue flag) · jetpack (after finding all 20 tacos) |
 | J / N | Join / skip a bank heist |
 | F (near a helicopter) | Fly it / ask for a ride |
 | Space / Shift | Helicopter up / down |
