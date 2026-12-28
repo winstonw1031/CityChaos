@@ -114,7 +114,7 @@ body.mobile #feed{top:60px;font-size:11px}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">ONE CITY, THREE GAMES · <span style="color:#ffd23f">v9.1</span></div>
+  <div class="sub">ONE CITY, THREE GAMES · <span style="color:#ffd23f">v9.2</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div id="askdev" style="margin:4px 0 6px;font:bold 15px Arial;letter-spacing:2px;color:#ffffffcc;display:none">ARE YOU ON A COMPUTER OR A PHONE / iPAD?</div>
   <div style="margin:4px 0 18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="start">START GAME</button><button id="startMobile" style="display:none">📱 MOBILE</button></div>
@@ -3048,7 +3048,8 @@ function selectSlot(n){
 }
 // ---- F: cars only · E: doors, registers, exits
 function vehicleKey(){
-  if(cutscene||interior||CJ||inBR()) return;
+  if(cutscene||interior||CJ) return;
+  if(inBR()){ if(isZeus()&&brFree()&&!PARA.on) heliKey(); return; }      // only the Cloud of Olympus
   if(!player.vehicle&&jetKey()) return;
   if(!player.vehicle&&heliKey()) return;
   if(player.vehicle){ exitVehicle(); return; }
@@ -3143,6 +3144,7 @@ let imenuMode='main';
 function imenuItems(){
   if(inBR()) return [
     {t:'← Back to the lobby',f:()=>{ closeIMenu(); toLobby(); }},
+    ...(isZeus()&&brFree()?[{t:PH.spawned?'☁️ Put the Cloud of Olympus away':'☁️ Summon the Cloud of Olympus',f:()=>{ closeIMenu(); if(PH.spawned) despawnMyHeli(); else{ stopPara(); ZEUS.fly=false; spawnMyHeli(); } }}]:[]),
     {t:'Camera view: '+CAM_NAMES[camMode],f:()=>{ cycleCam(); drawIMenu(); }},
     {t:'Sound: '+(muted?'OFF':'ON'),f:()=>{ toggleMute(); drawIMenu(); }},
     {t:'Graphics: '+GFX.label(),f:()=>{ GFX.cycle(); drawIMenu(); }},
@@ -5187,7 +5189,7 @@ const locLm=document.querySelector('#locLm'), locSt=document.querySelector('#loc
 function updateHUD(vF){
   const v=player.vehicle, w=WEAPONS[inv.cur];
   { const fp=focusPos(), L3=streetAt(fp.x,fp.z); setText(locLm,interior?'🏢 Inside: '+interior.door.name:L3.lm?'📍 '+L3.lm:''); setText(locSt,`${L3.street}  ·  ${L3.dist}, Los Angeles`); }
-  if(hasInfiniteMoney()){ if(cash<99999999){ cash=99999999; } setText(ui.cash,'$∞'); }
+  if(hasInfiniteMoney()){ cash=99999999;   /* the server refuses saves over 100 million */ setText(ui.cash,'$∞'); }
   if(isGod()){ player.health=player.maxHealth; armor=Math.max(armor,100); }
   if(!hasInfiniteMoney()) setText(ui.cash,'$'+Math.floor(cash).toLocaleString());
   setText(ui.mode,JET.inside?`${(JET.T||JET_TYPES.raptor).name} · ${Math.round(JET.speed*3.6)} km/h · ALT ${Math.round(JET.alt)} m · THR ${Math.round(JET.throttle*100)}%${JET.boost?' · AFTERBURNER':''} · 🚀 ${jetInf()?'∞':JET.missiles} · ☢️ ${jetInf()?'∞ ':''}${NUKE.cd>0?Math.ceil(NUKE.cd)+'s':'READY (E)'} · ${jetInf()?'∞ HEALTH':Math.max(0,Math.round(JET.health/(JET.T||JET_TYPES.raptor).hp*100))+'%'}`+(JET.lock?' · 🎯 LOCKED':''):(v?(v.police?'DRIVING · POLICE CAR':'DRIVING')+(duck?' · DUCKING':''):(PH.inside?(PH.cloud?`☁️ CLOUD OF OLYMPUS · ${Math.round(Math.hypot(PH.vel.x,PH.vel.z,PH.vel.y)*3.6)} km/h · ALT ${Math.max(0,Math.round(PH.pos.y-groundY(PH.pos.x,PH.pos.z)))} m${PH.turbo?' · ⚡ BOOST':''} · ⚡ ∞ · UNBREAKABLE`:PH.bike?`🏍️ ARES WAR-BIKE · ${Math.round(Math.hypot(PH.vel.x,PH.vel.z,PH.vel.y)*3.6)} km/h${PH.pos.y-groundY(PH.pos.x,PH.pos.z)>1?' · ALT '+Math.round(PH.pos.y-groundY(PH.pos.x,PH.pos.z))+' m':''}${PH.turbo?' · 🔥 TURBO':''} · 🚀 ∞ · UNBREAKABLE`:'HELICOPTER · '+Math.max(0,Math.round(PH.health/4))+'% · GUN '+(PH.heat>.9?'HOT':'READY')):RIDE.on?'RIDING · ROCKET SEAT':(isZeus()?'⚡ ZEUS · ∞ HEALTH · ':jailed()?'⛓ PRISONER · ':inBR()?'':'CRIMINAL · ')+(cover?'IN COVER':stealth?'STEALTH':'ON FOOT')))+(special.on?' · SLOW-MO':''));
@@ -5387,7 +5389,7 @@ function updateMobileUI(){
   MOB.el.style.display=(started&&!cutscene)?'block':'none';
   if(B.zbolt) set('zbolt',isHero()?'👁<small>LASER</small>':'⚡<small>BOLT</small>');
   if(B.zbolt) B.zbolt.style.display=isZeus()||isHero()?'grid':'none';
-  if(B.zfly){ const bike=PH.inside&&PH.bike, race=raceStartNear(), fly=canFly()&&!v&&!PH.inside&&!JET.inside&&!PARA.on&&!interior;
+  if(B.zfly){ const bike=PH.inside&&PH.bike, race=raceStartNear(), fly=canFly()&&!v&&!PH.inside&&!JET.inside&&(inBR()?brFree():!PARA.on)&&!interior;
     set('zfly',bike?(PH.cloud?'⚡<small>BOOST</small>':'🔥<small>TURBO</small>'):race?'🏁<small>RACE</small>':ZEUS.fly?'🕊<small>LAND</small>':'🕊<small>FLY</small>'); B.zfly.style.display=bike||race||fly?'grid':'none'; }
 }
 // =====================================================================
@@ -5801,7 +5803,7 @@ const hasInfiniteMoney=()=>!!(ONLINE.user&&!ONLINE.user.isAnonymous&&INFINITE_EM
 // "winston" can't die
 const GOD_EMAILS=['winston@citychaos.game'];   // can't be hurt: only winston (Zeus)
 const OTHER_GODS=()=>GAME.mode==='gta';   // Will (Ares) and needycinema (Hades) have their powers in Open City only; in Jailbreak Winston is the only god
-const ZEUS_IN_SKYDROP=false;              // Sky Drop is a fair fight: nobody has powers or infinite health. true lets Winston be Zeus there too
+const ZEUS_IN_SKYDROP=true;               // Winston is Zeus in Sky Drop too, and can't be beaten there: see brMortals for who wins. false makes everyone equal
 const godsOff=()=>inBR()&&!ZEUS_IN_SKYDROP;
 const isGod=()=>!godsOff()&&!!(ONLINE.user&&!ONLINE.user.isAnonymous&&GOD_EMAILS.includes(ONLINE.user.email))||isAres()||isHades();     // can't be hurt
 const isZeus=()=>!godsOff()&&!!(ONLINE.user&&!ONLINE.user.isAnonymous&&ONLINE.user.email==='winston@citychaos.game');  // winston: Zeus look + powers
@@ -5966,6 +5968,7 @@ const BR={st:'w',id:null,t0:0,n:0,go:null,off:0,kills:0,kit:null,jumped:true,see
 const srvNow=()=>Date.now()+BR.off;          // the game server's clock, so everyone agrees on the time
 // ---------- saves (cloud when logged in, this computer otherwise) ----------
 function getSave(){
+  if(hasInfiniteMoney()) cash=Math.min(cash,99999999);
   const owned={}, ammo={}, clip={};
   if(BR.kit) return {v:1,cash:Math.floor(cash),...structuredClone(BR.kit),cars:SAVE.cars.slice(-12),heli:!!SAVE.heli,stats:SAVE.stats,gifted:SAVE.gifted||0,fun:{...SAVE.fun,best:SAVE.fun.best.slice()}};
   for(const k in inv.owned) if(inv.owned[k]) owned[k]=true;
@@ -6149,7 +6152,7 @@ function updatePlayers(dt){
 // ---------- hits between players ----------
 function sendInbox(uid,m){ if(!ONLINE.joined) return; if(m.type==='hit') m.dmg=Math.max(0,Math.min(250,Math.round(m.dmg||0))); ONLINE.fb.D.push(R('inbox/'+uid),{...m,m:MODE_CODE[GAME.mode],...(inBR()?{b:BR.id||''}:{}),from:ONLINE.uid,n:ONLINE.name,t:srvNow()}).catch(()=>{}); }
 function hitPlayer(uid,dmg,kind='gun'){
-  if(inBR()&&!brFighting()) return false;
+  if(inBR()){ if(!brFighting()) return false; const P=ONLINE.players[uid]; if(P&&P.d.b&&P.d.b.z){ if(!(gameTime-BR.zT<4)){ BR.zT=gameTime; toast('⚡ Zeus can\'t be hurt — run!','#ffd23f'); } return false; } }
   if(isAlly(uid)){ toast('That\'s your ally — friendly fire is off','#7ef0a0'); return false; }
   sendInbox(uid,{type:'hit',dmg:Math.round(dmg),kind}); hitMarker(); return true;
 }
@@ -7030,6 +7033,7 @@ function remoteSky(P,d,dt){
   if(d.pa===2&&!P.canopy){ P.canopy=makeCanopy(); P.canopy.position.y=6.2; h.group.add(P.canopy); }
   if(P.canopy) P.canopy.visible=d.pa===2;
 }
+function stopPara(){ PARA.on=PARA.open=false; if(PARA.canopy) PARA.canopy.visible=false; player.model.body.rotation.x=0; }
 function openChute(){ if(!PARA.on||PARA.open) return; PARA.open=PARA.latch=true; PARA.t=0; PARA.canopy.visible=true; sfxNoise(.35,.5,700);
   if(!PARA.cut) toast(`🪂 Parachute open — ${MOB.on?'JUMP':'Space'} = fall faster`,'#7ef0a0'); }
 // put it away in mid-air to fall fast again; it opens by itself one last time just before the ground
@@ -7916,7 +7920,8 @@ function heroMusicTick(){
 // =====================================================================
 const ZEUS={fly:false,cd:0,aura:0};
 function zeusToggleFly(){
-  if(!canFly()||needFreedom()) return; if(player.vehicle||PH.inside||JET.inside||interior||PARA.on) return;
+  if(!canFly()||needFreedom()) return; if(inBR()){ if(!brFree()) return; stopPara(); }
+  if(player.vehicle||PH.inside||JET.inside||interior||PARA.on) return;
   if(!isZeus()&&!isHero()){ toggleJetpack(); return; }
   ZEUS.fly=!ZEUS.fly; const hero=isHero();
   if(ZEUS.fly){ player.vel.set(0,hero?9:6,0); toast(hero?'🦸 FLIGHT — WASD fly where you look · Space up · Ctrl down · Shift = fast · hold T = laser eyes · B to land':'⚡ ZEUS FLIGHT — WASD fly where you look · Space up · Ctrl down · Shift = fast · B to land',hero?'#ffd23f':'#ffe066'); sfxNoise(.4,.6,hero?700:1600); }
@@ -7944,10 +7949,11 @@ function updateZeusFly(dt){
   if(player.vel.length()>45) scareFrom(o,30);
 }
 function zeusThunderbolt(){
-  if(!isZeus()||interior||cutscene) return; if(ZEUS.cd>0) return; ZEUS.cd=.55;
+  if(!isZeus()||interior||cutscene||(inBR()&&!brFree())) return; if(ZEUS.cd>0) return; ZEUS.cd=.55;
   const o=_aimO, d=_cd; aimRay(o,d);
   const hit=raycastAll(o,d,600), pt=(hit.point||o.clone().addScaledVector(d,300)).clone();
   const gy=groundY(pt.x,pt.z); if(pt.y<gy) pt.y=gy;
+  if(inBR()) BR.shot=[++BR.shotN,+pt.x.toFixed(1),+pt.y.toFixed(1),+pt.z.toFixed(1),1];     // so the others see it strike
   // one bolt from your hand, one from the sky
   player.obj.updateMatrixWorld(true); const hand=player.obj.position.clone(); hand.y+=1.6;
   lightning(hand,pt.clone(),0xfff4a0); lightning(hand,pt.clone(),0xffffff);
@@ -7957,7 +7963,7 @@ function zeusThunderbolt(){
   ui.flash.style.background='#eef'; ui.flash.style.transition='none'; ui.flash.style.opacity=.45;
   setTimeout(()=>{ ui.flash.style.transition='opacity .5s'; ui.flash.style.opacity=0; setTimeout(()=>{ ui.flash.style.background=''; ui.flash.style.transition=''; },550); },60);
   sfxNoise(.9,.25,3500); setTimeout(()=>sfxNoise(1,1.6,80),Math.min(1500,hand.distanceTo(pt)/343*1000));
-  shake=Math.max(shake,.4); addHeat(6);
+  shake=Math.max(shake,.4); if(!inBR()) addHeat(6);
 }
 function updateZeus(dt){
   if(ZEUS.cd>0) ZEUS.cd-=dt;
@@ -9776,10 +9782,17 @@ const BR_WAIT=20, BR_JUMP=[3,10], BR_H=420, BR_PHASES={r:[1,.55,.25,.08,0],hold:
 const BR_ITEMS={pistol:[4,'#c9d2d8'],smg:[4,'#7ef0a0'],shotgun:[4,'#7ef0a0'],rifle:[4,'#4aa8ff'],sniper:[2,'#c070ff'],rpg:[.6,'#ffb040'],
   shield:[5,'#4aa8ff','🛡️','Shield +50'],med:[4,'#ff6a6a','➕','Med kit +60'],nade:[2,'#c9d2d8','💣','Grenades'],ammo:[3,'#ffd23f','🧰','Ammo']};
 const brFighting=()=>BR.st==='p'&&BR.jumped;
+const brFree=()=>BR.jumped&&BR.st!=='d'&&!cutscene;          // off the platform and still in it
 const brTime=()=>(srvNow()-BR.t0)/1000;                    // seconds since the match started
 const brIn=d=>!!(d.b&&d.b.g&&BR.id&&d.b.g.i===BR.id);       // is this player in my match?
 const brShows=d=>BR.st==='w'?!!d.b&&d.b.s==='w':brIn(d)&&(d.b.s==='p'||d.b.s==='x');
 const brFoes=()=>Object.values(ONLINE.players).filter(P=>brIn(P.d)&&(P.d.b.s==='p'||(P.d.b.s==='w'&&brTime()<8)));
+// Winston is Zeus here too (b.z) and can't be hurt, so he isn't one of the players you have to outlast. The match ends when
+// only one ordinary player is left, and that player wins, or when Zeus has taken everyone out, and then he wins.
+// Someone who is alone against Zeus from the start wins by staying alive until the ring has closed (BR_END).
+const BR_END=[...BR_PHASES.hold,...BR_PHASES.shrink].reduce((a,b)=>a+b,0);
+const brMortals=()=>brFoes().filter(P=>!P.d.b.z);
+const brWinner=()=>Object.values(ONLINE.players).find(P=>brIn(P.d)&&P.d.b.s==='x');
 function brRandom(id){ let h=2166136261; for(const c of String(id)) h=Math.imul(h^c.charCodeAt(0),16777619); return heistRand(h>>>0); }
 
 // ---------- the ring ----------
@@ -9864,6 +9877,7 @@ const PAD_G=(()=>{ // the platform you jump from
   g.add(d,r); for(let i=0;i<4;i++){ const a=i*Math.PI/2+.78, f=new THREE.Mesh(new THREE.ConeGeometry(.3,1.5,12,1,true).rotateX(Math.PI).translate(0,-1.1,0),new THREE.MeshBasicMaterial({color:0x6fc8ff,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false})); f.position.set(Math.cos(a)*1.6,0,Math.sin(a)*1.6); g.add(f); }
   g.visible=false; scene.add(g); return g; })();
 function brDrop(x,z,tx,tz){ // up on a platform, looking towards (tx,tz)
+  if(PH.spawned) despawnMyHeli(); ZEUS.fly=false;
   cutscene=null; ui.big.style.opacity=0; brEmptyHands(); player.stun=0; player.vel.set(0,0,0); stealth=false; cover=null; ONLINE.killer=null;
   player.model.body.visible=true; player.model.body.rotation.set(0,0,0); player.model.body.position.set(0,0,0);
   PARA.on=PARA.open=false; if(PARA.canopy) PARA.canopy.visible=false;
@@ -9876,12 +9890,13 @@ function brPractice(why){ // free play until there are enough real players
   const a=Math.random()*Math.PI*2; brDrop(Math.cos(a)*200,Math.sin(a)*200,0,0); if(why) toast(why,'#ffd23f');
 }
 function brStart(go){
-  BR.st='p'; BR.id=go.i; BR.t0=go.t; BR.n=go.n; BR.go=null; BR.kills=0; BR.endT=0; BR.dmgT=0; BR.shot=null; BR.by=''; BR.seen=new Set(); clearLoot();
+  BR.st='p'; BR.id=go.i; BR.t0=go.t; BR.n=go.n; BR.go=null; BR.kills=0; BR.endT=0; BR.dmgT=0; BR.shot=null; BR.by=''; BR.seen=new Set(); BR.men=new Set(); clearLoot();
   BR.ring=brMakeRing(go.i,go.n); scatterLoot(go.i,BR.ring[0],Math.min(130,70+10*go.n));
   const ids=[ONLINE.uid,...Object.values(ONLINE.players).filter(P=>brIn(P.d)).map(P=>P.uid)].sort(), c=BR.ring[0];
   const a=brRandom(go.i+'drop')()*Math.PI*2+ids.indexOf(ONLINE.uid)/ids.length*Math.PI*2;           // spread evenly around the ring
   brDrop(c.x+Math.cos(a)*c.r*.75,c.z+Math.sin(a)*c.r*.75,c.x,c.z); feedEl.innerHTML='';
-  if(imenuOpen) closeIMenu(); toast(`${ids.length} players — last one standing wins!`,'#ffb040'); [440,554,659].forEach((f,i)=>setTimeout(()=>sfxBeep(f,.2,.12),i*160));
+  const zeus=!isGod()&&Object.values(ONLINE.players).some(P=>brIn(P.d)&&P.d.b.z);
+  if(imenuOpen) closeIMenu(); toast(isGod()?'⚡ You are Zeus — take everyone out before only one is left!':zeus?`⚡ ZEUS is in this match! ${ids.length>2?'Outlast the other players to win':'Stay alive until the ring has closed to win'}`:`${ids.length} players — last one standing wins!`,'#ffb040'); [440,554,659].forEach((f,i)=>setTimeout(()=>sfxBeep(f,.2,.12),i*160));
 }
 function brHold(dt){ // standing on the platform, or watching after you're out
   const o=player.obj;
@@ -9903,6 +9918,10 @@ function brDied(){ // called when your health runs out
   bigText('#'+BR.place,'#ffb040'); toast(K?`${K.n} took you out`:BR.ringT&&gameTime-BR.ringT<.1?'You were caught outside the ring':'You\'re out','#ff7070');
   if(ONLINE.joined){ ONLINE.sendT=0; worldSend(1); }                                               // tell the others right away
 }
+function brOutlived(P){ // Zeus can't be taken out, but somebody lasted longer than all the others
+  BR.st='d'; BR.endT=0; BR.place=2; BR.by=''; BR.drop='fists'; if(PH.spawned) despawnMyHeli(); ZEUS.fly=false; stopPara(); ONLINE.sendT=0;
+  bigText('#2','#ffb040'); toast(`${P.d.n} outlasted everyone and wins`,'#ffd23f'); setTimeout(()=>{ if(BR.st==='d') ui.big.style.opacity=0; },3000);
+}
 function brAfterDeath(){ player.health=player.maxHealth; player.stun=0; player.vel.set(0,0,0); player.model.body.rotation.set(0,0,0); player.model.body.position.set(0,0,0); }
 function brWin(){
   BR.st='x'; BR.endT=0; ONLINE.sendT=0; SAVE.stats.wins=(SAVE.stats.wins|0)+1; reward(2500); fireworks(7);
@@ -9912,14 +9931,14 @@ function brWin(){
 // ---------- what goes over the network ----------
 function brSend(d){
   const b=d.b={s:BR.st,k:BR.kills,a:+camPitch.toFixed(2)}, g=BR.st==='w'?BR.go:{i:BR.id,t:BR.t0,n:BR.n};
-  if(g) b.g=g; if(!WEAPONS[inv.cur].melee) b.w=inv.cur; if(BR.st==='d'){ b.by=BR.by; if(BR.drop!=='fists') b.dr=BR.drop; }
+  if(g) b.g=g; if(isGod()) b.z=1; if(!WEAPONS[inv.cur].melee) b.w=inv.cur; if(BR.st==='d'){ b.by=BR.by; if(BR.drop!=='fists') b.dr=BR.drop; }
   if(BR.st!=='w'&&BR.mine.length) b.l=BR.mine.slice(-12); if(BR.shot) b.sh=BR.shot;
 }
 function brWatch(uid,old,d){ // news about another player
   if(BR.st==='w'||!brIn(d)) return; const b=d.b;
   if(Array.isArray(b.l)) for(const id of b.l) if(!BR.taken.has(id)) takeLoot(id);
   if(!old||old.s!=='p'||!old.g||old.g.i!==BR.id) return;
-  if(b.s==='d'){ feed(b.by?`${b.by} took out ${d.n}`:`${d.n} is out`);
+  if(b.s==='d'&&!b.z){ feed(b.by?`${b.by} took out ${d.n}`:`${d.n} is out`);
     if(WEAPONS[b.dr]) addLoot('D'+uid,b.dr,d.x,d.z); addLoot('M'+uid,'med',d.x+1.6,d.z); }             // they leave their gun behind
   else if(b.s==='x'&&BR.st==='d') feed(`${d.n} wins!`);
 }
@@ -9934,8 +9953,9 @@ function brRemote(P,d){ // their gun, where they aim, and their shots
   const b=d.b, w=WEAPONS[b.w], h=P.h; if(P.tag) P.tag.visible=BR.st!=='p';                            // a name tag would give them away
   if(!P.gun){ P.gun=new THREE.Mesh(new THREE.BoxGeometry(.055,1,.1),M.gun); h.hands[0].add(P.gun); }
   P.gun.visible=!!w; if(w){ P.gun.scale.y=w.len; P.gun.position.set(0,.04-w.len/2,.03); if(!d.pa) aimPose(h,(b.a||0)*.8,w.len>.6); }
-  if(b.sh&&P.shotN!==b.sh[0]){ const first=P.shotN===undefined; P.shotN=b.sh[0]; if(first||!w) return;
+  if(b.sh&&P.shotN!==b.sh[0]){ const first=P.shotN===undefined; P.shotN=b.sh[0]; if(first||(!w&&!b.sh[4])) return;
     const g=h.group, s=g.rotation.y, from=_v2.set(g.position.x+Math.sin(s)*.8,g.position.y+1.4,g.position.z+Math.cos(s)*.8), dist=from.distanceTo(camWorld);
+    if(b.sh[4]){ const a=from.clone(), z=new THREE.Vector3(b.sh[1],b.sh[2],b.sh[3]), up=z.clone(); up.y+=220; lightning(a,z,0xfff4a0); lightning(up,z.clone(),0xffffff); if(dist<600) sfxNoise(.9*Math.max(.15,1-dist/600),1.1,300); return; }
     tracer(from,_v3.set(b.sh[1],b.sh[2],b.sh[3]),0xffc070); if(dist<320) sfxNoise(w.snd[0]*Math.max(.12,1-dist/320),w.snd[1],w.snd[2]); }
 }
 
@@ -9960,9 +9980,13 @@ function updateBR(dt){
     Z=brRingAt(t); RING_WALL.visible=Z.r>.5; RING_WALL.position.set(Z.x,0,Z.z); RING_WALL.scale.set(Z.r,230,Z.r); RING_WALL.material.map.offset.x=gameTime*.05;
     if(BR.st==='p'){
       BR.dmgT+=dt; const out=Math.hypot(p.x-Z.x,p.z-Z.z)>Z.r;
-      if(BR.dmgT>=1){ BR.dmgT=0; if(out&&BR.jumped&&!PARA.on&&!cutscene){ BR.ringT=gameTime; hurtPlayer(Z.dmg); sfxNoise(.2,.2,500); } }
-      if(BR.st==='p'){ BR.endT=foes.length||!BR.online?0:BR.endT+dt;
-        if(BR.endT>2.5){ if(BR.seen.size) brWin(); else if(t>8) brPractice('Nobody else made it into the match'); } } }
+      if(BR.dmgT>=1){ BR.dmgT=0; if(out&&BR.jumped&&!PARA.on&&!cutscene&&!isGod()){ BR.ringT=gameTime; hurtPlayer(Z.dmg); sfxNoise(.2,.2,500); } }
+      if(BR.st==='p'){
+        const men=brMortals(), W=isGod()&&brWinner(); for(const P of men) BR.men.add(P.uid);
+        if(W){ brOutlived(W); brPanel(Z); return; }
+        const zeusOnly=foes.length>0&&!men.length, done=isGod()?!men.length:!foes.length||(zeusOnly&&(BR.men.size>0||t>BR_END));
+        BR.endT=done&&BR.online?BR.endT+dt:0;
+        if(BR.endT>2.5||(zeusOnly&&t>BR_END&&!isGod()&&BR.online)){ if(BR.seen.size) brWin(); else if(t>8) brPractice('Nobody else made it into the match'); } } }
     else{ BR.endT=BR.st==='x'||foes.length<2?BR.endT+dt:0; if(BR.st==='x'&&BR.endT>3) ui.big.style.opacity=0; if(BR.endT>8&&!cutscene) brPractice(); }
   }
   for(let i=BR.loot.length-1;i>=0;i--){ const q=BR.loot[i], d=Math.hypot(q.x-p.x,q.z-p.z); q.g.visible=d<170; if(!q.g.visible) continue; q.s.position.y=1+Math.sin(gameTime*2.4+q.x)*.12;
@@ -9977,6 +10001,9 @@ function brPanel(Z){
     else if(BR.go){ b=`Match starts in ${mm((BR.go.t-srvNow())/1000)}`; c=`${n+1} players ready`; }
     else{ b='Waiting for another real player to join'; c=busy?`${busy} still fighting in the current match`:'The match starts by itself. Nobody gets hurt in practice'; } }
   else{ const n=BR.st==='d'?Object.values(ONLINE.players).filter(P=>brIn(P.d)&&P.d.b.s!=='d').length:brFoes().length+1; a='LAST ONE STANDING'; b=`${n} left · ${BR.kills} knockout${BR.kills===1?'':'s'}${BR.st==='d'?` · you came #${BR.place}`:''}`;
+    if(BR.st==='p'){ const m=brMortals().length, t=brTime();
+      if(isGod()){ a='YOU ARE ZEUS'; b=`${m} player${m===1?'':'s'} left to take out · ${BR.kills} knockout${BR.kills===1?'':'s'}`; }
+      else if(brFoes().length>m){ a='⚡ ZEUS IS HUNTING'; b=m||BR.men.size?`${m+1} player${m?'s':''} left, and Zeus · ${BR.kills} knockout${BR.kills===1?'':'s'}`:`Stay alive for ${mm(BR_END-t)} to win`; } }
     c=BR.st==='x'?'You won this one!':Z.moving?`The ring is closing — ${mm(Z.left)}`:Z.next?`The ring closes in ${mm(Z.left)}`:'The ring has closed'; }
   ui.quest.style.display='block'; setText(ui.qtitle,a); setText(ui.qobj,b); setText(ui.qtime,c);
 }
@@ -9986,7 +10013,7 @@ function brHint(){
   if(BR.st==='d') return BR.spec?`Watching ${BR.spec.d.n}${brFoes().length>1?` · ${K} = next player`:''}`:'The match is over';
   if(!BR.jumped){ const w=BR.st==='p'?BR_JUMP[0]-brTime():0; return w>0?`Get ready… ${Math.ceil(w)}`:`${K} — Jump!`; }
   if(PARA.on) return PARA.open?`Steer with ${MOB.on?'the stick':'WASD'}${canCloseChute()?` · ${K} = fall faster`:''}`:`${MOB.on?'Stick':'WASD'} to glide · look down and go forward to dive · ${K} opens the parachute low down`;
-  if(BR.st==='p'){ const Z=brRingAt(brTime()), d=Math.hypot(p.x-Z.x,p.z-Z.z)-Z.r; if(d>0) return `🔥 OUTSIDE THE RING — run ${Math.ceil(d)} m to the ${compass(Z.x-p.x,Z.z-p.z)||'middle'}!`; }
+  if(BR.st==='p'){ const Z=brRingAt(brTime()), d=Math.hypot(p.x-Z.x,p.z-Z.z)-Z.r; if(d>0&&!isGod()) return `🔥 OUTSIDE THE RING — run ${Math.ceil(d)} m to the ${compass(Z.x-p.x,Z.z-p.z)||'middle'}!`; }
   return '';
 }
 function brMap(){
