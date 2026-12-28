@@ -11,6 +11,12 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 **Content:** violence — guns, fighting, blood, robbing banks, stealing cars and fighting the police — and online play in a shared world with other real players (there is no chat). Recommended for ages 13+.
 
 ## Features
+- **🌸 A more beautiful Olympus (v10.3)**
+  - Golden light, a rose-coloured horizon, a sea of clouds, snowy mountains and a rainbow
+  - The temple has a painted ceiling with golden stars, a polished floor, a red carpet, drapes, lanterns and grander thrones
+  - A ring of shallow water with lilies, blossom trees, roses, wisteria, floating gardens and white doves
+  - Every bedroom has its own rug, tapestry, curtains, garlands and lights in its god's colours; servants wear long robes and wreaths; gods have a halo
+  - Nothing about how it plays changed. The city isn't drawn while you are up there, and phones get fewer plants
 - **👑 The Queen of Olympus (v10.2)**
   - Aphrodite, goddess of love and beauty, marries Zeus. She stands by her own throne in the temple; Zeus starts the **royal wedding** with **E** next to her, or from the **M** menu up there. She walks up the aisle, the servants are the guests, and she is crowned Queen of Olympus. It takes 40 seconds, and allies who are up there see it too
   - She is always computer-controlled. A player who chooses Aphrodite at the altar still gets her powers and has no part in the wedding

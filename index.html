@@ -114,7 +114,7 @@ body.mobile #feed{top:60px;font-size:11px}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">ONE CITY, THREE GAMES · <span style="color:#ffd23f">v10.2</span></div>
+  <div class="sub">ONE CITY, THREE GAMES · <span style="color:#ffd23f">v10.3</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div id="askdev" style="margin:4px 0 6px;font:bold 15px Arial;letter-spacing:2px;color:#ffffffcc;display:none">ARE YOU ON A COMPUTER OR A PHONE / iPAD?</div>
   <div style="margin:4px 0 18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="start">START GAME</button><button id="startMobile" style="display:none">📱 MOBILE</button></div>
@@ -5076,6 +5076,7 @@ function updateSky(dt){
   const fp=focusPos();
   if(el>-.05){ sunDir.set(Math.cos(ang),Math.max(el,.05),.35).normalize(); sun.color.copy(SUN_DUSK).lerp(SUN_DAY,clamp(el*3,0,1)); sun.intensity=4.4*dayF+.05; }
   else{ sunDir.set(-Math.cos(ang),-el,-.35).normalize(); sun.color.copy(MOON); sun.intensity=.35; }
+  if(OLY.on){ sunDir.set(.60,.40,.62).normalize(); sun.color.setHex(0xffdcae); sun.intensity=4.3; skyCol.setHex(0xf0c3b4); scene.background.copy(skyCol); scene.fog.color.copy(skyCol); scene.fog.near=170; scene.fog.far=1250; }      // Olympus has its own light: a low golden sun and a rose-coloured horizon
   aimSun(fp);
   hemi.intensity=.42-.06*dayF;                       // most of the soft light now comes from the sky itself (CITY_ENV)
   if(interior){ sun.intensity=0; hemi.intensity=.4; }
@@ -8850,10 +8851,10 @@ function updateSkyDome(dt){
   const u=SKYD.u, cl=typeof WX==='undefined'||OLY.on?0:WX.cloud, dayF=1-night;
   SKYD.mesh.position.copy(camera.getWorldPosition(_v3)); SKYD.mesh.visible=!interior;
   u.hor.value.copy(scene.fog.color);
-  _skTop.copy(scene.fog.color).lerp(_skDeep,.86*dayF*(1-cl*.8)); _skTop.lerp(_skNight,night*.7); u.top.value.copy(_skTop);
+  _skTop.copy(scene.fog.color).lerp(_skDeep,.86*dayF*(1-cl*.8)); _skTop.lerp(_skNight,night*.7); if(OLY.on) _skTop.setHex(0x3f6fd0); u.top.value.copy(_skTop);
   u.sun.value.copy(sunDir); u.sunCol.value.copy(sun.color);
   const above=sunDir.y>0&&dayF>.02; u.sunK.value=above?(1-cl*.85)*Math.min(1,dayF*1.4):0; u.moonK.value=night>.6?(1-cl)*night:0;
-  u.cloud.value=.3+cl*.7; u.t.value+=dt;
+  u.cloud.value=OLY.on?.36:.3+cl*.7; u.t.value+=dt;
   u.cloudCol.value.setRGB(1,1,1).multiplyScalar(.25+.85*dayF).lerp(sun.color,.25*dayF).multiplyScalar(1-cl*.45);
   // eyes adapt to the dark a little, like a real camera
   renderer.toneMappingExposure=(interior?.72:1.06)+.3*night;
@@ -8870,16 +8871,17 @@ function aimSun(fp){
 // ---- CITY_ENV: a small picture of the live sky plus a skyline all round, re-taken every few seconds.
 // It lights everything softly from above and is what car paint, windows, puddles and chrome reflect.
 const CITY_ENV=(()=>{
-  const U={...SKYD.u,uNight:{value:0},uSun:{value:1}}, sc=new THREE.Scene();
+  const U={...SKYD.u,uNight:{value:0},uSun:{value:1},uOly:{value:0}}, sc=new THREE.Scene();
   sc.add(new THREE.Mesh(new THREE.SphereGeometry(50,48,24),new THREE.ShaderMaterial({uniforms:U,side:THREE.BackSide,
     vertexShader:'varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader:SKY_GLSL+`uniform float uNight,uSun;
+    fragmentShader:SKY_GLSL+`uniform float uNight,uSun,uOly;
       void main(){ vec3 v=normalize(d), c=skyColor(v,0.); float a=atan(v.z,v.x)/6.28318*26., b=floor(a), e=v.y/length(v.xz);
-        float H=.12+.55*pow(h(vec2(b,3.)),1.8), facing=.35+.65*max(0.,dot(normalize(v.xz+1e-4),-normalize(sun.xz+1e-4)));
+        float H=uOly>.5?-9.:.12+.55*pow(h(vec2(b,3.)),1.8), facing=.35+.65*max(0.,dot(normalize(v.xz+1e-4),-normalize(sun.xz+1e-4)));
         if(e<H&&e>-.03){ float k=h(vec2(b,9.)); vec3 w=mix(vec3(.34,.36,.38),vec3(.46,.40,.33),k); vec2 g=vec2(fract(a)*7.,e*38.); vec2 gi=floor(g), gf=fract(g);
           float win=step(.2,gf.x)*step(gf.x,.85)*step(.25,gf.y)*step(gf.y,.8);
           vec3 day=mix(w*(hor*.5+sunCol*facing*uSun*.75),mix(hor,top,.5)*.35,win*.7);
           c=mix(day,hor,.18)+win*step(.62,h(gi+b*7.))*vec3(1.,.74,.42)*uNight*.9; }
+        else if(e<=-.03&&uOly>.5) c=mix(vec3(.98,.86,.84),vec3(.80,.78,.92),clamp(-e,0.,1.))*(hor*.35+sunCol*.42);      // on Olympus: bright clouds below, no skyline
         else if(e<=-.03){ c=vec3(.15,.15,.155)*(hor*.9+sunCol*uSun*.9)+vec3(.10,.07,.04)*uNight*.35; }
         gl_FragColor=vec4(c,1.); }`})));
   const room=new THREE.Scene(); room.add(new THREE.Mesh(new THREE.SphereGeometry(50,24,16),new THREE.ShaderMaterial({side:THREE.BackSide,vertexShader:'varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -8890,9 +8892,9 @@ const CITY_ENV=(()=>{
 function updateCityEnv(dt){
   const E=CITY_ENV; U_TIME.value+=dt; E.age+=dt;
   if(interior){ scene.environment=E.inside; return; }
-  const key=sunDir.y+night*2+WX.cloud+WX.rain*.5;
+  const key=OLY.on?-7:sunDir.y+night*2+WX.cloud+WX.rain*.5;
   if(!E.rt||E.age>(LOW?20:6)||(Math.abs(key-E.key)>.12&&E.age>.7)){ E.age=0; E.key=key;
-    E.U.uNight.value=night; E.U.uSun.value=Math.min(1,sun.intensity/4.4);
+    E.U.uOly.value=OLY.on?1:0; E.U.uNight.value=night; E.U.uSun.value=Math.min(1,sun.intensity/4.4);
     const old=E.rt; E.rt=E.pm.fromScene(E.sc,0); if(old) old.dispose(); }
   scene.environment=E.rt.texture;
 }
@@ -10117,11 +10119,212 @@ function olyUV(g,s){ // texture size in metres, whatever the shape
   for(let i=0;i<P.count;i++){ const nx=Math.abs(N.getX(i)), ny=Math.abs(N.getY(i)), nz=Math.abs(N.getZ(i)), x=P.getX(i), y=P.getY(i), z=P.getZ(i);
     if(ny>=nx&&ny>=nz){ U[i*2]=x/s; U[i*2+1]=z/s; } else if(nx>nz){ U[i*2]=z/s; U[i*2+1]=y/s; } else { U[i*2]=x/s; U[i*2+1]=y/s; } }
   g.setAttribute('uv',new THREE.BufferAttribute(U,2)); return g; }
+// ---------- how it looks (v10.3): noise, marble, mountains, clouds and everything that grows up there ----------
+const olyHash=(x,y,s)=>{ let h=Math.imul(x|0,374761393)^Math.imul(y|0,668265263)^Math.imul(s|0,1274126177); h=Math.imul(h^(h>>>13),1103515245); return ((h^(h>>>16))>>>0)/4294967296; };
+function olyNoise(x,y,s=0,p=0){ // smooth value noise 0..1; p: repeat after p steps, for textures without seams
+  const X=Math.floor(x), Y=Math.floor(y), fx=x-X, fy=y-Y, u=fx*fx*fx*(fx*(fx*6-15)+10), v=fy*fy*fy*(fy*(fy*6-15)+10), w=n=>p?((n%p)+p)%p:n, a=w(X), b=w(X+1), c=w(Y), d=w(Y+1);
+  const n0=olyHash(a,c,s), n1=olyHash(b,c,s), n2=olyHash(a,d,s), n3=olyHash(b,d,s); return n0+(n1-n0)*u+(n2-n0)*v+(n0-n1-n2+n3)*u*v; }
+const olyFbm=(x,y,s,o,p=0)=>{ let t=0, a=.5, n=0; for(let i=0;i<o;i++){ t+=a*olyNoise(x,y,s+i*17,p); n+=a; x*=2; y*=2; p*=2; a*=.5; } return t/n; };
+function olyPixels(S,f){ // a square texture computed pixel by pixel: f(u,v) gives [r,g,b] 0..255
+  return ctex(S,S,(c)=>{ const I=c.createImageData(S,S), D=I.data; for(let y=0;y<S;y++) for(let x=0;x<S;x++){ const q=f(x/S,y/S), i=(y*S+x)*4; D[i]=q[0]; D[i+1]=q[1]; D[i+2]=q[2]; D[i+3]=255; } c.putImageData(I,0,0); }); }
+function olyNormals(S,h,k){ // a bump pattern as a normal map: h(u,v) is the height, k how strong
+  const H=new Float32Array(S*S); for(let y=0;y<S;y++) for(let x=0;x<S;x++) H[y*S+x]=h(x/S,y/S);
+  const t=olyPixels(S,(u,v)=>{ const x=Math.round(u*S), y=Math.round(v*S), a=H[y*S+(x+1)%S]-H[y*S+(x+S-1)%S], b=H[((y+1)%S)*S+x]-H[((y+S-1)%S)*S+x], nx=-a*k, ny=b*k, l=Math.hypot(nx,ny,1); return [127.5+127.5*nx/l,127.5+127.5*ny/l,127.5+127.5/l]; }); t.colorSpace=THREE.NoColorSpace; return t; }
+const olyMarbleAt=(u,v)=>{ // white marble with soft grey veins and a few golden ones
+  const wx=olyFbm(u*3,v*3,5,3,3), wy=olyFbm(u*3,v*3,41,3,3), n=olyFbm(u*4+wx*2.4,v*4+wy*2.4,9,4,4), g=olyFbm(u*2+wy*2,v*2+wx*2,77,3,2), a=Math.pow(1-Math.min(1,Math.abs(n-.5)*7),5), b=Math.pow(1-Math.min(1,Math.abs(g-.52)*11),6), c=(wx-.5)*16;
+  return [247+c-a*24-b*6,243+c-a*25-b*14,237+c-a*19-b*36]; };
+function olyMarbles(){
+  const R=olyRand(4242), base=olyPixels(512,olyMarbleAt), im=base.image;
+  const wall=ctex(1024,1024,(c,w)=>{ // big blocks with fine joints
+    for(let r=0;r<4;r++) for(let i=-1;i<3;i++){ const x=(i+(r%2)*.5)*w/2, y=r*w/4; c.save(); c.beginPath(); c.rect(x,y,w/2,w/4); c.clip(); c.drawImage(im,x-R()*300,y-R()*300,1100,1100); const s=R(); c.fillStyle=`rgba(${s<.5?'255,244,224':'214,214,232'},${.10+R()*.14})`; c.fillRect(x,y,w/2,w/4);
+      const g=c.createLinearGradient(0,y,0,y+w/4); g.addColorStop(0,'rgba(255,255,255,.35)'); g.addColorStop(.06,'rgba(255,255,255,0)'); g.addColorStop(.93,'rgba(90,80,90,0)'); g.addColorStop(1,'rgba(90,80,90,.34)'); c.fillStyle=g; c.fillRect(x,y,w/2,w/4); c.strokeStyle='rgba(120,108,104,.55)'; c.lineWidth=3; c.strokeRect(x,y,w/2,w/4); c.restore(); } });
+  const tile=ctex(1024,1024,(c,w)=>{ // polished floor: cream and powder-blue squares, little golden diamonds where they meet
+    const q=w/4; for(let i=0;i<4;i++) for(let j=0;j<4;j++){ c.save(); c.beginPath(); c.rect(i*q,j*q,q,q); c.clip(); c.drawImage(im,i*q-R()*500,j*q-R()*500,900,900); c.fillStyle=(i+j)%2?'rgba(118,146,190,.50)':'rgba(255,240,214,.22)'; c.fillRect(i*q,j*q,q,q); c.restore(); c.strokeStyle='rgba(206,164,84,.9)'; c.lineWidth=4; c.strokeRect(i*q,j*q,q,q); }
+    for(let i=0;i<=4;i++) for(let j=0;j<=4;j++){ c.save(); c.translate(i*q,j*q); c.rotate(Math.PI/4); c.fillStyle='#d9ae55'; c.fillRect(-26,-26,52,52); c.fillStyle='#fbf3df'; c.fillRect(-14,-14,28,28); c.restore(); } });
+  const coffer=ctex(512,512,(c,w)=>{ // one square of the temple ceiling: a night-blue panel with a golden star
+    c.drawImage(im,0,0,w,w); const sq=(m,col)=>{ c.fillStyle=col; c.fillRect(m,m,w-2*m,w-2*m); }; sq(46,'#c79a45'); sq(56,'#efe6d6'); sq(84,'#c79a45'); sq(94,'#e2d6c2'); sq(116,'#b98a3a'); const g=c.createRadialGradient(w/2,w/2,20,w/2,w/2,190); g.addColorStop(0,'#5f86d8'); g.addColorStop(1,'#1f3578'); sq(124,g);
+    c.translate(w/2,w/2); for(let i=0;i<16;i++){ c.rotate(Math.PI/8); c.fillStyle=i%2?'#ffe08a':'#e8b64c'; c.beginPath(); c.moveTo(0,i%2?-112:-74); c.lineTo(15,-22); c.lineTo(-15,-22); c.fill(); } c.fillStyle='#fff0b8'; c.beginPath(); c.arc(0,0,24,0,7); c.fill(); for(let i=0;i<8;i++){ c.rotate(Math.PI/4); c.fillStyle='rgba(255,240,190,.9)'; c.beginPath(); c.arc(98,66,4,0,7); c.fill(); } });
+  const roof=ctex(256,256,(c,w)=>{ for(let i=0;i<8;i++) for(let j=0;j<4;j++){ const k=R(), y=i*32, x=j*64+(i%2)*32; for(const X of [x,x-w]){ const g=c.createLinearGradient(0,y,0,y+32); g.addColorStop(0,'#5e2c1c'); g.addColorStop(.35,`rgb(${206+k*34},${112+k*30},${74+k*22})`); g.addColorStop(.6,`rgb(${222+k*30},${134+k*26},${92+k*20})`); g.addColorStop(1,'#6e3522'); c.fillStyle=g; c.fillRect(X,y,64,32); c.fillStyle='rgba(60,20,10,.45)'; c.fillRect(X,y,5,32); } } });
+  return {base,wall,tile,coffer,roof}; }
+// ---- mountains: one smooth range with ridges, rock on the steep sides and snow everywhere else
+const OLY_PEAKS=[[0,-330,118,205],[-120,-300,70,118],[128,-318,78,140],[-255,-260,80,112],[262,-250,84,120],[-60,-420,95,175],[75,-430,95,185],[-390,-110,90,92],[400,-90,95,100],[-210,-400,95,150],[225,-410,95,160],[-420,90,80,60],[430,110,80,66]];
+function olyMountains(parent){
+  const NA=LOW?200:380, NR=LOW?50:100, P=[], I=[], C2=[], A0=2.45;
+  const H=(x,z)=>{ let e=0; for(const [px,pz,w,h] of OLY_PEAKS){ const d=Math.hypot(x-px,z-pz)/w; if(d<2.6) e=Math.max(e,h*Math.pow(Math.max(0,1-d/2.6),1.55)*1.25); } const wx=(olyFbm(x*.012,z*.012,3,3)-.5)*60, wz=(olyFbm(x*.012,z*.012,31,3)-.5)*60; let r=0, a=.55, f=.0105, w=1; for(let i=0;i<5;i++){ let n=1-Math.abs(olyNoise((x+wx)*f,(z+wz)*f,60+i*7)*2-1); n*=n*w; w=Math.min(1,n*1.7); r+=n*a; a*=.5; f*=2.1; } return -62+e*(.38+.85*r)+r*14; };
+  for(let j=0;j<=NR;j++) for(let i=0;i<=NA;i++){ const a=(i/NA*2-1)*A0, r=186+Math.pow(j/NR,1.25)*400, x=Math.sin(a)*r, z=-Math.cos(a)*r; P.push(x,H(x,z),z); }
+  for(let j=0;j<NR;j++) for(let i=0;i<NA;i++){ const a=j*(NA+1)+i, b=a+1, c=a+NA+1, d=c+1; I.push(a,b,c,b,d,c); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setIndex(I); g.computeVertexNormals(); const N=g.attributes.normal, U=[];
+  for(let i=0;i<N.count;i++){ const x=P[i*3], y=P[i*3+1], z=P[i*3+2], n=olyFbm(x*.05,z*.05,90,3), k=clamp((N.getY(i)-.60-(n-.5)*.7+clamp((y-30)/260,0,.10))*5,0,1), v=.24+.30*n; C2.push(lerp(v*1.04,.84,k),lerp(v*.93,.85,k),lerp(v*1.04,.92,k)); U.push(x/46,(z+y*.8)/46); }
+  g.setAttribute('color',new THREE.Float32BufferAttribute(C2,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));
+  const o=new THREE.Mesh(g,mat(0xffffff,.95,0,{vertexColors:true,normalMap:olyNormals(256,(u,v)=>olyFbm(u*8,v*8,12,4,8),5),normalScale:new THREE.Vector2(.9,.9)})); o.frustumCulled=false; parent.add(o); return o; }
+// ---- the sea of clouds: soft hills of cloud far below, and round tufts that always face you
+function olyCloudSea(parent){
+  const NA=LOW?120:220, NR=LOW?46:84, P=[], I=[], C2=[], top=new THREE.Color(0xe9dfe0), low=new THREE.Color(0x8d95cc), q=new THREE.Color();
+  const H=(x,z)=>{ let t=0,a=.6,f=.013; for(let i=0;i<4;i++){ const n=Math.abs(olyNoise(x*f+3,z*f+8,200+i*9)*2-1); t+=a*Math.sqrt(n); a*=.46; f*=2.2; } return t; };
+  for(let j=0;j<=NR;j++) for(let i=0;i<=NA;i++){ const a=i/NA*Math.PI*2, r=24+Math.pow(j/NR,1.7)*1050, x=Math.sin(a)*r, z=Math.cos(a)*r, h=H(Math.abs(i-NA)<1?0:x,i===NA?r:z); P.push(x,-46+h*(14+Math.min(1,r/420)*22),z); q.copy(low).lerp(top,clamp((h-.38)*1.9,0,1)); C2.push(q.r,q.g,q.b); }
+  for(let j=0;j<NR;j++) for(let i=0;i<NA;i++){ const a=j*(NA+1)+i, b=a+1, c=a+NA+1, d=c+1; I.push(a,c,b,b,c,d); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(C2,3)); g.setIndex(I); g.computeVertexNormals();
+  const o=new THREE.Mesh(g,mat(0xffffff,1,0,{vertexColors:true,emissive:0xe6cfd8,emissiveIntensity:.12})); o.frustumCulled=false; parent.add(o); return o; }
+function olyTufts(parent){
+  const R=olyRand(515), tex=ctex(512,512,(c,w)=>{ c.clearRect(0,0,w,w); const N=64; for(let k=0;k<N;k++){ const a=R()*6.283, d=Math.pow(R(),.7), x=w/2+Math.cos(a)*d*w*.30, y=w*.56+Math.sin(a)*d*w*.15-(1-d)*w*.07, r=w*(.07+.13*(1-d)+R()*.03), l=1-k/N, g=c.createRadialGradient(x-r*.15,y-r*.25,0,x,y,r), s=clamp((y/w-.36)/.36,0,1)*(.45+.55*l), C3=[255-s*62,252-s*66,250-s*26].map(Math.round); g.addColorStop(0,`rgba(${C3},.62)`); g.addColorStop(.55,`rgba(${C3},.34)`); g.addColorStop(1,`rgba(${C3},0)`); c.fillStyle=g; c.fillRect(x-r,y-r,r*2,r*2); } });
+  const n=LOW?70:150, g=new THREE.InstancedBufferGeometry(), B=new THREE.PlaneGeometry(1,1); g.index=B.index; g.setAttribute('position',B.attributes.position); g.setAttribute('uv',B.attributes.uv); const L=[];
+  for(let i=0;i<n;i++){ const near=i<n*.42, a=R()*6.283, d=near?86+R()*46:140+Math.pow(R(),.75)*560, s=near?26+R()*26:60+R()*120, no=Math.cos(a)<-.35; L.push([Math.sin(a)*d*(near&&no?1.15:1),near?-25-R()*9:-26+R()*12,Math.cos(a)*d*(near&&no?1.7:1),s,R()<.5?-1:1]); } L.sort((a,b)=>Math.hypot(b[0],b[2])-Math.hypot(a[0],a[2]));
+  g.setAttribute('at',new THREE.InstancedBufferAttribute(new Float32Array(L.flat().filter((_,i)=>i%5<4)),4)); g.setAttribute('fl',new THREE.InstancedBufferAttribute(new Float32Array(L.map(q=>q[4])),1)); g.instanceCount=n;
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{map:{value:tex},fogC:{value:scene.fog.color},t:{value:0}},
+    vertexShader:'attribute vec4 at; attribute float fl; uniform float t; varying vec2 u; varying float d,e; void main(){ u=vec2(fl>0.?uv.x:1.-uv.x,uv.y); float a=t*.0035; vec3 p=vec3(at.x*cos(a)-at.z*sin(a),at.y+sin(t*.12+at.x)*.8,at.x*sin(a)+at.z*cos(a)); vec4 v=modelViewMatrix*vec4(p,1.); d=-v.z; e=smoothstep(-.62,-.22,(p.y-cameraPosition.y)/length(v.xyz)); v.xy+=position.xy*vec2(at.w,at.w*.72); gl_Position=projectionMatrix*v; }',
+    fragmentShader:'uniform sampler2D map; uniform vec3 fogC; varying vec2 u; varying float d,e; void main(){ vec4 c=texture2D(map,u); c.rgb=mix(c.rgb*vec3(1.06,1.0,.98),fogC,smoothstep(180.,900.,d)*.75); c.a*=smoothstep(4.,34.,d)*.95*e; gl_FragColor=c;\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
+  const o=new THREE.Mesh(g,m); o.frustumCulled=false; o.renderOrder=2; parent.add(o); return o; }
+function olyRainbow(parent){ const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,vertexShader:'varying vec2 p; void main(){ p=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader:'varying vec2 p; void main(){ float r=(length(p)-150.)/20.; vec3 c=clamp(vec3(abs(r*6.-3.)-1.,2.-abs(r*6.-2.),2.-abs(r*6.-4.)),0.,1.); c=mix(vec3(dot(c,vec3(.33))),c.bgr,.8); float a=smoothstep(0.,.25,r)*smoothstep(1.,.75,r)*smoothstep(-20.,90.,p.y); gl_FragColor=vec4(c*a*.20,1.); }'});
+  const o=new THREE.Mesh(new THREE.RingGeometry(150,170,96,1,0,Math.PI),m); o.position.set(-30,-30,-176); o.renderOrder=1; parent.add(o); return o; }
+// ---- plants: every leaf and flower up there is one of two little shapes, drawn thousands of times in one go
+const OLYF={leaf:[],bloom:[],rose:[]};
+function olySprig(){ // six pointed leaves, folded along the middle
+  const L=[]; for(let i=0;i<6;i++){ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,.21,.48,-.04, 0,.5,.08, 0,.5,.08,.21,.48,-.04, 0,1,.24, 0,0,0, 0,.5,.08,-.21,.48,-.04, 0,.5,.08, 0,1,.24,-.21,.48,-.04],3)); g.rotateX(-.35-.8*(i%3)/2).rotateY(i*2.4).translate(0,-.15,0); L.push(g); }
+  const g=mergeGeometries(L); g.computeVertexNormals(); const N=g.attributes.normal, P=g.attributes.position; for(let i=0;i<N.count;i++){ _v1.set(P.getX(i),P.getY(i)+.35,P.getZ(i)).normalize(); N.setXYZ(i,_v1.x,_v1.y,_v1.z); } return g; }
+function olyBloom(fine){ // a five-petal flower with a golden heart, facing up. fine: rounder, with a second row of petals
+  const L=[], col=(g,r,gg,b)=>{ const n=g.attributes.position.count, C=new Float32Array(n*3); for(let i=0;i<n;i++){ C[i*3]=r; C[i*3+1]=gg; C[i*3+2]=b; } g.setAttribute('color',new THREE.BufferAttribute(C,3)); return g; };
+  for(let i=0;i<5;i++){ const g=new THREE.CircleGeometry(.5,fine?7:5).scale(.62,1,1).translate(0,.46,0), P=g.attributes.position; for(let j=0;j<P.count;j++) P.setZ(j,.26*P.getY(j)*P.getY(j)); g.rotateX(-Math.PI/2).rotateY(i*1.2566); L.push(col(g.toNonIndexed(),1,1,1)); }
+  if(fine) for(let i=0;i<5;i++){ const g=new THREE.CircleGeometry(.3,4).scale(.7,1,1).translate(0,.24,0), P=g.attributes.position; for(let j=0;j<P.count;j++) P.setZ(j,.16+.5*P.getY(j)); g.rotateX(-Math.PI/2).rotateY(i*1.2566+.6); L.push(col(g.toNonIndexed(),.93,.9,.93)); }
+  L.push(col(new THREE.OctahedronGeometry(.13,0).translate(0,.17,0),1,.8,.3)); const g=mergeGeometries(L); g.computeVertexNormals(); const N=g.attributes.normal; for(let i=0;i<N.count;i++){ _v1.set(N.getX(i)*.5,Math.abs(N.getY(i))*.5+.6,N.getZ(i)*.5).normalize(); N.setXYZ(i,_v1.x,_v1.y,_v1.z); } return g; }
+const olyThin=()=>!LOW||Math.random()<.42;                                             // phones get fewer, larger ones
+const OLY_GREEN=[0x3f7a35,0x568f3c,0x2f6a3a,0x79a548,0x4a8650], OLY_PINK=[0xffa6cc,0xffc4dd,0xff86b8,0xffe0ec], OLY_WIST=[0xb08cf0,0x9a78e6,0xcbb2ff,0xe2d4ff], OLY_ROSE=[0xff5f86,0xffffff,0xffb3c9,0xf23a5e,0xffe2b8];
+const leafAt=(x,y,z,s,c=pick(OLY_GREEN),dx=0,dy=1,dz=0)=>{ if(olyThin()) OLYF.leaf.push([x,y,z,LOW?s*1.45:s,c,dx,dy,dz]); };
+const bloomAt=(x,y,z,s,c,dx=0,dy=1,dz=0)=>{ if(olyThin()) OLYF.bloom.push([x,y,z,LOW?s*1.4:s,c,dx,dy,dz]); };
+function olyGrow(parent){ // turn the lists into two (or a few) instanced meshes
+  const M2=olyMats(), up=new THREE.Vector3(0,1,0), d=new THREE.Vector3(), q=new THREE.Quaternion(), q2=new THREE.Quaternion(), c=new THREE.Color();
+  for(const [k,geo,m] of [['leaf',olySprig(),M2.sprig],['bloom',olyBloom(false),M2.bloom],['rose',olyBloom(true),M2.bloom]]){ const L=OLYF[k]; if(!L.length) continue; const im=new THREE.InstancedMesh(geo,m,L.length);
+    L.forEach(([x,y,z,s,col,dx,dy,dz],i)=>{ d.set(dx+(Math.random()-.5)*.7,dy+(Math.random()-.5)*.5,dz+(Math.random()-.5)*.7).normalize(); q.setFromUnitVectors(up,d).multiply(q2.setFromAxisAngle(up,Math.random()*6.283)); im.setMatrixAt(i,_m4.compose(_p.set(x,y,z),q,_s.setScalar(s*(.8+Math.random()*.4)))); c.setHex(col).multiplyScalar(.85+Math.random()*.3); im.setColorAt(i,c); });
+    im.frustumCulled=false; im.castShadow=k==='leaf'; im.receiveShadow=true; parent.add(im); OLYF[k]=[]; } }
+const roseAt=(x,y,z,s,c,dx=0,dy=1,dz=0)=>{ if(olyThin()) OLYF.rose.push([x,y,z,LOW?s*1.4:s,c,dx,dy,dz]); };      // for flowers you see from close by
+const _on=(R,x,y,z,r,f)=>{ const a=R()*6.283, u=R()*2-1, s=Math.sqrt(1-u*u), X=Math.cos(a)*s, Z=Math.sin(a)*s; f(x+X*r[0],y+u*r[1],z+Z*r[2],X/r[0],u/r[1],Z/r[2]); };
+function olyBush(R,x,y,z,r,h,n,cols,k=.3){ n=Math.round(n*1.6); for(let i=0;i<n;i++) _on(R,x,y+h*.45,z,[r,h*.55,r],(a,b,c,dx,dy,dz)=>{ if(b<y) return; R()<k?roseAt(a,b,c,.16+R()*.08,cols[R()*cols.length|0],dx,dy+.3,dz):leafAt(a,b,c,.27+R()*.14,undefined,dx,dy+.2,dz); }); }
+function olyTree(R,wood,x,y,z,h,r,cols,n){ // a blossom tree: a crooked trunk, a few boughs, and a cloud of flowers on each
+  const tube=(a,b,w0,w1)=>{ const mid=a.clone().lerp(b,.5).add(new THREE.Vector3((R()-.5)*.5,.2,(R()-.5)*.5)), g=new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a,mid,b),8,1,8), P=g.attributes.position, C=new THREE.QuadraticBezierCurve3(a,mid,b); for(let i=0;i<P.count;i++){ const t=Math.floor(i/9)/8, c=C.getPoint(t), w=lerp(w0,w1,t); P.setXYZ(i,c.x+(P.getX(i)-c.x)*w,c.y+(P.getY(i)-c.y)*w,c.z+(P.getZ(i)-c.z)*w); } g.computeVertexNormals(); wood.push(g); };
+  const base=new THREE.Vector3(x,y,z), fork=new THREE.Vector3(x+(R()-.5)*h*.12,y+h*.42,z+(R()-.5)*h*.12); tube(base,fork,h*.05,h*.034); const B=6;
+  for(let i=0;i<B;i++){ const a=i/B*6.283+R()*.5, d=i?r*(.45+R()*.2):0, e=new THREE.Vector3(x+Math.cos(a)*d,y+h*(i?.62+R()*.14:.9),z+Math.sin(a)*d); tube(fork,e,h*.026,h*.008); const q=r*(.42+R()*.14);
+    for(let k=0;k<n/B;k++) _on(R,e.x,e.y+q*.15,e.z,[q,q*.68,q],(X,Y,Z,dx,dy,dz)=>{ const s=.75+R()*.25; X=e.x+(X-e.x)*s; Z=e.z+(Z-e.z)*s; R()<.86?bloomAt(X,Y,Z,.34+R()*.2,cols[R()*cols.length|0],dx,dy+.25,dz):leafAt(X,Y,Z,.4,undefined,dx,dy,dz); }); } }
+function olyCypress(R,x,y,z,h,r,n){ for(let i=0;i<n;i++){ const t=Math.pow(R(),.8), a=R()*6.283, w=r*Math.pow(Math.sin(Math.PI*Math.min(1,.12+t*.88)),.7)*(1-t*.35)*(.86+R()*.2); leafAt(x+Math.cos(a)*w,y+t*h,z+Math.sin(a)*w,.5+R()*.25,[0x24552f,0x2f6a3a,0x3b7a3e,0x1e4a2c][R()*4|0],Math.cos(a)*.6,1.2,Math.sin(a)*.6); } }
+function olyGarland(R,a,b,drop,n,cols,k=.45){ for(let i=0;i<=n;i++){ const t=i/n, x=lerp(a[0],b[0],t), y=lerp(a[1],b[1],t)-drop*4*t*(1-t), z=lerp(a[2],b[2],t); for(let j=0;j<3;j++){ const u=R()*6.283, X=Math.cos(u), Y=Math.sin(u); R()<k?roseAt(x+X*.09,y+Y*.09,z+Y*.09,.085+R()*.06,cols[R()*cols.length|0],X,Y+.3,Y):leafAt(x+X*.05,y+Y*.05,z+X*.05,.14+R()*.06,undefined,X,Y,Y); } } }
+function olyWisteria(R,x,y,z,n,cols,len=1.6){ for(let i=0;i<n;i++){ const X=x+(R()-.5)*1.1, Z=z+(R()-.5)*1.1, l=len*(.5+R()*.7), m=5+len*2|0; for(let j=0;j<m;j++){ const t=j/m, w=.16*(1-t); bloomAt(X+(R()-.5)*w*2,y-t*l,Z+(R()-.5)*w*2,.17*(1.15-t*.6),cols[R()*cols.length|0],(R()-.5),-.6,(R()-.5)); } if(R()<.8) leafAt(X,y+.08,Z,.45,undefined,R()-.5,.6,R()-.5); } }
+function olySwag(a,b,drop,wide,out=.35){ // a cloth hung in a curve between two points
+  const N=22, S=8, P=[], I=[], dx=b[0]-a[0], dz=b[2]-a[2], l=Math.hypot(dx,dz), nx=-dz/l, nz=dx/l; for(let i=0;i<=N;i++) for(let j=0;j<=S;j++){ const t=i/N, s=j/S, k=4*t*(1-t), f=Math.sin(s*Math.PI*5+k*2)*.07*k+Math.sin(s*Math.PI)*out*k; P.push(a[0]+dx*t+nx*f,a[1]-k*drop*(.25+.75*s)-s*wide*(.25+.75*k)*.35,a[2]+dz*t+nz*f); }
+  for(let i=0;i<N;i++) for(let j=0;j<S;j++){ const p=i*(S+1)+j; I.push(p,p+S+1,p+1,p+1,p+S+1,p+S+2); } const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(P.flatMap((_,i)=>i%3?[]:[P[i]*.3,P[i+1]*.3]),2)); g.setIndex(I); g.computeVertexNormals(); return g; }
+function olyDrape(x,y,z,h,w,ry=0,f=5){ // a straight curtain, gathered a little at the top. y: the top edge
+  const g=new THREE.PlaneGeometry(w,h,Math.round(f*8),10), P=g.attributes.position; for(let i=0;i<P.count;i++){ const X=P.getX(i), t=.5-P.getY(i)/h, k=.72+.28*Math.abs(t-.0)+.1*t; P.setXYZ(i,X*k,P.getY(i),Math.sin(X/w*Math.PI*2*f)*(.05+.06*t)+Math.sin(X*3.1+t*4)*.03*t); } g.computeVertexNormals(); return g.translate(0,-h/2,0).rotateY(ry).translate(x,y,z); }
+// ---- the temple, dressed up
+function olyDressTemple(g,B){
+  const M2=olyMats(), R=olyRand(808), {m,gold,box3,wood}=B, rose=[], white=[], red=[], goldCloth=[], blue=[];
+  const ceil=new THREE.Mesh(new THREE.PlaneGeometry(45,40.5).rotateX(Math.PI/2),M2.coffer); ceil.position.set(0,18.5,-89); { const U=ceil.geometry.attributes.uv; for(let i=0;i<U.count;i++) U.setXY(i,U.getX(i)*10,U.getY(i)*9); } g.add(ceil);
+  // frieze: triglyphs and golden medallions all round, and a row of little teeth under the roof
+  const band=(x0,z0,x1,z1,ry)=>{ const l=Math.hypot(x1-x0,z1-z0), n=Math.round(l/2.9), ox=Math.sin(ry), oz=Math.cos(ry); for(let i=0;i<=n;i++){ const t=i/n, x=lerp(x0,x1,t), z=lerp(z0,z1,t); for(const k of [-.3,0,.3]) m.push(new THREE.BoxGeometry(.2,1.45,.16).translate(k,0,0).rotateY(ry).translate(x+ox*.06,19.75,z+oz*.06)); gold.push(new THREE.BoxGeometry(.95,.1,.2).rotateY(ry).translate(x+ox*.06,18.98,z+oz*.06)); if(i<n){ const X=lerp(x0,x1,(i+.5)/n), Z=lerp(z0,z1,(i+.5)/n); gold.push(new THREE.CylinderGeometry(.42,.42,.12,20).rotateX(Math.PI/2).rotateY(ry).translate(X+ox*.04,19.75,Z+oz*.04),new THREE.SphereGeometry(.2,10,8).translate(X+ox*.12,19.75,Z+oz*.12)); } }
+    const q=Math.round(l/.55); for(let i=0;i<=q;i++){ const t=i/q; m.push(new THREE.BoxGeometry(.3,.28,.3).rotateY(ry).translate(lerp(x0,x1,t)+ox*.12,20.62,lerp(z0,z1,t)+oz*.12)); } };
+  band(-22.4,-68,22.4,-68,0); band(-22.4,-110,22.4,-110,Math.PI); band(-23,-69,-23,-109,-Math.PI/2); band(23,-69,23,-109,Math.PI/2);
+  // the pediment: laurel branches and rays round the thunderbolt, and golden palmettes on the roof
+  for(const s of [-1,1]) for(let i=0;i<13;i++){ const t=i/12, x=s*(3.6+t*11.5), y=22.5+Math.sin(t*2.6)*1.15*(1-t*.55); for(const u of [-1,1]) gold.push(new THREE.SphereGeometry(1,10,8).scale(.62*(1-t*.35),.2,.14).rotateZ(s*(.15-t*.25)+u*s*.55).translate(x+s*.1,y+u*.32,-67.3)); }
+  for(let i=0;i<15;i++){ const a=(i-7)*.2; gold.push(new THREE.ConeGeometry(.13,1.2+(i%2)*.7,4).translate(0,3.3+(i%2)*.35,0).rotateZ(-a).translate(0,23.6,-67.42)); }
+  for(const [x,y] of [[-24,21.9],[0,29.9],[24,21.9]]) for(const z of [-67.5,-110.5]) for(let i=0;i<7;i++){ const a=(i-3)*.42; gold.push(new THREE.SphereGeometry(1,8,6).scale(.2,.85-Math.abs(i-3)*.1,.12).translate(0,1.3,0).rotateZ(-a).translate(x,y,z)); }
+  // drapes between the columns, with roses where they are tied up
+  const cx=[-21,-15,-9,-3,3,9,15,21], tie=(x,z)=>{ for(let i=0;i<16;i++) _on(R,x,16.4,z,[.45,.4,.45],(X,Y,Z,dx,dy,dz)=>R()<.6?bloomAt(X,Y,Z,.34,OLY_ROSE[R()*5|0],dx,dy,dz):leafAt(X,Y,Z,.5,undefined,dx,dy,dz)); };
+  for(let i=0;i<7;i++) for(const z of [-70,-108]){ (i%2?white:rose).push(olySwag([cx[i],16.6,z+(z>-80?1.12:-1.12)],[cx[i+1],16.6,z+(z>-80?1.12:-1.12)],2.1,2.2)); } for(const x of cx) for(const z of [-68.9,-109.1]) tie(x,z);
+  const cz=[-70,-76.3,-82.6,-89,-95.4,-101.7,-108]; for(let i=0;i<6;i++) for(const x of [-22.1,22.1]) (i%2?rose:white).push(olySwag([x,16.6,cz[i]],[x,16.6,cz[i+1]],2.1,2.2)); for(const z of cz) for(const x of [-22.1,22.1]) tie(x,z);
+  for(const x of [-3,3]) for(const z of [-70]) for(let i=0;i<150;i++){ const t=i/150, a=t*22; const X=x+Math.cos(a)*1.02, Z=z+Math.sin(a)*1.02, Y=7+t*9.4; leafAt(X,Y,Z,.42,undefined,Math.cos(a),.3,Math.sin(a)); if(i%3===0) bloomAt(X+Math.cos(a)*.08,Y,Z+Math.sin(a)*.08,.26,OLY_ROSE[R()*5|0],Math.cos(a),.2,Math.sin(a)); }
+  // a red carpet from the stairs to the throne
+  const strip=(w,y,z0,z1,L)=>L.push(new THREE.BoxGeometry(w,.03,Math.abs(z1-z0)).translate(0,y,(z0+z1)/2)); strip(3.4,5.665,-67.2,-99.4,red); strip(3.9,5.655,-67.1,-99.45,goldCloth); strip(3.4,5.03,-56.2,-67,red); strip(3.9,5.02,-56.2,-67,goldCloth);
+  for(let i=0;i<10;i++){ red.push(new THREE.BoxGeometry(3.4,.03,1.23).translate(0,.5*(i+1)+.02,-44.6-i*1.2),new THREE.BoxGeometry(3.4,.52,.03).translate(0,.5*(i+1)-.24,-43.96-i*1.2)); goldCloth.push(new THREE.BoxGeometry(3.9,.03,1.22).translate(0,.5*(i+1)+.012,-44.6-i*1.2),new THREE.BoxGeometry(3.9,.52,.02).translate(0,.5*(i+1)-.245,-43.965-i*1.2)); }
+  // big urns of flowers up the stairs
+  for(const s of [-1,1]) for(const [y,z] of [[6,-46.5],[6,-54]]){ const x=s*18.6; m.push(new THREE.CylinderGeometry(.5,.62,.3,18).translate(x,y+.15,z),new THREE.LatheGeometry([[.18,.3],[.3,.5],[.72,.95],[.8,1.35],[.62,1.6],[.86,1.85]].map(q=>new THREE.Vector2(...q)),26).translate(x,y,z)); gold.push(new THREE.TorusGeometry(.84,.06,8,28).rotateX(Math.PI/2).translate(x,y+1.85,z),new THREE.TorusGeometry(.8,.05,8,28).rotateX(Math.PI/2).translate(x,y+1.3,z)); olyBush(R,x,y+1.75,z,1,1.3,90,OLY_ROSE,.6); }
+  // lanterns on golden chains
+  const glow=[]; for(const x of [-9,9]) for(const z of [-76,-86]){ gold.push(new THREE.CylinderGeometry(.03,.03,4.6,6).translate(x,16.2,z),new THREE.TorusGeometry(.9,.07,8,30).rotateX(Math.PI/2).translate(x,13.6,z),new THREE.ConeGeometry(.5,.55,16).translate(x,14,z)); for(let i=0;i<8;i++){ const a=i/8*6.283; gold.push(new THREE.CylinderGeometry(.07,.04,.22,8).translate(x+Math.cos(a)*.9,13.7,z+Math.sin(a)*.9)); glow.push(new THREE.SphereGeometry(.1,10,8).scale(1,1.7,1).translate(x+Math.cos(a)*.9,13.95,z+Math.sin(a)*.9)); } }
+  // the thrones: cushions, a sun of golden rays behind Zeus, wings, roses for the queen
+  red.push(new THREE.SphereGeometry(1,20,12).scale(1.5,.22,1.15).translate(0,8.34,-103.95),new THREE.BoxGeometry(2.5,3.6,.12).translate(0,10.6,-105.1)); for(let i=0;i<21;i++){ const a=(i-10)*.17; gold.push(new THREE.ConeGeometry(.17,1.7+(i%2)*1.1,5).translate(0,2.9+(i%2)*.5,0).rotateZ(-a).translate(0,12.2,-105.55)); }
+  for(const s of [-1,1]) for(let i=0;i<6;i++) gold.push(new THREE.SphereGeometry(1,12,8).scale(1.55-i*.16,.2,.08).translate(1.35-i*.12,0,0).rotateZ(.95-i*.27).scale(s,1,1).translate(s*1.55,10.4-i*.26,-105.5+i*.03));
+  rose.push(new THREE.SphereGeometry(1,20,12).scale(.98,.17,.85).translate(6.7,7.32,-103.7),new THREE.BoxGeometry(1.5,2.4,.1).translate(6.7,8.9,-104.48)); for(let i=0;i<13;i++){ const a=(i-6)*.24; gold.push(new THREE.SphereGeometry(1,8,6).scale(.13,.55,.08).translate(0,1.25,0).rotateZ(-a).translate(6.7,10.2,-104.75)); }
+  for(let i=0;i<70;i++){ const a=(i/69-.5)*2.6; const x=6.7+Math.sin(a)*1.2, y=10.1+Math.cos(a)*1.0; R()<.6?bloomAt(x,y,-104.42,.24,OLY_PINK[R()*4|0],0,.2,1):leafAt(x,y,-104.5,.32,undefined,Math.sin(a),Math.cos(a),.5); }
+  for(const s of [-1,1]) olyBush(R,s*4.2,6.1,-100.6,.55,.9,55,OLY_ROSE,.55);
+  for(const [L,mt] of [[rose,M2.rose],[white,M2.cloth],[red,M2.red],[goldCloth,M2.goldCloth],[glow,M2.lamp]]) if(L.length) olyMesh(g,L,mt,mt===M2.red||mt===M2.goldCloth?1.2:0); }
+// ---- the gardens round the plaza, and the water
+function olyGardens(g,B){
+  const M2=olyMats(), R=olyRand(909), {m,gold,wood}=B;
+  OLY.pool=new THREE.Mesh(new THREE.RingGeometry(27.05,33.35,120,2).rotateX(-Math.PI/2),M2.pool); { const P=OLY.pool.geometry.attributes.position, U=OLY.pool.geometry.attributes.uv; for(let i=0;i<P.count;i++) U.setXY(i,P.getX(i)/7,P.getZ(i)/7); } OLY.pool.position.y=.05; OLY.pool.receiveShadow=true; g.add(OLY.pool);
+  const pads=[]; for(const r of [26.85,33.5]) gold.push(new THREE.TorusGeometry(r,.14,8,150).rotateX(Math.PI/2).translate(0,.04,0));
+  for(let i=0;i<64;i++){ const a=R()*6.283, r=28+R()*4.6, x=Math.sin(a)*r, z=Math.cos(a)*r; if(Math.abs(x)<4) continue; for(let k=0;k<3;k++){ const w=.32+R()*.25; pads.push(new THREE.CircleGeometry(w,20,.25,5.8).rotateX(-Math.PI/2).rotateY(R()*6).translate(x+(k-1)*.62,.075+k*.004,z+(R()-.5)*1.1)); } roseAt(x,.12,z,.6,[0xffd0e4,0xffffff,0xff9cc6][R()*3|0]); }
+  olyMesh(g,pads,M2.pad,0,false);
+  // flower borders between the columns, and wisteria hanging from the beams above them
+  for(let i=0;i<360;i++){ const a=i/360*6.283, x=Math.sin(a), z=Math.cos(a); if(z*66>44||z*66<-43||Math.abs(Math.atan2(z,x))<.085) continue; const cols=[OLY_ROSE,OLY_WIST,OLY_PINK][Math.floor(i/15)%3]; for(let k=0;k<7;k++){ const r=67.6+R()*3.2, b=a+R()*.0175, X=Math.sin(b)*r, Z=Math.cos(b)*r; leafAt(X,.18+R()*.25,Z,.5+R()*.2); if(k<4) bloomAt(X,.5+R()*.35,Z,.24+R()*.14,cols[R()*cols.length|0]); }
+    if(i%2===0) olyWisteria(R,x*65.2,11.0,z*65.2,3,i%30<15?OLY_WIST:OLY_PINK,2.2); }
+  // hedge rows and rose bushes in front of the terrace
+  for(const s of [-1,1]){ for(let i=0;i<13;i++) olyBush(R,s*(21.5+i*2),0,-55.2+Math.max(0,i-9)*.0,1.05,1.7,70,i%3?OLY_ROSE:OLY_PINK,.32);
+    for(let i=0;i<14;i++) for(let k=0;k<2;k++) olyBush(R,s*(20+i*1.95),6.05,-56.6-k*0,.55,.6,16,OLY_ROSE,.5);
+    for(let k=0;k<34;k++) olyWisteria(R,s*(20+R()*26),5.6,-55.95,2,OLY_WIST,2.4);
+    olyTree(R,wood,s*27.5,0,-49.5,9,4.6,OLY_PINK,LOW?700:1100); }
+  for(const [x,z] of [[-50,-26],[50,-26],[-50,28],[50,28]]){ olyTree(R,wood,x,1,z,8.6,4.4,OLY_PINK,LOW?700:1050); for(let i=0;i<40;i++){ const a=R()*6.283, d=R()*1.7; bloomAt(x+Math.cos(a)*d,1.08,z+Math.sin(a)*d,.26,OLY_ROSE[R()*5|0]); leafAt(x+Math.cos(a)*d,1.0,z+Math.sin(a)*d,.35); } for(let i=0;i<60;i++){ const a=R()*6.283, d=1+R()*5; OLYF.bloom.push([x+Math.cos(a)*d,.03,z+Math.sin(a)*d,.14,OLY_PINK[R()*4|0],0,1,0]); } }
+  for(const [x,z] of [[-57,-8],[-57,10],[-40,-39],[40,-39]]){ olyCypress(R,x,1.1,z,10+R()*2,1.35,420); for(let i=0;i<36;i++){ const a=R()*6.283; bloomAt(x+Math.cos(a)*1.6,1.12,z+Math.sin(a)*1.6,.28,OLY_ROSE[R()*5|0]); leafAt(x+Math.cos(a)*1.5,1.05,z+Math.sin(a)*1.5,.36); } }
+  // ivy down the edge of the island
+  for(let i=0;i<(LOW?90:240);i++){ const a=R()*6.283, X=Math.sin(a), Z=Math.cos(a); if(Z<-.62) continue; const l=2+R()*5; for(let k=0;k<l*3;k++) leafAt(X*(72.2+R()*.5)+(R()-.5)*.5,-.2-k/3,Z*(72.2+R()*.5)+(R()-.5)*.5,.6,undefined,X,.4,Z); } }
+function olyIslandGarden(R,wood,x,y,z,r){ for(let k=0;k<3;k++){ const a=k*2.1+R(), d=r*.72; olyTree(R,wood,x+Math.cos(a)*d,y+.6,z+Math.sin(a)*d,r*.42,r*.21,k%2?OLY_WIST:OLY_PINK,LOW?110:230); } for(let k=0;k<26;k++){ const a=R()*6.283, d=r*(.55+R()*.4); olyBush(R,x+Math.cos(a)*d,y+.6,z+Math.sin(a)*d,.9,1.2,12,OLY_ROSE,.4); } }
+// ---- doves, falling petals and golden light in the air
+function olyDoves(parent){ const n=LOW?6:14, wing=s=>{ const g=new THREE.PlaneGeometry(.75,.34,4,1), P=g.attributes.position; for(let i=0;i<P.count;i++){ const x=P.getX(i)+.375; P.setX(i,x); P.setY(i,P.getY(i)*(1-x*.75)-x*.12); } return g.rotateX(-Math.PI/2).scale(s,1,1); }, body=mergeGeometries([new THREE.SphereGeometry(1,10,8).scale(.12,.11,.3),new THREE.SphereGeometry(.085,8,6).translate(0,.07,.28),new THREE.ConeGeometry(.12,.34,6).rotateX(Math.PI/2).scale(1,.25,1).translate(0,0,-.38)]), M3=mat(0xffffff,.8,0,{side:THREE.DoubleSide,emissive:0xffffff,emissiveIntensity:.18});
+  const L=[body,wing(1),wing(-1)].map(g=>{ const o=new THREE.InstancedMesh(g,M3,n); o.frustumCulled=false; parent.add(o); return o; }); OLY.doves={L,n}; }
+function updateOlyLook(dt){ const t=gameTime, D=OLY.doves; if(!D) return;
+  OLY.M.pool.normalMap.offset.set(t*.012,t*.02); if(OLY.M.sprig.userData.u) OLY.M.sprig.userData.u.value=t;
+  for(let i=0;i<D.n;i++){ const w=.13+.03*(i%4), r=26+(i*37%40), a=t*w*(i%2?1:-1)+i*2.4, y=17+(i*13%19)+Math.sin(t*.5+i)*2, s=i%2?1:-1; _p.set(Math.cos(a)*r,y,Math.sin(a)*r-(i%3)*22); const ry=Math.atan2(-Math.sin(a)*s,Math.cos(a)*s), gl=Math.sin(t*.35+i*1.7)>.35, f=gl?.12:Math.sin(t*11+i*2)*.75; _q.setFromEuler(_e1.set(0,ry,-s*.28,'YXZ')); _s.setScalar(1.5); D.L[0].setMatrixAt(i,_m4.compose(_p,_q,_s)); for(const k of [1,2]){ _q2.setFromAxisAngle(_v1.set(0,0,1),k===1?f:-f); D.L[k].setMatrixAt(i,_m4.compose(_p,_q2.premultiply(_q),_s)); } } for(const o of D.L) o.instanceMatrix.needsUpdate=true;
+  const c=camera.position; if(Math.random()<dt*(LOW?5:14)){ const a=Math.random()*6.283, d=4+Math.random()*22; emit(c.x+Math.cos(a)*d,Math.max(2,c.y)+Math.random()*7,c.z+Math.sin(a)*d,rr(-.7,.7),rr(-.8,-.3),rr(-.7,.7),pick(OLY_PINK),rr(.05,.1),5,1,.02,.9); }
+  if(Math.random()<dt*(LOW?3:9)){ const a=Math.random()*6.283, d=3+Math.random()*14; emit(c.x+Math.cos(a)*d,c.y-1+Math.random()*4,c.z+Math.sin(a)*d,rr(-.15,.15),rr(.05,.3),rr(-.15,.15),0xffe6a0,rr(.02,.045),4,1,-.01,.8); } }
+const _e1=new THREE.Euler(), _q2=new THREE.Quaternion();
+// ---- the bedrooms: a painted rug, a tapestry, carved walls, curtains and lights for every god
+const OLY_EMB={poseidon:['#0c3f78','#2aa3d8','#bdf0ff'],athena:['#34507e','#8fa9d2','#eef4ff'],apollo:['#b4590c','#ffb62e','#fff1b8'],artemis:['#17504c','#5dbd9f','#dffbef'],hermes:['#99431a','#ef9a4e','#ffe9cc'],hephaestus:['#5c140c','#d8491f','#ffc48a'],aphrodite:['#a32a68','#f58abc','#ffe6f2'],demeter:['#33611c','#8fc04a','#f3f7c2'],ares:['#4d0a14','#c22534','#ffc9b8'],hades:['#24104f','#7c4ee0','#ddccff'],zeus:['#a3761a','#f2cc66','#fffbe6']};
+function olyRug(k,ic){ return ctex(1024,1024,(c,w)=>{ const [a,b,l]=OLY_EMB[k], h=w/2, G='#e2b04a', ring=(r,col)=>{ c.fillStyle=col; c.beginPath(); c.arc(0,0,r*h,0,7); c.fill(); }; c.fillStyle=a; c.fillRect(0,0,w,w); c.translate(h,h); ring(1,G); ring(.97,a); ring(.80,G); ring(.785,l); ring(.70,G); ring(.688,b); ring(.38,G); ring(.365,a);
+    for(let i=0;i<40;i++){ c.save(); c.rotate(i/40*6.2832); c.strokeStyle=G; c.lineWidth=7; const s=h*.052, y=-h*.94; c.beginPath(); [[-1.2,2.2],[-1.2,0],[1,0],[1,1.6],[-.3,1.6],[-.3,.8]].forEach(([X,Y],j)=>j?c.lineTo(X*s,y+Y*s):c.moveTo(X*s,y+Y*s)); c.stroke(); c.restore(); }
+    for(let i=0;i<32;i++){ c.save(); c.rotate(i/32*6.2832); c.translate(0,-h*.742); c.fillStyle=i%2?a:b; c.beginPath(); c.ellipse(0,0,h*.026,h*.034,0,0,7); c.fill(); c.restore(); }
+    for(const [n,r0,r1,wd,col] of [[16,.38,.67,.052,a],[16,.38,.60,.034,l],[16,.40,.52,.018,G]]) for(let i=0;i<n;i++){ c.save(); c.rotate((i+(n===16&&col===l?.5:0))/n*6.2832); c.fillStyle=col; c.beginPath(); c.moveTo(0,-r0*h); c.quadraticCurveTo(wd*h*1.6,-(r0+r1)/2*h,0,-r1*h); c.quadraticCurveTo(-wd*h*1.6,-(r0+r1)/2*h,0,-r0*h); c.fill(); c.restore(); }
+    for(let i=0;i<24;i++){ c.save(); c.rotate(i/24*6.2832); c.fillStyle=G; c.beginPath(); c.arc(0,-h*.335,h*.012,0,7); c.fill(); c.restore(); }
+    c.font=`${h*.36|0}px Arial`; c.textAlign='center'; c.textBaseline='middle'; c.fillStyle='#fff'; c.fillText(ic,0,h*.02); c.globalAlpha=.10; for(let y=-h;y<h;y+=4){ c.fillStyle=y%8?'#000':'#fff'; c.fillRect(-h,y,w,2); } }); }
+function olyTapestry(k,ic,n){ return ctex(512,768,(c,w,h)=>{ const [a,b,l]=OLY_EMB[k], g=c.createLinearGradient(0,0,0,h), G='#e6b850'; g.addColorStop(0,b); g.addColorStop(1,a); c.fillStyle=G; c.fillRect(0,0,w,h); c.fillStyle=a; c.fillRect(14,14,w-28,h-28); c.fillStyle=G; c.fillRect(40,40,w-80,h-80); c.fillStyle=g; c.fillRect(47,47,w-94,h-94);
+    c.save(); c.translate(w/2,h*.42); for(let i=0;i<32;i++){ c.rotate(6.2832/32); c.fillStyle=i%2?l:G; c.globalAlpha=.32; c.beginPath(); c.moveTo(-9,-120); c.lineTo(0,i%2?-196:-226); c.lineTo(9,-120); c.fill(); } c.globalAlpha=1; c.fillStyle=G; c.beginPath(); c.arc(0,0,122,0,7); c.fill(); c.fillStyle=l; c.beginPath(); c.arc(0,0,113,0,7); c.fill(); c.font='128px Arial'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(ic,0,8); c.restore();
+    for(const s of [-1,1]) for(let i=0;i<9;i++){ c.save(); const t=i/8; c.translate(w/2+s*(26+t*132),h*.86-Math.pow(t,1.5)*118); c.rotate(s*(1.35-t*1.1)); c.fillStyle=G; for(const u of [-1,1]){ c.beginPath(); c.ellipse(u*10,0,7,20,u*.5,0,7); c.fill(); } c.restore(); }
+    c.fillStyle=l; c.font=`bold ${n.length>8?40:48}px Georgia,serif`; c.textAlign='center'; c.fillText(n.toUpperCase(),w/2,h*.93-26); for(let x=30;x<w;x+=30){ c.fillStyle=G; for(const y of [27,h-27]){ c.beginPath(); c.arc(x,y,5,0,7); c.fill(); } } }); }
+function olyRoom(g,k,ic,n,D,H,put,B,BS,ba,bl,bw,S,ry,at){ // the parts every bedroom has
+  const M2=olyMats(), R=olyRand(3000+k.length*97+k.charCodeAt(0)*13+k.charCodeAt(1)), zeus=k==='zeus', flat=(geo,m,a,b,y)=>{ const o=new THREE.Mesh(geo.rotateY(ry).translate(...at(a,b,y)),m); o.receiveShadow=true; g.add(o); return o; };
+  // floor and rug
+  const fl=new THREE.PlaneGeometry(2*H-.4,D-.4).rotateX(-Math.PI/2), U=fl.attributes.uv; for(let i=0;i<U.count;i++) U.setXY(i,U.getX(i)*(2*H-.4)/6,U.getY(i)*(D-.4)/6); flat(fl,M2.dark,D/2,0,.012);
+  const rm=mat(0xffffff,.95,0,{map:olyRug(k,ic)}); flat(new THREE.CircleGeometry(2.7*S,72).rotateX(-Math.PI/2).rotateY(Math.PI),rm,D*.38,0,.05); put('gold',new THREE.TorusGeometry(2.7*S,.035,6,72).rotateX(Math.PI/2),D*.38,0,.04);
+  // carved walls: a base, a painted band, pillars with golden heads
+  for(const s of [-1,1]){ BS('stone',D-.4,.45,.16,D/2,s*(H-.28),.225); BS('cloth',D-.4,.5,.06,D/2,s*(H-.23),3.35); for(const y of [3.06,3.64]) BS('gold',D-.4,.07,.12,D/2,s*(H-.25),y); for(let a=.5;a<D;a+=(D-1)/(zeus?5:4)){ BS('stone',.5,3.5,.2,a,s*(H-.3),1.75); BS('gold',.66,.2,.3,a,s*(H-.32),3.0); BS('gold',.6,.12,.28,a,s*(H-.32),.5); } }
+  B('stone',2*H-.4,.45,.16,D-.33,0,.225); B('cloth',2*H-.4,.5,.06,D-.28,0,3.35); for(const y of [3.06,3.64]) B('gold',2*H-.4,.07,.12,D-.3,0,y);
+  // the tapestry with the god's sign
+  const ta=D*.30, tm=mat(0xffffff,.85,0,{map:olyTapestry(k,ic,n),emissive:0xffffff,emissiveIntensity:.05}); { const q=new THREE.PlaneGeometry(1.75,2.5), s=zeus?1:-1; q.rotateY(s<0?0:Math.PI); const o=new THREE.Mesh(q.rotateY(ry+Math.PI/2*(zeus?1:1)),tm), p=at(ta,-(H-.42),1.72); const Q=new THREE.Vector3(...at(ta,0,1.72)).sub(new THREE.Vector3(...p)).normalize(); o.geometry.dispose(); o.geometry=new THREE.PlaneGeometry(1.75,2.5).rotateY(Math.atan2(Q.x,Q.z)); o.position.set(...p); g.add(o); } BS('gold',2.15,.09,.12,ta,-(H-.42),3.02); for(const s of [-1,1]) put('gold',new THREE.SphereGeometry(.09,10,8),ta+s*1.1,-(H-.42),3.02);
+  // the bed: curtains at the four posts, a scalloped canopy, a quilt, cushions
+  for(const s of [-1,1]) for(const e of [-1,1]) put(zeus?'sheet':'cloth',foldedCloth(.10,.24,2.75,0,Math.PI*2,7,.03,30),ba+e*(bl/2-.12),s*(bw/2-.02),1.72); for(const s of [-1,1]) for(const e of [-1,1]) put('gold',new THREE.TorusGeometry(.17,.03,6,18).rotateX(Math.PI/2),ba+e*(bl/2-.12),s*(bw/2-.02),1.55);
+  for(const s of [-1,1]) for(let i=0;i<6;i++){ put(i%2?'sheet':'cloth',new THREE.CylinderGeometry(bl/12,bl/12,.05,16,1,false,0,Math.PI).rotateX(Math.PI/2).rotateZ(Math.PI/2*3).rotateY(Math.PI/2).scale(1,1.1,1),ba-bl/2+bl*(i+.5)/6,s*(bw/2+.17),3.02); }
+  for(let i=0;i<5;i++) put(i%2?'sheet':'cloth',new THREE.CylinderGeometry(bw/10,bw/10,.05,16,1,false,0,Math.PI).rotateX(Math.PI/2).rotateZ(Math.PI/2*3).scale(1,1.1,1),ba-bl/2-.17,(i-2)*bw/5,3.02);
+  put('gold',new THREE.SphereGeometry(1,20,10,0,Math.PI*2,0,Math.PI/2).scale(bw*.42,.55,bl*.42),ba,0,3.12); put('gold',new THREE.SphereGeometry(.16,12,10),ba,0,3.8);
+  for(let i=0;i<3;i++) put(['cloth','gold','cloth'][i],new THREE.SphereGeometry(1,16,12).scale(.30*S,.27,.13).rotateX(-.35),ba+bl/2-1.02,(i-1)*.62*S,1.08); for(const s of [-1,1]) put('gold',new THREE.CylinderGeometry(.14,.14,bw*.42,14).rotateZ(Math.PI/2),ba-bl/2+.5,s*bw*.25,.98);
+  B('gold',bw+.16,.05,.10,ba-bl*.49,0,.95); put('gold',new THREE.TorusGeometry(bw*.33,.07,8,30,Math.PI),ba+bl/2+.02,0,1.95); put('cloth',new THREE.CylinderGeometry(bw*.30,bw*.30,.07,30,1,false,-Math.PI/2,Math.PI).rotateX(Math.PI/2).rotateZ(0),ba+bl/2+.04,0,1.95);
+  BS('gold',1.98,.1,.9,D*.62,-H+.7,2.52); BS('gold',1.98,.1,.9,D*.62,-H+.7,.06); for(const s of [-1,1]){ BS('stone',.72,2.0,.03,D*.62+s*.45,-H+1.12,1.28); BS('gold',.8,.05,.05,D*.62+s*.45,-H+1.12,2.3); BS('gold',.8,.05,.05,D*.62+s*.45,-H+1.12,.26); put('gold',new THREE.SphereGeometry(.05,10,8),D*.62+s*.12,-H+1.18,1.3); }
+  // urns of flowers in the corners and garlands with little lights across the open roof
+  const cols=k==='hades'?OLY_WIST:k==='aphrodite'?OLY_PINK:k==='demeter'?[0xffd35c,0xffffff,0xffb03a]:OLY_ROSE;
+  for(const [a,b] of [[1.0,H-1.0],[1.0,-(H-1.0)],[D-1.0,H-1.0]]){ if(zeus&&a<2) continue; put('stone',new THREE.LatheGeometry([[.2,0],[.26,.1],[.12,.22],[.36,.55],[.4,.8],[.3,.95],[.42,1.05]].map(q=>new THREE.Vector2(...q)),22),a,b,0); put('gold',new THREE.TorusGeometry(.4,.035,6,24).rotateX(Math.PI/2),a,b,1.04); const p=at(a,b,1.05); olyBush(R,p[0],p[1],p[2],.5,.8,34,cols,.55); }
+  for(const f of zeus?[.2,.5,.8]:[.22,.5,.78]){ const a=at(D*f,-(H-.15),4.25), b=at(D*f,H-.15,4.25); olyGarland(R,a,b,.75,zeus?130:70,cols); const m=zeus?12:7; for(let i=1;i<m;i++){ const t=i/m; put('lamp',new THREE.SphereGeometry(.07,10,8),D*f,(t*2-1)*(H-.15),4.25-.75*4*t*(1-t)-.2); } }
+  for(let i=0;i<(zeus?22:16);i++){ const a=R()*D, s=R()<.5?-1:1, p=at(a,s*(H-.1),4.15); olyWisteria(R,p[0],p[1],p[2],1,cols,.8); } }
+// ---- the servants: scanned people like the ones in the city, in long white robes with a coloured sash and a wreath
+const SASHES=[0xe58fb0,0x5f8fd8,0xe0ad3c,0x8f74d6,0x62b08c,0xd8704a,0xb8d0f0,0xc9a227];
+function dressServant(h,S,i){
+  const g=h.group, M2=olyMats(), R=olyRand(700+i*31), sash=mat(SASHES[i%8],.8,0,{side:THREE.DoubleSide,map:ZM.robe.map}); g.updateMatrixWorld(true); const Y=b=>b.getWorldPosition(new THREE.Vector3()).y-g.position.y;
+  const at=(bone,geo,m,x=0,y=0,z=0)=>{ if(!bone) return null; const b=boneHolder(bone,g), q=new THREE.Mesh(geo,m); b.quaternion.copy(bone.getWorldQuaternion(new THREE.Quaternion())).invert(); q.position.set(x,y,z); q.castShadow=q.receiveShadow=true; b.add(q); return b; }, V=L=>L.map(([x,y])=>new THREE.Vector2(x,y));
+  const hy=Y(h.B.Hips), W=hy+.02, w=S.f?.44:.40; const skirt=(r0,r1,l,f,m,y)=>at(h.B.Hips,foldedCloth(r0,r1,l,0,Math.PI*2,f,.02).applyMatrix4(new THREE.Matrix4().set(1,0,0,0, 0,1,0,0, 0,.05/l,1.1,-.025, 0,0,0,1)),m,0,y-l/2,0);
+  skirt(.185,w,W,17,ZM.robe,.08); at(h.B.Hips,new THREE.CylinderGeometry(w+.006,w+.006,.045,44,1,true).scale(1,1,1.1),ZM.trim,0,.115-W,-.05); if(S.f) skirt(.19,.33,W*.52,13,ZM.robe,.09);
+  at(h.B.Hips,new THREE.TorusGeometry(.188,.02,8,40).rotateX(Math.PI/2).scale(1,1,.9),M2.gold,0,.085,0);
+  at(h.B.Spine1||h.B.Spine,new THREE.LatheGeometry(V(S.f?[[.186,-.2],[.17,-.1],[.176,0],[.192,.1],[.196,.17],[.172,.24],[.105,.29],[.08,.31]]:[[.19,-.2],[.19,-.08],[.2,.04],[.215,.14],[.215,.2],[.18,.27],[.11,.31],[.085,.33]]),36).scale(S.f?1:1.06,1,.86),ZM.robe,0,0,.01);
+  for(const n of ['LeftArm','RightArm']){ const a=h.B[n], f=h.B[n.replace('Arm','ForeArm')]; if(!a||!f) continue; const v=f.getWorldPosition(new THREE.Vector3()).sub(a.getWorldPosition(new THREE.Vector3())), l=v.length(), b=at(a,new THREE.CylinderGeometry(.085,.13,l*1.25,22,4,true).translate(0,-l*.52,0),ZM.robe); b.children[0].quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0),v.normalize()); const t=new THREE.Mesh(new THREE.CylinderGeometry(.131,.131,.03,22,1,true).translate(0,-l*1.12,0),ZM.trim); t.quaternion.copy(b.children[0].quaternion); b.add(t); at(a,new THREE.SphereGeometry(.092,18,12),ZM.robe); }
+  const sp=h.B.Spine2||h.B.Spine1, dy=.0, c=new THREE.CatmullRomCurve3([[.17,.15,-.02],[.13,.08,.13],[0,-.08,.185],[-.15,-.26,.15],[-.19,-.3,.02]].map(q=>new THREE.Vector3(...q))); at(sp,new THREE.TubeGeometry(c,30,.05,8).scale(1,1,.62).translate(0,0,.055),sash,0,dy,0);
+  at(h.B.Hips,olyDrape(0,0,0,.72,.26,0,2),sash,-.2,.06,.13); at(sp,new THREE.CylinderGeometry(.034,.034,.02,18).rotateX(Math.PI/2),M2.gold,.14,.09,.155);
+  const hd=boneHolder(h.B.Head,g); hd.quaternion.copy(h.B.Head.getWorldQuaternion(new THREE.Quaternion())).invert(); const top=(()=>{ const b=new THREE.Box3().setFromObject(h.model); return b.max.y-g.position.y-Y(h.B.Head); })(), lv=[], fl=[]; for(let k=0;k<30;k++){ const a=k/30*6.283, y=top-.075-Math.cos(a)*.012; lv.push(zPiece(HG.lo,Math.sin(a)*.096,y,Math.cos(a)*.112+.0,.010,.007,.026,0,a+.6,(k%2-.5)*.8)); if(k%4===0) fl.push(zPiece(HG.lo,Math.sin(a)*.106,y+.008,Math.cos(a)*.122,.015,.015,.015)); } hd.add(zMerged(lv,M2.leaf),zMerged(fl,sash)); }
 function olyMats(){
   if(OLY.M) return OLY.M;
   const R=olyRand(4242);
   const vein=(c,w,h,n,a)=>{ for(let i=0;i<n;i++){ let x=R()*w, y=R()*h, d=R()*6.28; c.strokeStyle=`rgba(${120+R()*40|0},${118+R()*36|0},${125+R()*40|0},${a*(.4+R()*.6)})`; c.lineWidth=.5+R()*2.2; c.beginPath(); c.moveTo(x,y); for(let k=0;k<16;k++){ d+=(R()-.5)*1.1; x+=Math.cos(d)*w*.035; y+=Math.sin(d)*w*.035; c.lineTo(x,y); } c.stroke(); } };
-  const marble=ctex(512,512,(c,w,h)=>{ c.fillStyle='#f3efe6'; c.fillRect(0,0,w,h); for(let i=0;i<50;i++){ const x=R()*w, y=R()*h, r=30+R()*90, g=c.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,'rgba(205,200,196,.22)'); g.addColorStop(1,'rgba(205,200,196,0)'); c.fillStyle=g; c.fillRect(x-r,y-r,r*2,r*2); } vein(c,w,h,26,.34); });
+  const T=olyMarbles(), marble=T.base, ripple=olyNormals(256,(u,v)=>olyFbm(u*6,v*6,33,4,6),3.2);
   const floor=ctex(2048,2048,(c,w)=>{ // the plaza: rings of coloured marble, a Greek key border and a sun in the middle
     const m=w/2, k=m/OLY_R, ring=(r,col)=>{ c.fillStyle=col; c.beginPath(); c.arc(m,m,r*k,0,7); c.fill(); };
     ring(OLY_R+2,'#d9d2c4'); ring(70,'#f1ece1'); ring(63,'#b99a52'); ring(62.4,'#e4dccb'); ring(56,'#b99a52'); ring(55.4,'#f4f0e7'); ring(34,'#b99a52'); ring(33.4,'#7f97ab'); ring(27,'#b99a52'); ring(26.4,'#f1ece1');
@@ -10133,14 +10336,17 @@ function olyMats(){
     for(let i=0;i<16;i++){ c.save(); c.rotate(i/16*Math.PI*2); c.fillStyle=i%2?'#b5893a':'#d8b35a'; const L=(i%2?18:25)*k, W=(i%2?2.2:3)*k; c.beginPath(); c.moveTo(0,-L); c.lineTo(W,-8*k); c.lineTo(-W,-8*k); c.closePath(); c.fill(); c.restore(); }   // sun
     c.fillStyle='#c79d46'; c.beginPath(); c.arc(0,0,9*k,0,7); c.fill(); c.restore(); vein(c,w,w,120,.22); });
   floor.wrapS=floor.wrapT=THREE.ClampToEdgeWrapping; floor.anisotropy=8;
-  const cloud=ctex(512,512,(c,w,h)=>{ c.fillStyle='#dfe7f2'; c.fillRect(0,0,w,h); for(let i=0;i<260;i++){ const x=R()*w, y=R()*h, r=20+R()*70, l=R()<.4?205:255; for(const dx of [-w,0,w]) for(const dy of [-h,0,h]){ if(x+dx<-r||x+dx>w+r||y+dy<-r||y+dy>h+r) continue; const g=c.createRadialGradient(x+dx,y+dy,0,x+dx,y+dy,r); g.addColorStop(0,`rgba(${l},${l},255,.32)`); g.addColorStop(1,`rgba(${l},${l},255,0)`); c.fillStyle=g; c.fillRect(x+dx-r,y+dy-r,r*2,r*2); } } });
-  cloud.repeat.set(9,9);
   const water=ctex(64,256,(c,w,h)=>{ c.clearRect(0,0,w,h); for(let i=0;i<90;i++){ const x=R()*w, y=R()*h, l=30+R()*90; for(const d of [0,-h]){ const g=c.createLinearGradient(0,y+d,0,y+d+l); g.addColorStop(0,'rgba(235,247,255,0)'); g.addColorStop(.5,'rgba(235,247,255,.55)'); g.addColorStop(1,'rgba(235,247,255,0)'); c.fillStyle=g; c.fillRect(x,y+d,1+R()*4,l); } } });
-  const M2={marble:mat(0xe9e2d6,.38,0,{map:marble}), dark:mat(0x9fb0c0,.4,0,{map:marble}), floor:mat(0xddd5c8,.32,0,{map:floor}), gold:ZM.gold, roof:mat(0xb4623c,.8), rock:mat(0xffffff,1,0,{vertexColors:true,flatShading:true}),
-    grass:mat(0x6f9a4a,1), leaf:mat(0x2f5a34,.95), stone:mat(0x55585f,.95,0,{map:marble}), puff:mat(0xffffff,1,0,{vertexColors:true,emissive:0xc4d4ee,emissiveIntensity:.3}), sea:mat(0xffffff,1,0,{map:cloud,emissive:0xc8d6ec,emissiveIntensity:.32}),
+  const M2={marble:mat(0xf4ece0,.36,0,{map:marble}), wall:mat(0xf2e8dc,.5,0,{map:T.wall}), dark:mat(0xf0e9e2,.30,0,{map:T.tile}), floor:mat(0xe9dfd2,.5,0,{map:floor}), gold:mat(0xffc65a,.2,1,{envMapIntensity:1.25}), roof:mat(0xffffff,.75,0,{map:T.roof}), coffer:mat(0xffffff,.55,0,{map:T.coffer,emissive:0xffffff,emissiveMap:T.coffer,emissiveIntensity:.32}), rock:mat(0xffffff,.95,0,{vertexColors:true,normalMap:olyNormals(256,(u,v)=>olyFbm(u*6,v*6,71,5,6),6)}),
+    cloth:mat(0xfffaf0,.85,0,{side:THREE.DoubleSide,map:ZM.robe.map}), rose:mat(0xf3a6bd,.75,0,{side:THREE.DoubleSide,map:ZM.robe.map}), red:mat(0x9e1f33,.92,0,{map:ZM.robe.map}), goldCloth:mat(0xe2b04a,.45,.55), lamp:mat(0xfff0c8,.4,0,{emissive:0xffc870,emissiveIntensity:3}), bark:mat(0x6d5142,.95), pad:mat(0x5aa05c,.6,0,{side:THREE.DoubleSide}), sprig:mat(0xffffff,.75,0,{side:THREE.DoubleSide}), bloom:mat(0xffffff,.7,0,{vertexColors:true,side:THREE.DoubleSide,emissive:0xff9ec0,emissiveIntensity:.06}),
+    pool:mat(0x49b9d6,.05,0,{transparent:true,opacity:.80,normalMap:ripple,normalScale:new THREE.Vector2(.35,.35),envMapIntensity:1.5}),
+    grass:mat(0x6f9a4a,1), leaf:mat(0x2f5a34,.95), stone:mat(0x55585f,.95,0,{map:marble}), puff:mat(0xffffff,1,0,{vertexColors:true,emissive:0xf0d4d8,emissiveIntensity:.3}),
     water:new THREE.MeshBasicMaterial({map:water,transparent:true,opacity:.85,depthWrite:false,side:THREE.DoubleSide}),
     glow:(col,o=1)=>new THREE.SpriteMaterial({map:ZM.glowTex,color:col,transparent:true,opacity:o,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}),
-    fire:(col,o)=>new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:o,depthWrite:false,blending:THREE.AdditiveBlending,fog:false})};
+    fire:(col,o)=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{c:{value:new THREE.Color(col)},o:{value:o},t:U_TIME},      // soft edges, and tongues that lick upward
+      vertexShader:'uniform float t; varying float f,h; void main(){ vec3 p=position; h=clamp(p.y/3.3,0.,1.); float w=h*h*.55; p.x+=sin(p.y*2.6-t*7.+position.z*2.)*w*.5; p.z+=cos(p.y*2.1-t*6.+position.x*2.)*w*.5; p.xz*=1.+.16*sin(p.y*5.-t*11.)*h; vec4 v=modelViewMatrix*vec4(p,1.); vec3 n=normalize(normalMatrix*normal); f=abs(dot(n,normalize(-v.xyz))); gl_Position=projectionMatrix*v; }',
+      fragmentShader:'uniform vec3 c; uniform float o; varying float f,h; void main(){ float a=clamp(pow(f,1.25)*(1.-h*h*.8)*o*1.5,0.,1.); gl_FragColor=vec4(c*(1.5+f*.8),a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'})};
+  M2.floor.onBeforeCompile=q=>{ q.uniforms.uDet={value:marble}; q.vertexShader=q.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vDet;').replace('#include <begin_vertex>','#include <begin_vertex>\nvDet=position.xz/6.;'); q.fragmentShader=q.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uDet; varying vec2 vDet;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb*=texture2D(uDet,vDet).rgb*1.12;'); };      // fine veins close up
   return OLY.M=M2;
 }
 function olyMesh(parent,list,m,uv=0,shadow=true){ // merge a list of shapes into one mesh
@@ -10149,9 +10355,8 @@ function olyMesh(parent,list,m,uv=0,shadow=true){ // merge a list of shapes into
 function olyRock(g,amp,seed,top,bottom,snow){ // rough up a shape and paint it: rock, moss near the top, or snow
   const P=g.attributes.position, C2=new Float32Array(P.count*3);
   for(let i=0;i<P.count;i++){ const x=P.getX(i), y=P.getY(i), z=P.getZ(i), n=Math.sin(x*.11+seed)*Math.cos(z*.13+seed*2)+.5*Math.sin(y*.21+x*.17)+.4*Math.cos(z*.31+y*.23+seed), k=clamp((top-y)/6,0,1)*amp, l=Math.hypot(x,z)||1;
-    P.setXYZ(i,x+x/l*n*k,y+n*k*.35,z+z/l*n*k);
-    const h=clamp((y-bottom)/(top-bottom),0,1), v=.42+.2*h+.07*n; let r=v, gg=v*.97, b=v*.93;
-    if(snow){ const s=clamp((h-.5+n*.12)*6,0,1); r+=(.95-r)*s; gg+=(.97-gg)*s; b+=(1-b)*s; } else if(h>.8){ r=.36; gg=.46; b=.26; }
+    const f=olyFbm(x*.09+seed,y*.16+z*.09,seed|0,4)-.5, f2=Math.abs(olyNoise(x*.16+seed,z*.16+y*.05,7)-.5)*2; P.setXYZ(i,x+x/l*(n*.5+f*2.2-f2*.7)*k,y+n*k*.35,z+z/l*(n*.5+f*2.2-f2*.7)*k);
+    const h=clamp((y-bottom)/(top-bottom),0,1), v=.44+.2*h+f*.5; let r=v*1.06, gg=v*.97, b=v*.94; const mo=clamp((h-.74+f*.5)*6,0,1); r+=(.34-r)*mo; gg+=(.50-gg)*mo; b+=(.22-b)*mo;
     C2[i*3]=r; C2[i*3+1]=gg; C2[i*3+2]=b; }
   g.setAttribute('color',new THREE.BufferAttribute(C2,3)); g.computeVertexNormals(); return g; }
 function olyPuffGeo(){ const R=olyRand(99), L=[];
@@ -10179,18 +10384,18 @@ function olyStatue(parent,x,y,z,ry,scale,o={}){ // a god carved in marble
   B.rA.p.rotation.set(-.9,0,.25); B.rA.j.rotation.x=-.5; B.lA.p.rotation.set(-.25,0,-.2); B.lA.j.rotation.x=-.7; B.lL.p.rotation.x=.12; parent.add(B.g); return B; }
 function olyBuild(){
   if(OLY.g) return;
-  const g=OLY.g=new THREE.Group(), M2=olyMats(), R=olyRand(1311), m=[], gold=[], dark=[], box3=(L,w,h,d,x,y,z,ry=0)=>L.push(new THREE.BoxGeometry(w,h,d).rotateY(ry).translate(x,y,z));
+  const g=OLY.g=new THREE.Group(), M2=olyMats(), R=olyRand(1311), m=[], gold=[], dark=[], blocks=[], wood=[], box3=(L,w,h,d,x,y,z,ry=0)=>L.push(new THREE.BoxGeometry(w,h,d).rotateY(ry).translate(x,y,z));
   g.position.set(OLY.x,0,OLY.z); g.visible=false; scene.add(g);
   WORLD_AREAS.push([OLY.x-420,OLY.x+420,OLY.z-420,OLY.z+420]);
   const wall=(x,z,w,d,h)=>colliders.push({x0:OLY.x+x-w/2,x1:OLY.x+x+w/2,z0:OLY.z+z-d/2,z1:OLY.z+z+d/2,h}), round=(x,z,r)=>circles.push({x:OLY.x+x,z:OLY.z+z,r});
   // ---- the plaza and the rock it stands on
   const disc=new THREE.Mesh(new THREE.CircleGeometry(OLY_R,96).rotateX(-Math.PI/2),M2.floor); disc.receiveShadow=true; g.add(disc);
   m.push(new THREE.CylinderGeometry(OLY_R,OLY_R-.6,2.4,96,1,true).translate(0,-1.2,0));
-  const rocks=[olyRock(new THREE.CylinderGeometry(OLY_R-1,16,62,56,14,true).translate(0,-33,0),9,1,-2,-64)];
-  rocks.push(olyRock(new THREE.CylinderGeometry(50,14,52,40,12,true).scale(1,1,.72).translate(0,-27,-92),7,4,-1,-54));
+  const rocks=[olyRock(new THREE.CylinderGeometry(OLY_R-1,14,64,120,34,true).translate(0,-33,0),9,1,-2,-64)];
+  rocks.push(olyRock(new THREE.CylinderGeometry(50,14,52,96,30,true).scale(1,1,.72).translate(0,-27,-92),7,4,-1,-54));
   // ---- the terrace with the temple of Zeus
-  box3(m,92,5,62,0,2.5,-87); for(let i=0;i<10;i++) box3(m,36,.5*(i+1),1.25,0,.25*(i+1),-44.6-i*1.2);
-  for(const s of [-1,1]){ box3(m,1.6,6,13.4,s*18.6,3,-50.2); box3(m,27.4,1.1,.8,s*32.3,5.55,-56.6); wall(s*18.6,-50.2,1.2,13.4,6); wall(s*32.5,-56.4,27.6,.9,6.1); box3(m,43,1.1,.8,s*24.5,5.55,-117.6); wall(s*24.5,-117.6,43,.8,6.1); }      // open in the middle: the way to Zeus' bedroom
+  box3(blocks,92,5,62,0,2.5,-87); for(let i=0;i<10;i++) box3(m,36,.5*(i+1),1.25,0,.25*(i+1),-44.6-i*1.2);
+  for(const s of [-1,1]){ box3(blocks,1.6,5.8,13.4,s*18.6,2.9,-50.2); box3(m,2,.2,13.8,s*18.6,5.9,-50.2); box3(m,27.4,1.1,.8,s*32.3,5.55,-56.6); wall(s*18.6,-50.2,1.2,13.4,6); wall(s*32.5,-56.4,27.6,.9,6.1); box3(m,43,1.1,.8,s*24.5,5.55,-117.6); wall(s*24.5,-117.6,43,.8,6.1); }      // open in the middle: the way to Zeus' bedroom
   const col=[], cx=[-21,-15,-9,-3,3,9,15,21]; for(const x of cx) col.push([x,5.6,-70],[x,5.6,-108]); for(const z of [-76.3,-82.6,-89,-95.4,-101.7]) col.push([-21,5.6,z],[21,5.6,z]);
   col.forEach(([x,,z])=>round(x,z,1.15)); olyColumns(g,col,1.05,13);
   box3(m,48,.6,44,0,5.3,-89); box3(dark,40,.06,36,0,5.62,-89); box3(m,46,2.2,42,0,19.7,-89); box3(gold,46.5,.45,42.5,0,20.95,-89); box3(gold,46.3,.25,42.3,0,18.75,-89);
@@ -10203,13 +10408,13 @@ function olyBuild(){
   gold.push(new THREE.TorusGeometry(1.15,.14,8,30).translate(0,13.3,-105.3)); wall(0,-103.4,7,5.4,14);
   // the queen's throne beside it
   box3(m,3.4,.6,4.2,6.7,5.9,-103.2); box3(gold,2.2,.45,1.9,6.7,7,-103.8); box3(m,1.9,.7,1.6,6.7,6.5,-103.8); box3(gold,2.2,3.6,.35,6.7,8.7,-104.7); for(const q of [-1,1]){ box3(gold,.3,1.5,1.9,6.7+q*1.1,7,-103.8); gold.push(new THREE.SphereGeometry(.26,12,8).translate(6.7+q*1.1,7.9,-102.95),new THREE.SphereGeometry(.24,12,8).translate(6.7+q*1,10.6,-104.7)); } wall(6.7,-103.4,3.4,3.8,10.5);
-  const fire=[]; for(const [x,z] of [[-14,-66],[14,-66],[-9,-100],[9,-100]]){ gold.push(new THREE.CylinderGeometry(.95,.35,.8,18).translate(x,7.4,z),new THREE.CylinderGeometry(.16,.3,1.9,10).translate(x,6,z)); round(x,z,.6); fire.push([x,8.3,z,1.1]); }
+  const fire=[]; for(const [x,z] of [[-14,-66],[14,-66],[-9,-100],[9,-100]]){ gold.push(new THREE.LatheGeometry([[.1,-.55],[.4,-.42],[.72,-.12],[.92,.25],[.98,.4],[.9,.4],[.6,.05],[0,-.1]].map(q=>new THREE.Vector2(...q)),36).translate(x,7.4,z),new THREE.LatheGeometry([[.42,0],[.44,.1],[.2,.25],[.13,.6],[.2,1.0],[.12,1.3],[.12,1.7]].map(q=>new THREE.Vector2(...q)),24).translate(x,z>-70?5:5.62,z)); round(x,z,.6); fire.push([x,8.3,z,1.1]); }
   // ---- a ring of columns round the plaza, open to the south where the Titans climb up
   const ring=[]; for(let i=0;i<30;i++){ const a=i/30*Math.PI*2, x=Math.sin(a)*66, z=Math.cos(a)*66; if(z>42||z<-40) continue; ring.push([x,0,z]); round(x,z,1.15); } olyColumns(g,ring,1,11);
-  ring.forEach(([x,,z])=>{ const a=Math.atan2(x,z), n=ring.some(([X,,Z])=>Math.abs(angDiff(a,Math.atan2(X,Z))-Math.PI/15)<.02); if(n){ const b=a+Math.PI/30; box3(m,14.2,1.5,2.1,Math.sin(b)*65.6,11.75,Math.cos(b)*65.6,b); box3(gold,14.3,.28,2.3,Math.sin(b)*65.6,12.6,Math.cos(b)*65.6,b); } });
+  ring.forEach(([x,,z])=>{ const a=Math.atan2(x,z), n=ring.some(([X,,Z])=>Math.abs(angDiff(a,Math.atan2(X,Z))-Math.PI/15)<.02); if(n){ const b=a+Math.PI/30; box3(m,14.2,1.5,2.1,Math.sin(b)*65.6,11.75,Math.cos(b)*65.6,b); box3(gold,14.3,.2,2.26,Math.sin(b)*65.6,12.3,Math.cos(b)*65.6,b); box3(m,14.5,.3,2.6,Math.sin(b)*65.6,12.65,Math.cos(b)*65.6,b); } });
   // ---- cypresses, flower beds and the gods in marble
   const leaf=[], soil=[]; for(const [x,z] of [[-50,-26],[-57,-8],[-57,10],[-50,28],[50,-26],[50,28],[-40,-39],[40,-39]]){ m.push(new THREE.CylinderGeometry(2.1,1.8,1,20).translate(x,.5,z)); soil.push(new THREE.CylinderGeometry(1.9,1.9,.1,20).translate(x,1,z)); round(x,z,2.1);
-    const h=8+R()*3; for(let k=0;k<5;k++) leaf.push(new THREE.IcosahedronGeometry(1,2).scale(1.35-k*.2,h*.2,1.35-k*.2).rotateY(k*2).translate(x+(R()-.5)*.2,1.4+h*(.14+k*.18),z+(R()-.5)*.2)); }
+    const h=8+R()*3; gold.push(new THREE.TorusGeometry(2.08,.09,8,36).rotateX(Math.PI/2).translate(x,1,z)); }
   const plinth=(x,y,z,w,h)=>{ box3(m,w,h,w,x,y+h/2,z); box3(gold,w+.2,.16,w+.2,x,y+h,z); wall(x,z,w,w,y+h); };
   for(const [x,z,o] of [[-34,-64,{staff:'trident'}],[34,-64,{staff:'spear',helmet:true}],[-34,-104,{staff:'staff'}],[34,-104,{}]]){ plinth(x,5,z,4.4,2.6); olyStatue(g,x,7.6,z,x<0?.35:-.35,3.1,o); }
   // ---- the three Titans you can beat: dark stone until you do, then gold
@@ -10226,20 +10431,17 @@ function olyBuild(){
   const sh=new THREE.Shape(); sh.moveTo(-3.1,0); sh.lineTo(3.1,0); sh.lineTo(3.1,6); sh.absarc(0,6,3.1,0,Math.PI); sh.lineTo(-3.1,0);
   OLY.door=new THREE.Mesh(new THREE.ShapeGeometry(sh,24).rotateY(Math.PI/2),new THREE.MeshBasicMaterial({color:0x6fc4ff,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false})); OLY.door.position.set(58,.05,0); g.add(OLY.door);
   // ---- all around: snowy peaks, floating islands with waterfalls, and a sea of clouds
-  for(const [x,z,r,h] of [[0,-262,120,190],[-150,-290,95,120],[150,-300,105,135],[-300,-190,90,85],[310,-200,95,95]]) rocks.push(olyRock(new THREE.ConeGeometry(r,h,84,44,true).translate(0,h/2-34,0),11,x*.1+3,h-20,-34,true).translate(x,0,z));
+  olyMountains(g);
   const isl=[], grass=[], islM=[], islR=[], islCol=[]; OLY.falls=[];
   for(const [x,y,z,r] of [[-135,14,-40,17],[140,26,-70,20],[-120,34,95,13],[150,4,70,16],[-230,48,30,24],[240,56,10,22],[90,40,170,12]]){
-    isl.push(olyRock(new THREE.ConeGeometry(r,r*1.7,26,9,true).rotateX(Math.PI).translate(0,-r*.85,0),r*.16,x*.3,-.5,-r*1.7).translate(x,y,z)); grass.push(new THREE.CylinderGeometry(r*.98,r,1.4,26).translate(x,y,z));
+    isl.push(olyRock(new THREE.ConeGeometry(r,r*1.7,56,20,true).rotateX(Math.PI).translate(0,-r*.85,0),r*.16,x*.3,-.5,-r*1.7).translate(x,y,z)); grass.push(new THREE.CylinderGeometry(r*.98,r,1.4,26).translate(x,y,z));
     const s=r/17; for(const sx of [-1,1]) for(const sz of [-1,1]) islCol.push([x+sx*5*s,y+1.2,z+sz*5*s]); islM.push(new THREE.BoxGeometry(14*s,.6,14*s).translate(x,y+1,z),new THREE.BoxGeometry(13*s,1.2,13*s).translate(x,y+9.6,z)); islR.push(new THREE.ConeGeometry(10*s,4*s,4).rotateY(Math.PI/4).translate(x,y+10.2+2*s,z));
-    for(let k=0;k<4;k++){ const a=R()*6.28, h=5+R()*3; leaf.push(new THREE.ConeGeometry(1.1,h,8).translate(x+Math.cos(a)*r*.75,y+.7+h/2,z+Math.sin(a)*r*.75)); }
+    olyIslandGarden(R,wood,x,y,z,r);
     const a=Math.atan2(-x,-z), L=y+26, w=new THREE.Mesh(new THREE.PlaneGeometry(r*.3,L),M2.water); w.position.set(x+Math.sin(a)*r*.97,y-L/2+.6,z+Math.cos(a)*r*.97); w.rotation.y=a; g.add(w); OLY.falls.push(w); }
-  olyColumns(g,islCol,.6,8); olyMesh(g,isl,M2.rock,0,false); olyMesh(g,grass,M2.grass,5); olyMesh(g,islM,M2.marble,5); olyMesh(g,islR,M2.roof,3); olyMesh(g,rocks,M2.rock,0,false); olyMesh(g,leaf,M2.leaf); olyMesh(g,soil,M2.grass,4);
-  buildAltars(g,m,gold,wall); buildBedrooms(g,m,gold,dark,wall); buildServants(); buildQueen();
+  olyColumns(g,islCol,.6,8); olyMesh(g,isl,M2.rock,10,false); olyMesh(g,grass,M2.grass,5); olyMesh(g,islM,M2.marble,5); olyMesh(g,islR,M2.roof,3); olyMesh(g,rocks,M2.rock,16,false); olyMesh(g,soil,M2.grass,4);
+  buildAltars(g,m,gold,wall); buildBedrooms(g,m,gold,dark,wall,blocks); buildServants(); buildQueen(); const B={m,gold,box3,wood}; olyDressTemple(g,B); olyGardens(g,B); olyDoves(g); olyGrow(g); olyMesh(g,wood,M2.bark); olyMesh(g,blocks,M2.wall,8);
   olyMesh(g,m,M2.marble,7); olyMesh(g,gold,M2.gold); olyMesh(g,dark,M2.dark,6);
-  const sea=new THREE.Mesh(new THREE.CircleGeometry(1150,64).rotateX(-Math.PI/2),M2.sea); sea.position.y=-30; g.add(sea);
-  const n=170, puffs=new THREE.InstancedMesh(olyPuffGeo(),M2.puff,n); puffs.frustumCulled=false;
-  for(let i=0;i<n;i++){ const near=i<54, a=R()*Math.PI*2, d=near?80+R()*34:125+Math.pow(R(),.7)*560, s=near?7+R()*8:16+R()*34; _q.setFromAxisAngle(_v1.set(0,1,0),R()*6.28); puffs.setMatrixAt(i,_m4.compose(_p.set(Math.cos(a)*d,near?-17-R()*8:-30+R()*10,(near&&Math.sin(a)<0?1.3:1)*Math.sin(a)*d),_q,_s.set(s*1.4,s*.8,s*1.2))); }
-  g.add(puffs); OLY.puffs=puffs;
+  olyCloudSea(g); OLY.puffs=olyTufts(g); olyRainbow(g);
 }
 // ---------- the Titans ----------
 function olyCyclopsBody(s){
@@ -10399,12 +10601,15 @@ function olyEnter(){
   if(OLY.on||OLY.busy) return false; const why=olyBlocked(); if(why){ toast(why,'#ffd23f'); return false; }
   OLY.busy=true; sfxBeep(392,1.2,.12,'triangle',400);
   fade(()=>{ OLY.busy=false; if(!started||olyBlocked()) return; olyBuild(); if(PH.spawned) despawnMyHeli(); ZEUS.fly=false; cover=null; stealth=false; firing=false; if(imenuOpen) closeIMenu();
-    if(HEIST.phase==='invite') heistKey(false); heat=0; OLY.on=true; OLY.g.visible=true; if(OLY.gate) OLY.gate.visible=false;
+    if(HEIST.phase==='invite') heistKey(false); heat=0; OLY.on=true; OLY.g.visible=true; olyHideCity(true); if(OLY.gate) OLY.gate.visible=false;
     const seat=RIDE.cloud?RIDE.seat+1:0; if(jailed()) escaped('Zeus flew you out of prison!'); RIDE.on=RIDE.cloud=false; RIDE.host=null; heat=0;
     const p=player.obj.position; p.set(OLY.x+[0,-2.5,2.5,-5,5,0][seat],.05,OLY.z+50+(seat===5?3:0)); player.vel.set(0,0,0); player.facing=camYaw=Math.PI; camPitch=.08; camera.position.set(p.x,4,p.z+7);
     bigText('OLYMPUS','#ffe066'); setTimeout(()=>{ if(!cutscene) ui.big.style.opacity=0; },3600); toast(isZeus()?'⚡ Welcome home, Zeus':GODS.mine?'🏛 Welcome back to Mount Olympus':`🏛 Welcome to Mount Olympus! ${hadesAccount()?'':'Walk up to an altar in the temple to become a god'}`,'#ffe066'); ONLINE.sendT=0; [392,494,587,784,988].forEach((f,i)=>setTimeout(()=>sfxBeep(f,.7,.09,'triangle'),i*190)); });
   return true; }
-function olyReset(){ if(!OLY.on) return; for(const q of OLY.servants) q.h.group.visible=false; OLY.queen.h.group.visible=false; OLY.wed=null; olyClear(); OLY.on=false; OLY.armed=false; OLY.storm=0; OLY.shieldT=0; OLY.g.visible=false; ILIGHTS[0].intensity=0; }
+function olyHideCity(on){ // the city is 6 km away: its trees, benches and lamps don't need drawing up here
+  if(on){ OLY.hid=[]; const own=new Set([OLY.g,PH.g,player.obj]); for(const c of scene.children) if(!own.has(c)&&c.position.z>-4000) c.traverse(o=>{ if(o.isInstancedMesh&&o.count>40&&o.parent!==scene&&o.layers.mask===1){ o.layers.disableAll(); OLY.hid.push(o); } }); }
+  else if(OLY.hid){ for(const o of OLY.hid) o.layers.set(0); OLY.hid=null; } }
+function olyReset(){ if(!OLY.on) return; olyHideCity(false); for(const q of OLY.servants) q.h.group.visible=false; OLY.queen.h.group.visible=false; OLY.wed=null; olyClear(); OLY.on=false; OLY.armed=false; OLY.storm=0; OLY.shieldT=0; OLY.g.visible=false; ILIGHTS[0].intensity=0; }
 function olyLeave(fall){ // back to the sky over downtown: flying, on the cloud, or falling if you stepped off the edge
   if(!OLY.on||OLY.busy) return; OLY.busy=true; const ride=PH.inside&&PH.cloud;
   fade(()=>{ OLY.busy=false; if(!OLY.on) return; olyReset(); ONLINE.sendT=0; const p=player.obj.position; player.vel.set(0,0,0); player.stun=0;
@@ -10447,9 +10652,9 @@ function updateOlympus(dt){
     if(!zeus&&!GODS.mine&&!RIDE.cloud){ if(OLY.gate) OLY.gate.visible=false; OLY.near=1e9; return; }
     if(!OLY.gate) olyMakeGate(); OLY.gate.visible=!interior; OLY.gate.rotation.y+=dt*.25; const d=OLY.near=p.distanceTo(OLY_GATE); if(d>45) OLY.armed=true; if(d<17&&OLY.armed&&!OLY.busy&&!cutscene&&!interior&&!RIDE.on){ OLY.armed=false; olyEnter(); } return; }
   if(p.z>OLY.z+1000){ olyReset(); return; }                                                         // something else took you back to the city
-  updateOlyGuests(dt); heat=0; if(RIDE.on){} else if(player.obj.position.y<-28&&!PH.inside&&!ZEUS.fly) olyLeave(true); else if(Math.hypot(p.x-OLY.x,p.z-OLY.z)>380) olyLeave(false);
+  updateOlyGuests(dt); updateOlyLook(dt); heat=0; if(RIDE.on){} else if(player.obj.position.y<-28&&!PH.inside&&!ZEUS.fly) olyLeave(true); else if(Math.hypot(p.x-OLY.x,p.z-OLY.z)>380) olyLeave(false);
   if(!ZEUS.fly&&!PH.inside&&!RIDE.on&&Math.abs(p.x-OLY.x-58)<1.2&&Math.abs(p.z-OLY.z)<3) olyLeave(false);
-  const F=OLY.fight, lit=F?F.flame/100:1, t=gameTime; OLY.puffs.rotation.y=t*.004; OLY.falls[0].material.map.offset.y=t*.9; OLY.door.material.opacity=.5+.12*Math.sin(t*2);
+  const F=OLY.fight, lit=F?F.flame/100:1, t=gameTime; OLY.puffs.material.uniforms.t.value=t; OLY.falls[0].material.map.offset.y=t*.9; OLY.door.material.opacity=.5+.12*Math.sin(t*2);
   OLY.flames.forEach((f,i)=>{ const k=i<3?.25+.75*lit:1, w=f.userData; f.visible=i>2||lit>0; f.scale.set(w.w*(1+.07*Math.sin(t*13+i*2))*k,w.h*(1+.13*Math.sin(t*9+i*1.7))*k,w.w*(1+.07*Math.cos(t*11+i))*k); f.rotation.y=t*2+i; }); OLY.halo.material.opacity=.8*lit;
   if(lit>0&&Math.random()<dt*14) emit(OLY.x+rr(-1.5,1.5),6+rr(0,2),OLY.z+rr(-1.5,1.5),rr(-.6,.6),rr(2,5),rr(-.6,.6),0xffc050,rr(.1,.25),1.4,.3,-1,.95);
   ILIGHTS[0].position.set(OLY.x,8,OLY.z); ILIGHTS[0].distance=60; ILIGHTS[0].intensity=130*lit*(1+.1*Math.sin(t*12));
@@ -10576,7 +10781,7 @@ function buildGodParts(h,k){
   const hd=boneHolder(B.Head,g); parts.push(hd); const hair=[zPiece(C,0,.105,-.02,.1,.088,.106)];
   for(let i=0;i<24;i++){ const a=i/24*Math.PI*2, f=Math.cos(a)>.55; hair.push(zPiece(C,Math.sin(a)*(f?.075:.092),f?.138:.103,Math.cos(a)*(f?.075:.092)-.02,.033,.03,.033,i,i*2,0)); }
   if(/athena|artemis|aphrodite|demeter/.test(k)) for(let i=0;i<13;i++){ const a=(i/12-.5)*2.3, l=.27; hair.push(zPiece(C,Math.sin(a)*.098,-l*.42,Math.cos(a)*-.075-.012,.028,l*.55,.024,.12,0,-Math.sin(a)*.22)); }
-  hd.add(zMerged(hair,M3.hair));
+  hd.add(zMerged(hair,M3.hair)); { const ring=new THREE.Mesh(new THREE.TorusGeometry(.2,.006,8,48),M3.glow), sun=new THREE.Sprite(new THREE.SpriteMaterial({map:ZM.glowTex,color:GOD_LIST[k].c,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.38})); ring.position.set(0,.09,-.13); sun.position.set(0,.09,-.15); sun.scale.setScalar(1.1); hd.add(ring,sun); }      // a halo
   if(/poseidon|hephaestus/.test(k)){ const bd=[zPiece(C,0,-.06,.07,.085,.09,.05)]; for(let r=0;r<4;r++) for(let i=0;i<5;i++) bd.push(zPiece(C,(i/4-.5)*(.16-r*.025),-r*.042,.092-Math.abs(i-2)*.012,.032,.036,.026,r,i,0)); hd.add(zMerged(bd,M3.hair)); }
   if(k==='athena'){ const cap=new THREE.Mesh(new THREE.SphereGeometry(.125,28,14,0,Math.PI*2,0,Math.PI*.5),ARESM.bronze); cap.position.set(0,.085,-.015); cap.scale.set(1,1.1,1.1); cap.castShadow=true; hd.add(cap); const cr=at(new THREE.TorusGeometry(.14,.028,8,24,Math.PI*.95).rotateY(Math.PI/2),M3.cloth,0,.12,-.03,hd); cr.rotation.x=-.25; }
   else { const wr=[zPiece(new THREE.TorusGeometry(.104,.006,6,40),0,.128,-.012,1,1,1,Math.PI/2-.14,0,0)], lf=new THREE.SphereGeometry(1,8,6); for(let i=0;i<30;i++){ const a=i/30*Math.PI*2; if(Math.cos(a)>.92) continue; for(const s of [-1,1]) wr.push(zPiece(lf,Math.sin(a)*.106,.13-Math.cos(a)*.012+s*.007,Math.cos(a)*.106-.012,.005,.0028,.016,s*.55,a+Math.PI/2,0)); } hd.add(zMerged(wr,ZM.gold));
@@ -10684,8 +10889,8 @@ function servantAt(S,t,out){ const r=S.r; if(r.length<2){ out.set(OLY.x+r[0][0],
   if(!S.len){ S.len=0; for(let i=0;i<r.length;i++){ const b=r[(i+1)%r.length]; S.len+=r[i][2]+Math.hypot(b[0]-r[i][0],b[1]-r[i][1])/1.35; } } t=((t%S.len)+S.len)%S.len;
   for(let i=0;i<r.length;i++){ const a=r[i], b=r[(i+1)%r.length], w=Math.hypot(b[0]-a[0],b[1]-a[1])/1.35; if(t<a[2]){ out.set(OLY.x+a[0],0,OLY.z+a[1]); return Math.atan2(-a[0],-a[1]); } t-=a[2]; if(t<w){ const k=t/w; out.set(OLY.x+lerp(a[0],b[0],k),0,OLY.z+lerp(a[1],b[1],k)); return Math.atan2(b[0]-a[0],b[1]-a[1]); } t-=w; } out.set(OLY.x+r[0][0],0,OLY.z+r[0][1]); return 0; }
 function buildServants(){
-  OLY.servants=SERVANTS.map((S,i)=>{ const h=makeHuman({...randomPerson(),female:!!S.f,top:0xf4f1e8,bottom:0xf4f1e8,jacket:null,legwear:'pants',shoes:0xb98a35,beard:null,height:1}); scene.add(h.group); h.group.visible=false; servantAt(S,srvNow()/1000,h.group.position);
-    if(h.real&&h.B.Head){ const g=h.group, at=(geo,m,x,y,z,p)=>{ const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); o.castShadow=true; p.add(o); return o; }, hd=boneHolder(h.B.Head,g), L=[]; for(let k=0;k<18;k++){ const a=k/18*6.283; L.push(zPiece(HG.lo,Math.sin(a)*.108,.13-Math.cos(a)*.014,Math.cos(a)*.108-.012,.012,.007,.026,0,a+.6,0)); } hd.add(zMerged(L,olyMats().leaf));
+  OLY.servants=SERVANTS.map((S,i)=>{ const h=makeHuman({...randomPerson(),ped:true,who:i>>1,female:!!S.f,top:0xf4f1e8,bottom:0xf4f1e8,jacket:null,legwear:'pants',shoes:0xb98a35,beard:null,height:1}); scene.add(h.group); h.group.visible=false; servantAt(S,srvNow()/1000,h.group.position);
+    if(h.rb) dressServant(h,S,i); else if(h.real&&h.B.Head){ const g=h.group, at=(geo,m,x,y,z,p)=>{ const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); o.castShadow=true; p.add(o); return o; }, hd=boneHolder(h.B.Head,g), L=[]; for(let k=0;k<18;k++){ const a=k/18*6.283; L.push(zPiece(HG.lo,Math.sin(a)*.108,.13-Math.cos(a)*.014,Math.cos(a)*.108-.012,.012,.007,.026,0,a+.6,0)); } hd.add(zMerged(L,olyMats().leaf));
       for(const s of meshLook(h)){ const m=s.c.material, n=m.name||''; if(/Outfit_(Top|Bottom)/.test(n)){ m.color.setHex(0xf3f1ea); m.map=ZM.robe.map; m.needsUpdate=true; } else if(/Headwear/.test(n)) s.c.visible=false; }
       if(h.B.Hips){ const hp=boneHolder(h.B.Hips,g); at(foldedCloth(.17,.27,S.f?.86:.5,0,Math.PI*2,13,.013),ZM.robe,0,S.f?-.36:-.18,0,hp); at(new THREE.TorusGeometry(.168,.014,8,36).rotateX(Math.PI/2).scale(1,1,.8),ZM.gold,0,.07,0,hp); }
       const cb=h.B.Spine2||h.B.Spine1; if(cb){ const ch=boneHolder(cb,g), c=new THREE.CatmullRomCurve3([[.16,.17,.02],[.12,.05,.125],[0,-.12,.145],[-.13,-.3,.12]].map(q=>new THREE.Vector3(...q))); at(new THREE.TubeGeometry(c,24,.034,8).scale(1,1,.5).translate(0,0,.06),i%2?ZM.gold:ZM.trim,0,0,0,ch); } }
@@ -10765,24 +10970,24 @@ function updateQueen(dt){
 
 // ---------- the bedrooms: five gods in the west wing, five in the east wing, and Zeus behind his throne ----------
 const ROOM_KEYS=[...GOD_KEYS,'zeus'], ROOM_D=16, ROOM_W=12;                      // depth and width of a room in metres; they have no roof, so gods can fly in
-function buildBedrooms(g,m,gold,dark,wall){
+function buildBedrooms(g,m,gold,dark,wall,blocks){
   const M2=olyMats(), box=(L,w,h,d,x,y,z)=>L.push(new THREE.BoxGeometry(w,h,d).translate(x,y,z)), W=9.2;      // W: top of the walls (the floor is at 5)
-  const rocks=[]; for(const s of [-1,1]){ box(m,26,5,62,s*59,2.5,-87); rocks.push(olyRock(new THREE.CylinderGeometry(16,5,38,30,10,true).scale(1,1,2.1).translate(0,-19,0),5,s*3,-1,-38).translate(s*58,0,-87));
+  const rocks=[]; for(const s of [-1,1]){ box(blocks,26,5,62,s*59,2.5,-87); rocks.push(olyRock(new THREE.CylinderGeometry(16,5,38,60,22,true).scale(1,1,2.1).translate(0,-19,0),5,s*3,-1,-38).translate(s*58,0,-87));
     const col=[]; for(let i=0;i<=5;i++) col.push([s*54,5,-57.5-i*11.8]); olyColumns(g,col,.42,6); for(const [x,,z] of col) circles.push({x:OLY.x+x,z:OLY.z+z,r:.5}); box(m,1.3,.6,61,s*54,11.2,-87); box(gold,1.4,.16,61.1,s*54,11.55,-87);
     box(m,.8,1.1,9,s*50.2,5.55,-56.4); wall(s*50.2,-56.4,9,.8,6.1); box(m,.8,1.1,9,s*50.2,5.55,-117.6); wall(s*50.2,-117.6,9,.8,6.1); }
-  box(m,28,5,24,0,2.5,-130); rocks.push(olyRock(new THREE.CylinderGeometry(17,6,34,28,9,true).translate(0,-17,-130),4,9,-1,-34)); olyMesh(g,rocks,M2.rock,0,false);
-  OLY.beds=ROOM_KEYS.map((k,i)=>{
+  box(blocks,28,5,24,0,2.5,-130); rocks.push(olyRock(new THREE.CylinderGeometry(17,6,34,56,20,true).translate(0,-17,-130),4,9,-1,-34)); olyMesh(g,rocks,M2.rock,16,false);
+  const all=new Map(); OLY.beds=ROOM_KEYS.map((k,i)=>{
     const zeus=k==='zeus', G=GOD_LIST[k], east=i>4, D=zeus?20:ROOM_D, H=(zeus?24:ROOM_W)/2, cx=zeus?0:(east?55:-55), cz=zeus?-121:-63-(i%5)*ROOM_W;
     // inside a room a runs from the door to the far wall, b from side to side, y up from the floor
     const at=(a,b,y=0)=>zeus?[b,5+y,cz-a]:[cx+(east?a:-a),5+y,cz+b], ry=zeus?Math.PI:east?Math.PI/2:-Math.PI/2, L={}, put=(mt,geo,a,b,y=0)=>{ (L[mt]=L[mt]||[]).push(geo.rotateY(ry).translate(...at(a,b,y))); }, B=(mt,w,h,d,a,b,y)=>put(mt,new THREE.BoxGeometry(w,h,d),a,b,y), BS=(mt,w,h,d,a,b,y)=>B(mt,d,h,w,a,b,y);      // BS: stands against a side wall
-    const block=(a,b,da,db,h)=>{ const [x,,z]=at(a,b); zeus?wall(x,z,db,da,5+h):wall(x,z,da,db,5+h); }, wal=(a,b,da,db)=>{ const [x,,z]=at(a,b); zeus?(box(m,db,W-5,da,x,(W+5)/2,z),box(gold,db+.15,.16,da+.15,x,W,z)):(box(m,da,W-5,db,x,(W+5)/2,z),box(gold,da+.15,.16,db+.15,x,W,z)); block(a,b,da,db,W-5); };
+    const block=(a,b,da,db,h)=>{ const [x,,z]=at(a,b); zeus?wall(x,z,db,da,5+h):wall(x,z,da,db,5+h); }, wal=(a,b,da,db)=>{ const [x,,z]=at(a,b); zeus?(box(blocks,db,W-5,da,x,(W+5)/2,z),box(gold,db+.15,.16,da+.15,x,W,z)):(box(blocks,da,W-5,db,x,(W+5)/2,z),box(gold,da+.15,.16,db+.15,x,W,z)); block(a,b,da,db,W-5); };
     wal(D,0,.5,H*2); wal(D/2,H,D,.4); wal(D/2,-H,D,.4); for(const s of [-1,1]) wal(0,s*(H+1.6)/2,.4,H-1.6);                                 // four walls, with a door 3.2 m wide
     for(const s of [-1,1]) put('gold',new THREE.CylinderGeometry(.14,.18,4.2,14),0,s*1.6,2.1); B('gold',3.6,.3,.5,0,0,4.25);
     // the bed: posts, canopy, mattress, pillows and a blanket in the god's colour
     const S=zeus?1.5:1, bw=2.6*S, bl=3.2*S, ba=D-.6-bl/2; block(ba,0,bl,bw,1.2); B('wood',bw+.2,.4,bl+.1,ba,0,.3); B('sheet',bw,.34,bl,ba,0,.66); B('cloth',bw+.12,.1,bl*.66,ba-bl*.16,0,.86); B('cloth',bw+.14,.42,.08,ba-bl/2-.02,0,.66); for(const s of [-1,1]) B('cloth',.08,.42,bl*.66,ba-bl*.16,s*(bw/2+.03),.66);
     for(const s of [-1,1]){ put('sheet',new THREE.SphereGeometry(1,18,12).scale(.52*S,.17,.32),ba+bl/2-.5,s*.62*S,.95); for(const e of [-1,1]){ put('gold',new THREE.CylinderGeometry(.06,.08,3.1,12),ba+e*bl/2,s*bw/2,1.55); put('gold',new THREE.SphereGeometry(.12,12,8),ba+e*bl/2,s*bw/2,3.18); } }
     B('cloth',bw+.3,.07,bl+.3,ba,0,3.08); B('gold',bw+.1,1.3,.12,ba+bl/2+.08,0,1.35); for(const s of [-1,1]) B('cloth',.1,2.2,.7,ba+bl/2-.35,s*(bw/2+.04),2);
-    put('cloth',new THREE.CylinderGeometry(2.3*S,2.3*S,.05,44),D*.38,0,.05); put('gold',new THREE.TorusGeometry(2.3*S,.06,6,50).rotateX(Math.PI/2),D*.38,0,.07);        // rug
+    olyRoom(g,k,zeus?'⚡':G.ic,zeus?'Zeus':G.n,D,H,put,B,BS,ba,bl,bw,S,ry,at);
     for(const s of [-1,1]){ B('wood',.8,.75,.7,D-.8,s*(bw/2+.8),.38); put('gold',new THREE.CylinderGeometry(.05,.16,.4,12),D-.8,s*(bw/2+.8),.95); put('glow',new THREE.SphereGeometry(.17,14,10),D-.8,s*(bw/2+.8),1.28); }   // bedside lamps
     BS('wood',1.9,2.5,.8,D*.62,-H+.7,1.25); BS('gold',.05,2.2,.84,D*.62,-H+.7,1.25); block(D*.62,-H+.7,1.9,1.4,2.5);                                                          // wardrobe
     const e=H-1.3, T=(r,t,arc=6.2832)=>new THREE.TorusGeometry(r,t,8,34,arc), cyl=(a,b,h,n=20)=>new THREE.CylinderGeometry(a,b,h,n), cone=(r,h,n=10)=>new THREE.ConeGeometry(r,h,n), ball=(x,y=x,z=x)=>new THREE.SphereGeometry(1,16,12).scale(x,y,z), c=D*.4;   // things of their own, by the other wall
@@ -10792,18 +10997,18 @@ function buildBedrooms(g,m,gold,dark,wall){
     if(k==='artemis'){ put('glow',T(.8,.13,4.2).rotateZ(-.5),D-.35,H-2.4,2.6); put('wood',cyl(.16,.26,1.8,10),c,e,.9); for(const [y,r] of [[1.9,1.1],[2.8,.9],[3.6,.6]]) put('leaf',cone(r,1.4,12),c,e,y); B('wood',.2,.2,.2,2.6,e+.9,2); put('gold',T(.9,.04,2.6).rotateZ(.25),2.6,e+.9,2); }
     if(k==='hermes'){ put('stone',cyl(.6,.7,.8),c,e,.4); for(const s of [-1,1]){ put('gold',ball(.16,.12,.42),c,e+s*.25,.92); for(let j=0;j<3;j++) put('sheet',ball(.03,.3-j*.06,.1).rotateX(-.6-j*.25),c+.2,e+s*(.38+j*.05),1.2); } for(const [a,b,y,w] of [[1.6,e+.3,.35,.7],[2.4,e+.3,.35,.7],[2,e+.3,1,.6],[1.7,e-.6,.25,.5]]){ B('wood',w,w,w,a,b,y); B('cloth',w+.02,w+.02,.12,a,b,y); } }
     if(k==='hephaestus'){ BS('stone',2.6,1.2,1.4,c,e+.3,.6); put('glow',ball(.95,.3,.5),c,e+.3,1.2); BS('stone',2.6,.5,1.4,c,e+.3,3); for(const s of [-1,1]) BS('stone',.35,1.7,1.4,c+s*1.1,e+.3,1.9); B('dark',.5,.6,.5,2.6,e-.4,.3); BS('dark',1.1,.35,.5,2.6,e-.4,.78); put('dark',cone(.24,.6,12).rotateZ(Math.PI/2),2.6-.8,e-.4,.8); }
-    if(k==='aphrodite'){ const h=new THREE.Shape(); h.moveTo(0,-.9); h.bezierCurveTo(-1.6,.1,-.9,1.2,0,.45); h.bezierCurveTo(.9,1.2,1.6,.1,0,-.9); put('gold',new THREE.ExtrudeGeometry(h,{depth:.1,bevelEnabled:false}).scale(1.12,1.12,1),D-.45,H-2.4,2.6); put('glow',new THREE.ExtrudeGeometry(h,{depth:.16,bevelEnabled:false}),D-.5,H-2.4,2.6); for(let j=0;j<3;j++){ const a=2+j*2; put('stone',cyl(.4,.28,.6),a,e+.5,.3); for(let q=0;q<9;q++){ const t=q*2.4, r=.1+q*.03; put('leaf',cyl(.015,.015,.5,5),a+Math.cos(t)*r,e+.5+Math.sin(t)*r,.8); put('coral',ball(.1),a+Math.cos(t)*r,e+.5+Math.sin(t)*r,1.05+q%3*.08); } } }
+    if(k==='aphrodite'){ const h=new THREE.Shape(); h.moveTo(0,-.9); h.bezierCurveTo(-1.6,.1,-.9,1.2,0,.45); h.bezierCurveTo(.9,1.2,1.6,.1,0,-.9); put('gold',new THREE.ExtrudeGeometry(h,{depth:.1,bevelEnabled:false}).scale(1.12,1.12,1),D-.45,H-2.4,2.6); put('glow',new THREE.ExtrudeGeometry(h,{depth:.16,bevelEnabled:false}),D-.5,H-2.4,2.6); for(let j=0;j<3;j++){ const a=2+j*2; put('stone',cyl(.4,.28,.6),a,e+.5,.3); for(let q=0;q<9;q++){ const t=q*2.4, r=.1+q*.03; put('leaf',cyl(.015,.015,.5,5),a+Math.cos(t)*r,e+.5+Math.sin(t)*r,.8); { const p=at(a+Math.cos(t)*r,e+.5+Math.sin(t)*r,1.05+q%3*.08); bloomAt(p[0],p[1],p[2],.2,OLY_PINK[q%4]); bloomAt(p[0]+.05,p[1]+.1,p[2],.17,OLY_ROSE[q%5]); leafAt(p[0],p[1]-.15,p[2],.25); } } } }
     if(k==='demeter'){ for(let j=0;j<3;j++){ const a=2+j*2.1; put('wood',cyl(.55,.4,.6),a,e+.3,.3); for(let q=0;q<14;q++){ const t=q*2.4, r=.05+q*.03; put('gold',cyl(.014,.014,1.1,5),a+Math.cos(t)*r,e+.3+Math.sin(t)*r,1); put('gold',ball(.05,.16,.05),a+Math.cos(t)*r,e+.3+Math.sin(t)*r,1.6); } } for(let j=0;j<6;j++) put(['coral','cloth','gold'][j%3],ball(.2),1.7+Math.cos(j)*.3,e-1+Math.sin(j)*.3,.2); for(let j=0;j<9;j++) put('leaf',ball(.5,.3,.3),1+j*1.6,H-.35,3.9+(j%2)*.2); }
     if(k==='ares'){ BS('wood',3.4,.15,.2,c,e+.95,2.4); BS('wood',3.4,.15,.2,c,e+.95,.9); for(let j=0;j<5;j++){ put('wood',cyl(.03,.03,3,8),c-1.4+j*.7,e+.8,1.6); put('dark',cone(.09,.45,4),c-1.4+j*.7,e+.8,3.3); } put('gold',cyl(.9,.9,.12,34).rotateX(Math.PI/2),D-.4,H-2.3,2.5); put('cloth',cyl(.6,.6,.16,34).rotateX(Math.PI/2),D-.42,H-2.3,2.5); put('gold',ball(.18,.18,.12),D-.52,H-2.3,2.5); }
     if(k==='hades'){ for(const [a,b,h,t] of [[0,0,2.2,0],[.45,.2,1.4,.3],[-.45,.1,1.5,-.3],[.1,-.5,1.1,.2]]) put('glow',new THREE.CylinderGeometry(.02,.24,h,6).rotateZ(-t),c+a,e+b,h/2); put('dark',cyl(1.1,1.2,.15,8),c,e,.08); B('dark',1.4,.4,1.1,2.4,e+.3,.2); B('dark',.3,2.2,1.1,2.4,e+.9,1.1); put('sheet',ball(.3,.33,.32),2.4,e+.3,.72); B('sheet',.3,.18,.26,2.4,e+.16,.5); }
     if(zeus){ const bolt=new THREE.Shape(); [[.1,.55],[-.24,-.04],[-.03,-.04],[-.12,-.55],[.25,.1],[.03,.1]].forEach(([x,y],j)=>j?bolt.lineTo(x*4,y*4):bolt.moveTo(x*4,y*4)); for(const s of [-1,1]) put('glow',new THREE.ExtrudeGeometry(bolt,{depth:.2,bevelEnabled:false}),D-.55,s*7,2.7); for(let j=0;j<16;j++){ const t=j/16*6.283; put('puff',new THREE.IcosahedronGeometry(1,2).scale(1,.55,.9),ba+Math.cos(t)*(bl/2+.3),Math.sin(t)*(bw/2+.4),.2); }
       BS('wood',4.4,.2,1.8,D*.34,8.6,1); for(const s of [-1,1]) BS('gold',.25,.9,1.4,D*.34+s*1.7,8.6,.45); for(let j=0;j<6;j++) put(['coral','gold','leaf'][j%3],ball(.17),D*.34+Math.cos(j)*.25,8.6+Math.sin(j)*.25,1.22); block(D*.34,8.6,4.4,1.8,1.1); for(const s of [-1,1]){ put('stone',cyl(.6,.8,1),3,s*(H-1.6),.5); put('gold',ball(.35,.55,.35),3,s*(H-1.6),1.5); put('gold',ball(.22),3,s*(H-1.6),2.15); for(const q of [-1,1]) put('gold',ball(.75,.4,.09).rotateZ(q*.5),3+q*.7,s*(H-1.6),1.75); } }
-    const M3=zeus?{cloth:M2.zeusCloth||(M2.zeusCloth=Object.assign(ZM.robe.clone(),{color:new THREE.Color(0xe8c060)})),glow:ZM.gold}:godMat(k), mt={gold:M2.gold,wood:ARESM.wood,dark:ARESM.dark,sheet:k==='hades'?ARESM.dark:ZM.robe,stone:M2.marble,leaf:M2.leaf,coral:heroMat(0xe06a5a,.6,0),puff:heroMat(0xffffff,1,0),cloth:M3.cloth,glow:M3.glow};
-    for(const q in L) olyMesh(g,L[q],mt[q]);
+    const M3=zeus?{cloth:M2.zeusCloth||(M2.zeusCloth=Object.assign(ZM.robe.clone(),{color:new THREE.Color(0xe8c060)})),glow:ZM.gold}:godMat(k), mt={gold:M2.gold,wood:ARESM.wood,dark:ARESM.dark,sheet:k==='hades'?ARESM.dark:ZM.robe,stone:M2.marble,leaf:M2.leaf,coral:heroMat(0xe06a5a,.6,0),lamp:M2.lamp,puff:heroMat(0xffffff,1,0),cloth:M3.cloth,glow:M3.glow};
+    for(const q in L) if(['cloth','glow','sheet'].includes(q)) olyMesh(g,L[q],mt[q]); else{ const S=all.get(mt[q])||all.set(mt[q],[]).get(mt[q]); S.push(...L[q]); }      // what the rooms share is drawn in one go
     // the name over the door: the same board as on the altar, so it shows who lives there now
     const A=OLY.altars.find(q=>q.k===k); let t=A&&A.t; if(zeus){ const cv=document.createElement('canvas'); cv.width=320; cv.height=224; t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; paintBoard(cv,'⚡','Zeus','KING OF THE GODS',false); }
     const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false})), q=at(-.4,0,zeus?5.5:5.05); s.scale.set(zeus?3:2.2,zeus?2.1:1.54,1); s.position.set(...q); g.add(s);
-    const p=at(ba,0), d=at(-1.5,0); return {k,n:zeus?'Zeus':G.n,ic:zeus?'⚡':G.ic,x:OLY.x+p[0],z:OLY.z+p[2],r:bl/2+1.6,door:new THREE.Vector3(OLY.x+d[0],5,OLY.z+d[2])}; }); }
+    const p=at(ba,0), d=at(-1.5,0); return {k,n:zeus?'Zeus':G.n,ic:zeus?'⚡':G.ic,x:OLY.x+p[0],z:OLY.z+p[2],r:bl/2+1.6,door:new THREE.Vector3(OLY.x+d[0],5,OLY.z+d[2])}; }); for(const [mt,l] of all) olyMesh(g,l,mt); }
 const myRoom=()=>isZeus()?'zeus':hadesAccount()?'hades':GODS.mine;
 const nearBed=()=>{ const p=player.obj.position; return OLY.beds&&!OLY.fight&&p.y<8&&OLY.beds.find(b=>Math.hypot(b.x-p.x,b.z-p.z)<b.r); };
 function bedRest(b){ // E beside a bed: only your own
