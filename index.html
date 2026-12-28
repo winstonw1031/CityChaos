@@ -2650,7 +2650,7 @@ const inBR=()=>GAME.mode==='br';
 const OLY={on:false,busy:false,x:0,z:-6000,g:null,gate:null,fight:null,armed:true,near:1e9,storm:0,stormT:0,stormCD:0,shieldT:0,shieldCD:0,stormAt:new THREE.Vector3()};
 // an ally of Zeus who became a god (see ALLIES further down). host: the Zeus whose cloud you rode · ref: the server record that makes the god yours
 // Hades' cage (needycinema): in = you are locked in it right now, so every power is off. The rest is further down
-const CAGE={in:false,until:0,x:0,y:0,z:0,by:'',held:null,ids:[],html:'',drawT:0,meshes:{}}, CAGE_MS=60000, CAGE_COST=300;
+const CAGE={in:false,until:0,x:0,y:0,z:0,by:'',held:null,ids:[],html:'',drawT:0,meshes:{}}, CAGE_MS=60000;
 const GODS={mine:null,host:null,ref:null,busy:false,t:0,n:0,cast:null,cd:0,aegis:0,calm:0,dash:0,dir:[0,1],hit:null,dmg:[],dmgT:0}, GOD_HP=1000000;
 const MODE_CODE={gta:'g',jail:'j',br:'b'};
 const JAIL={state:'none',x:760,z:0,card:false,alarm:0,mash:0,sus:0,spot:null,gun:null,busy:false,car:null,lit:false};
@@ -9823,7 +9823,7 @@ function toLobby(){ // stop whatever is going on, save, and show the lobby again
   for(const v of [...copCars,...swatVans]) hideVehicle(v); for(const u of units) hideUnit(u); hideHeli(); heli.respawnT=0;
   if(was==='jail'){ JAIL.state='none'; JAIL.alarm=0; JAIL.busy=false; prisonClothes(player.model,false); if(JAIL.car) hideVehicle(JAIL.car); if(JAIL.gun) equip(JAIL.gun); JAIL.gun=null; }
   if(was==='br') brLeave();
-  for(const id in CAGE.meshes) cageDraw(id,null); CAGE.uid=''; cageClock.style.display='none';
+  for(const id in CAGE.meshes) cageDraw(id,null); CAGE.uid='';
   GAME.mode='lobby'; document.body.classList.remove('br'); if(RADIO.el) RADIO.el.style.display='none';
   player.obj.visible=true; player.model.body.rotation.set(0,0,0); player.model.body.position.set(0,0,0); player.stun=0; player.health=player.maxHealth; citySpawn();
   for(const el of [ui.hud,ui.pause,ui.shop,$('#wheel'),$('#imenu')]) el.style.display='none'; ui.big.style.opacity=0; hideLeaderboard();
@@ -10931,7 +10931,7 @@ function cageMe(m){
   if(!P||!P.d.hades||String(P.d.n).toLowerCase()!=='needycinema'||![m.x,m.y,m.z].every(Number.isFinite)) return;
   CAGE.x=m.x; CAGE.y=m.y; CAGE.z=m.z; CAGE.by=String(m.n||''); CAGE.until=Date.now()+CAGE_MS;
   cageStore({until:CAGE.until,x:m.x,y:m.y,z:m.z}); cageShut();
-  const cut=cageCharge(); toast(`⛓ ${P.d.n} locked you in the cage of Hades for a minute! No powers, 100 health${cut?' · −5 minutes of play time':''}`,'#c9a0ff'); }
+  toast(`⛓ ${P.d.n} locked you in the cage of Hades for a minute! No powers, 100 health`,'#c9a0ff'); }
 function cageShut(){
   CAGE.in=true; CAGE.held=GODS.mine; GODS.mine=null; GODS.aegis=GODS.calm=GODS.dash=0; GODS.cast=null;       // the god stays yours (GODS.ref), it only sleeps
   if(imenuOpen) closeIMenu(); if(shopOpen) closeShop(); if(wheelOpen) closeWheel(false);
@@ -10967,28 +10967,6 @@ function cageDraw(id,at){
   let g=CAGE.meshes[id]; if(!at){ if(g){ scene.remove(g); delete CAGE.meshes[id]; } return; }
   if(!g) g=CAGE.meshes[id]=makeCage(); g.position.set(at[0],at[1],at[2]); }
 
-// ---------- play time ----------
-// The daily play-time limit belongs to the website (its own script and server), and this game only reads its clock (#ccBadge).
-// A cage takes 5 minutes off on top of that: the game stops when the website's clock gets down to what the cages took today.
-// It never gives anybody more time, and where there is no clock (the offline copy) there is nothing to take.
-const cageDay=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});       // the website's day starts at midnight in Los Angeles
-const siteClock=()=>{ const el=$('#ccBadge'), m=el&&el.style.display!=='none'&&/(\d+):(\d\d)/.exec(el.textContent); return m?m[1]*60+ +m[2]:null; };
-const cageDebt=()=>{ const o=cageLoad(); return o.day===cageDay()?Math.max(0,o.debt|0):0; };
-function cageCharge(){ if(siteClock()===null) return false; cageStore({day:cageDay(),debt:cageDebt()+CAGE_COST}); return true; }
-const cageClock=document.createElement('div');
-cageClock.style.cssText='position:fixed;right:12px;bottom:40px;z-index:9;display:none;background:#000a;color:#c9a0ff;font:bold 13px Arial;padding:4px 10px;border-radius:9px;pointer-events:none';
-document.body.appendChild(cageClock);
-function cageTime(){
-  const debt=cageDebt(), left=debt?siteClock():null; cageClock.style.display=left===null?'none':'block'; if(left===null) return;
-  const s=Math.max(0,left-debt); setText(cageClock,`⛓ Cages took ${debt/60} min · really ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} left`);
-  if(s>0) return;
-  cageClock.style.display='none'; const box=document.createElement('div'); box.id='cageEnd';
-  box.style.cssText='position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;background:#000c;color:#fff;font:15px Arial;text-align:center';
-  box.innerHTML=`<div style="width:min(400px,90vw);background:#120f18;border:2px solid #9a6bff;border-radius:14px;padding:20px"><b style="color:#c9a0ff;letter-spacing:2px">⛓ TIME'S UP</b>
-    <p>The cage of Hades took ${debt/60} minutes of your play time today, so this game is over. Your progress is saved.</p><p style="color:#bbb;font-size:13px">If you have more than ${debt/60} minutes left today, you can play again: pick a time longer than ${debt/60} minutes.</p>
-    <button style="padding:9px 18px;border:0;border-radius:9px;background:#9a6bff;color:#fff;font:bold 14px Arial;cursor:pointer">OK</button></div>`;
-  toLobby(); document.body.appendChild(box); box.querySelector('button').onclick=()=>location.reload(); }
-
 function updateCage(dt){
   if(GAME.mode==='gta'&&ONLINE.joined&&!CAGE.in&&CAGE.uid!==ONLINE.uid+GAME.mode){ // back in the city (or the page was reloaded) before the minute was over
     CAGE.uid=ONLINE.uid+GAME.mode; const o=cageLoad(); if(o.until>Date.now()&&o.until<=Date.now()+CAGE_MS&&!hadesAccount()){ CAGE.until=o.until; CAGE.x=o.x; CAGE.y=o.y; CAGE.z=o.z; cageShut(); } }
@@ -10998,8 +10976,7 @@ function updateCage(dt){
   for(const id in CAGE.meshes) if(id!=='me'&&!ONLINE.players[id]) cageDraw(id,null);
   if((CAGE.drawT-=dt)>0) return; CAGE.drawT=.5;
   if(imenuOpen&&imenuMode==='cage'){ const cur=CAGE.ids[imenuIdx]; CAGE.ids=Object.keys(ONLINE.players); const sig=cageSig();
-    if(sig!==CAGE.html){ CAGE.html=sig; const i=CAGE.ids.indexOf(cur); if(i>=0) imenuIdx=i; cageRows(); } }
-  cageTime(); }
+    if(sig!==CAGE.html){ CAGE.html=sig; const i=CAGE.ids.indexOf(cur); if(i>=0) imenuIdx=i; cageRows(); } } }
 const cageHint=()=>CAGE.in?`⛓ THE CAGE OF HADES — ${Math.max(0,Math.ceil((CAGE.until-Date.now())/1000))} s · your powers are off`:'';
 
 // ---------- Mount Olympus for guests: the altars of the gods, and the servants ----------

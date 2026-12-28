@@ -14,7 +14,6 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 - **⛓ The cage of Hades (v10.5, needycinema account only, Open City only)**
   - **T** (the CAGE button on a phone) lists everyone else in Open City. Click a name and that player is brought to you in a cage for one minute. There is no cooldown, and several players can be caged at once
   - In the cage every god power, flight and the jetpack are off, and health is a plain 100. Powers come back when the minute is over. Going to the lobby or reloading doesn't end it
-  - On citychaos.shifu.studio each cage also takes 5 minutes off that player's play time for the day. The game does this itself, in that browser: the website's own clock doesn't know about it
   - `database.rules.json` changed: it must be published in Firebase, so that nobody else can send a cage
 - **🏰 Three castles on Olympus (v10.4)**
   - **Zeus** has a white marble castle with blue spires behind the temple: take the stairs behind the temple. **Hades** has a black castle with violet fire on an island to the west, and **Apollo** a golden-domed one to the east, each over a bridge from the plaza
