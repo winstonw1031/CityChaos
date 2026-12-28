@@ -11,6 +11,10 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 **Content:** violence — guns, fighting, blood, robbing banks, stealing cars and fighting the police — and online play in a shared world with other real players (there is no chat). Recommended for ages 13+.
 
 ## Features
+- **👑 The Queen of Olympus (v10.2)**
+  - Aphrodite, goddess of love and beauty, marries Zeus. She stands by her own throne in the temple; Zeus starts the **royal wedding** with **E** next to her, or from the **M** menu up there. She walks up the aisle, the servants are the guests, and she is crowned Queen of Olympus. It takes 40 seconds, and allies who are up there see it too
+  - She is always computer-controlled. A player who chooses Aphrodite at the altar still gets her powers and has no part in the wedding
+  - The wedding is saved with Zeus' account, and he can celebrate it again. **E** next to the queen: her blessing, for full health and powers
 - **🛏 Bedrooms on Olympus, and one-hit Zeus (v10.1)**
   - Every god has a bedroom on the island: five in the west wing, five in the east wing, and Zeus behind his throne. The board over the door shows who lives there now. **E** at your own bed: sleep, for full health and powers. *Go to my bedroom* is in the **M** menu
   - All gods can fly on Olympus (**B**). In the city only Zeus flies; helicopters, jets, parachutes and the jetpack work as before
