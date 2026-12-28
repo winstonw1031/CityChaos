@@ -114,7 +114,7 @@ body.mobile #feed{top:60px;font-size:11px}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">ONE CITY, THREE GAMES · <span style="color:#ffd23f">v10.5</span></div>
+  <div class="sub">ONE CITY, THREE GAMES · <span style="color:#ffd23f">v10.6</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div id="askdev" style="margin:4px 0 6px;font:bold 15px Arial;letter-spacing:2px;color:#ffffffcc;display:none">ARE YOU ON A COMPUTER OR A PHONE / iPAD?</div>
   <div style="margin:4px 0 18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="start">START GAME</button><button id="startMobile" style="display:none">📱 MOBILE</button></div>
@@ -207,7 +207,7 @@ const CONTROLS=[
   ['Caps Lock','Special ability (slow-mo)'],['Z (hold)','Expand radar'],
   ['M','Interaction menu · gun shop'],['H','Headlights'],
   ['L','Ask the player next to you to be your ally'],['X','Duck (in car)'],['Esc / P','Help panel (frees the mouse) — press again to go back']
-,['J / N','Join / skip a bank heist'],['M → ✈️','Rideshare to LAX ($48)'],['E (LAX jet pad)','Fly a fighter jet ($8,500)'],['In the jet','W/S throttle · Space afterburner · mouse steers · click cannon · right click / Q missile · E nuke · F eject'],['Space (falling)','Open parachute · put it away to fall faster · flare before landing'],['M → 🏆','Leaderboard'],['M → ✈️ Jet panel','Summon a RAPTOR or a fast STRIKER'],['T / B (winston)','Zeus: thunderbolt / fly'],['F (winston)','Ride the Cloud of Olympus'],['E (in prison)','Steal a keycard · open the gate · dig · pull the grate'],['M → 🚁','Buy / spawn helicopter ($20,000)'],['F (near heli)','Fly it / ask for a ride'],['Space / Shift','Heli up / down'],['Y / U','Accept / decline requests'],['M → 🤝','Alliances (no friendly fire)'],['M → 🎉','Races · alien invasion · golden tacos · trophies'],['B (blue flag, in a car)','Start a street race'],['B (with the jetpack)','Fly / land']];
+,['J / N','Join / skip a bank heist'],['M → ✈️','Rideshare to LAX ($48)'],['E (LAX jet pad)','Fly a fighter jet ($8,500)'],['In the jet','W/S throttle · Space afterburner · mouse steers · click cannon · right click / Q missile · E nuke · F eject'],['Space (falling)','Open parachute · put it away to fall faster · flare before landing'],['M → 🏆','Leaderboard'],['M → ✈️ Jet panel','Summon a RAPTOR or a fast STRIKER'],['T / B (winston)','Zeus: thunderbolt / fly'],['F (winston)','Ride the Cloud of Olympus'],['Q / R (Hades, wand in hand)','Summon ravens / hold for the giant laser'],['E (in prison)','Steal a keycard · open the gate · dig · pull the grate'],['M → 🚁','Buy / spawn helicopter ($20,000)'],['F (near heli)','Fly it / ask for a ride'],['Space / Shift','Heli up / down'],['Y / U','Accept / decline requests'],['M → 🤝','Alliances (no friendly fire)'],['M → 🎉','Races · alien invasion · golden tacos · trophies'],['B (blue flag, in a car)','Start a street race'],['B (with the jetpack)','Fly / land']];
 const keyHTML=CONTROLS.map(([k,d])=>`<div><b>${k}</b>${d}</div>`).join('')
 ;
 document.querySelector('#menuKeys').innerHTML=keyHTML;
@@ -3034,9 +3034,9 @@ addEventListener('keydown',e=>{
     case 'KeyT': if(hadesAccount()){ openCageMenu(); break; } zeusThunderbolt(); godPower(); break;
     case 'KeyL': askAlly(allyNear()); break;
     case 'KeyB': keyB(); break;
-    case 'KeyR': if(WEAPONS[inv.cur].melee) punch(); else startReload(); break;
+    case 'KeyR': if(wandReady()) break; if(WEAPONS[inv.cur].melee) punch(); else startReload(); break;
     case 'KeyO': punch(); break;
-    case 'KeyQ': if(onFoot&&!olyShield()) toggleCover(); break;
+    case 'KeyQ': if(onFoot&&!callBirds()&&!olyShield()) toggleCover(); break;
     case 'ControlLeft': if(onFoot) toggleStealth(); break;
     case 'KeyC': if(onFoot&&!lookBackFoot){ lookBackFoot=true; camYaw+=Math.PI; } lookBackKey=true; break;
     case 'KeyV': cycleCam(); break;
@@ -5220,7 +5220,7 @@ function updateHUD(vF){
   if(hasInfiniteMoney()){ cash=99999999;   /* the server refuses saves over 100 million */ setText(ui.cash,'$∞'); }
   if(isGod()){ player.health=player.maxHealth; armor=Math.max(armor,100); }
   if(!hasInfiniteMoney()) setText(ui.cash,'$'+Math.floor(cash).toLocaleString());
-  setText(ui.mode,JET.inside?`${(JET.T||JET_TYPES.raptor).name} · ${Math.round(JET.speed*3.6)} km/h · ALT ${Math.round(JET.alt)} m · THR ${Math.round(JET.throttle*100)}%${JET.boost?' · AFTERBURNER':''} · 🚀 ${jetInf()?'∞':JET.missiles} · ☢️ ${jetInf()?'∞ ':''}${NUKE.cd>0?Math.ceil(NUKE.cd)+'s':'READY (E)'} · ${jetInf()?'∞ HEALTH':Math.max(0,Math.round(JET.health/(JET.T||JET_TYPES.raptor).hp*100))+'%'}`+(JET.lock?' · 🎯 LOCKED':''):(v?(v.police?'DRIVING · POLICE CAR':'DRIVING')+(duck?' · DUCKING':''):(PH.inside?(PH.cloud?`☁️ CLOUD OF OLYMPUS · ${Math.round(Math.hypot(PH.vel.x,PH.vel.z,PH.vel.y)*3.6)} km/h · ALT ${Math.max(0,Math.round(PH.pos.y-groundY(PH.pos.x,PH.pos.z)))} m${PH.turbo?' · ⚡ BOOST':''} · ⚡ ∞ · UNBREAKABLE`:PH.bike?`🏍️ ARES WAR-BIKE · ${Math.round(Math.hypot(PH.vel.x,PH.vel.z,PH.vel.y)*3.6)} km/h${PH.pos.y-groundY(PH.pos.x,PH.pos.z)>1?' · ALT '+Math.round(PH.pos.y-groundY(PH.pos.x,PH.pos.z))+' m':''}${PH.turbo?' · 🔥 TURBO':''} · 🚀 ∞ · UNBREAKABLE`:'HELICOPTER · '+Math.max(0,Math.round(PH.health/4))+'% · GUN '+(PH.heat>.9?'HOT':'READY')):RIDE.on?(RIDE.cloud?'☁️ RIDING THE CLOUD OF OLYMPUS'+(GODS.mine?' · '+GOD_LIST[GODS.mine].n.toUpperCase():''):'RIDING · ROCKET SEAT'):(isZeus()?'⚡ ZEUS · ∞ HEALTH · ':GODS.mine?godLine():jailed()?'⛓ PRISONER · ':inBR()?'':'CRIMINAL · ')+(cover?'IN COVER':stealth?'STEALTH':'ON FOOT')))+(special.on?' · SLOW-MO':''));
+  setText(ui.mode,JET.inside?`${(JET.T||JET_TYPES.raptor).name} · ${Math.round(JET.speed*3.6)} km/h · ALT ${Math.round(JET.alt)} m · THR ${Math.round(JET.throttle*100)}%${JET.boost?' · AFTERBURNER':''} · 🚀 ${jetInf()?'∞':JET.missiles} · ☢️ ${jetInf()?'∞ ':''}${NUKE.cd>0?Math.ceil(NUKE.cd)+'s':'READY (E)'} · ${jetInf()?'∞ HEALTH':Math.max(0,Math.round(JET.health/(JET.T||JET_TYPES.raptor).hp*100))+'%'}`+(JET.lock?' · 🎯 LOCKED':''):(v?(v.police?'DRIVING · POLICE CAR':'DRIVING')+(duck?' · DUCKING':''):(PH.inside?(PH.cloud?`☁️ CLOUD OF OLYMPUS · ${Math.round(Math.hypot(PH.vel.x,PH.vel.z,PH.vel.y)*3.6)} km/h · ALT ${Math.max(0,Math.round(PH.pos.y-groundY(PH.pos.x,PH.pos.z)))} m${PH.turbo?' · ⚡ BOOST':''} · ⚡ ∞ · UNBREAKABLE`:PH.bike?`🏍️ ARES WAR-BIKE · ${Math.round(Math.hypot(PH.vel.x,PH.vel.z,PH.vel.y)*3.6)} km/h${PH.pos.y-groundY(PH.pos.x,PH.pos.z)>1?' · ALT '+Math.round(PH.pos.y-groundY(PH.pos.x,PH.pos.z))+' m':''}${PH.turbo?' · 🔥 TURBO':''} · 🚀 ∞ · UNBREAKABLE`:'HELICOPTER · '+Math.max(0,Math.round(PH.health/4))+'% · GUN '+(PH.heat>.9?'HOT':'READY')):RIDE.on?(RIDE.cloud?'☁️ RIDING THE CLOUD OF OLYMPUS'+(GODS.mine?' · '+GOD_LIST[GODS.mine].n.toUpperCase():''):'RIDING · ROCKET SEAT'):(isZeus()?'⚡ ZEUS · ∞ HEALTH · ':GODS.mine?godLine():hadesAccount()?'💀 HADES · '+(wandReady()?'🪄 CLICK soldier · Q birds · hold R laser · ':''):jailed()?'⛓ PRISONER · ':inBR()?'':'CRIMINAL · ')+(cover?'IN COVER':stealth?'STEALTH':'ON FOOT')))+(special.on?' · SLOW-MO':''));
   $('#specbar i').style.width=special.meter+'%';
   ui.hp.style.width=(player.health/player.maxHealth*100)+'%';
   ui.armor.style.width=armor+'%';
@@ -5412,7 +5412,7 @@ function updateMobileUI(){
   set('car',JET.inside||PH.inside?'EXIT':v?'EXIT':'CAR');
   set('jump',ZEUS.fly?'UP':PARA.on?(PARA.open?(canCloseChute()?'🪂<small>CLOSE</small>':'FLARE'):'🪂<small>OPEN</small>'):PH.inside?'UP':JET.inside?'BOOST':v?'BRAKE':'JUMP');
   set('run',PH.inside?'DOWN':'RUN');
-  set('q',JET.inside?'🚀<small>MISSILE</small>':OLY.on&&isZeus()?'🛡<small>AEGIS</small>':'COVER'); set('reload',mobStorm()?'⛈<small>STORM</small>':'RELOAD');
+  set('q',JET.inside?'🚀<small>MISSILE</small>':OLY.on&&isZeus()?'🛡<small>AEGIS</small>':wandReady()?'🐦‍⬛<small>BIRDS</small>':'COVER'); set('reload',mobStorm()?'⛈<small>STORM</small>':wandReady()?'🟣<small>LASER</small>':'RELOAD');
   set('fire',JET.inside||PH.inside?'FIRE':v?'FIRE':'FIRE');
   MOB.el.style.display=(started&&!cutscene)?'block':'none';
   if(B.zbolt) set('zbolt',isHero()?'👁<small>LASER</small>':GODS.mine?`${GOD_LIST[GODS.mine].ic}<small>${GOD_LIST[GODS.mine].pow}</small>`:hadesAccount()?'⛓<small>CAGE</small>':'⚡<small>BOLT</small>');
@@ -6095,7 +6095,7 @@ function worldUpd(uid,d){
 function worldDrop(uid){
   const P=ONLINE.players[uid]; if(!P) return;
   if(inBR()) brGone(P);
-  if(P.lb) scene.remove(P.lb.g);
+  if(P.lb) scene.remove(P.lb.g); wandGone(P);
   if(P.h){ scene.remove(P.h.group); const i=realHumans.indexOf(P.h); if(i>=0) realHumans.splice(i,1); }
   if(P.car) scene.remove(P.car.group); if(P.heli) scene.remove(P.heli.g); if(P.jet) scene.remove(P.jet.g);
   delete ONLINE.players[uid];
@@ -6122,6 +6122,7 @@ function worldSend(dt){
   if(JET.spawned&&(JET.inside||JET.ghost)) d.jet={x:+JET.pos.x.toFixed(1),y:+JET.pos.y.toFixed(1),z:+JET.pos.z.toFixed(1),ry:+JET.yaw.toFixed(3),p:+JET.pitch.toFixed(3),r:+JET.roll.toFixed(3),s:Math.round(JET.speed),k:JET.type||'raptor'};
   if(jailed()) d.pr=1; if(isZeus()) d.zeus=1; if(isAres()) d.ares=1; if(isHades()) d.hades=1; if(isHero()) d.hero=1;
   if(HERO.firing) d.lz=[+HERO.end.x.toFixed(1),+HERO.end.y.toFixed(1),+HERO.end.z.toFixed(1)];
+  wandSend(d);
   if(RIDE.on){ d.ride=RIDE.host; if(RIDE.cloud) d.rs=RIDE.seat; }
   if(GODS.mine){ d.gd=GODS.mine; d.gt=GODS.t; if(GODS.aegis>0) d.ae=1; } if(GODS.cast) d.gp=GODS.cast;
   if(OLY.on&&olyZeus()){ d.oz=SAVE.fun.oly|0; if(SAVE.fun.wed) d.oq=1; if(OLY.wed) d.ow=OLY.wed.t0; if(OLY.fight) d.of=olyShare(); }
@@ -6147,6 +6148,7 @@ function updatePlayers(dt){
     if(P.h&&GOD_LIST[d.gd]) dressRemoteGod(P.h,d.gd);
     godWatch(P,d);
     if(d.hero||d.lz||P.lb) remoteHeroLaser(P,d);
+    if(d.wl||d.bd||P.wl||P.bd) wandRemote(P,d,here,dt);
     if(P.h&&!onBike&&P.riding){ P.riding=false; P.h.frozen=false; P.h.group.rotation.set(0,P.ry,0); }
     if(P.h&&onBike) P.h.group.visible=true;                 // the rider is placed on the seat below, once the bike has moved
     else if(P.h){ P.h.group.visible=!!(onFoot||(here&&d.ride));
@@ -9823,7 +9825,7 @@ function toLobby(){ // stop whatever is going on, save, and show the lobby again
   for(const v of [...copCars,...swatVans]) hideVehicle(v); for(const u of units) hideUnit(u); hideHeli(); heli.respawnT=0;
   if(was==='jail'){ JAIL.state='none'; JAIL.alarm=0; JAIL.busy=false; prisonClothes(player.model,false); if(JAIL.car) hideVehicle(JAIL.car); if(JAIL.gun) equip(JAIL.gun); JAIL.gun=null; }
   if(was==='br') brLeave();
-  for(const id in CAGE.meshes) cageDraw(id,null); CAGE.uid='';
+  for(const id in CAGE.meshes) cageDraw(id,null); CAGE.uid=''; dismissBirds(); keys.KeyR=false; updateWandLaser(.01);
   GAME.mode='lobby'; document.body.classList.remove('br'); if(RADIO.el) RADIO.el.style.display='none';
   player.obj.visible=true; player.model.body.rotation.set(0,0,0); player.model.body.position.set(0,0,0); player.stun=0; player.health=player.maxHealth; citySpawn();
   for(const el of [ui.hud,ui.pause,ui.shop,$('#wheel'),$('#imenu')]) el.style.display='none'; ui.big.style.opacity=0; hideLeaderboard();
@@ -10694,7 +10696,7 @@ const GOD_LIST={ // wpn: what the fists slot is called · pow: the power · cd: 
   aphrodite:{n:'Aphrodite',of:'love and beauty',ic:'💖',c:0xe86aa6,wpn:'Charm',pow:'CHARM',cd:12,tip:'the police forget about you and your allies, and everyone on your side is healed'},
   demeter:{n:'Demeter',of:'the harvest',ic:'🌾',c:0x5c9a35,wpn:'Vines',pow:'VINES',cd:6,tip:'giant vines that hold enemies where they stand'},
   ares:{n:'Ares',of:'war',ic:'🗡️',c:0xa01820,wpn:'Spears',pow:'SPEAR',cd:.75,tip:'spears with 5,000 damage, and the war-bike in the M menu'},
-  hades:{n:'Hades',of:'the underworld',ic:'💀',c:0x6a3cc8,wpn:'Wand',pow:'SOLDIER',cd:1,tip:'giant skeleton soldiers who fight for you'}};
+  hades:{n:'Hades',of:'the underworld',ic:'💀',c:0x6a3cc8,wpn:'Wand',pow:'SOLDIER',cd:1,tip:'giant skeleton soldiers, swooping ravens (Q) and a giant laser (hold R)'}};
 const GOD_KEYS=Object.keys(GOD_LIST);
 const olyZeus=()=>isZeus()&&(GAME.mode==='gta'||GAME.mode==='jail');
 const olyGuest=()=>!isZeus()&&(GAME.mode==='gta'||GAME.mode==='jail')&&!!GODS.host&&!!ONLINE.allies[GODS.host];       // GODS.host: the Zeus whose cloud you have been on
@@ -10884,7 +10886,137 @@ function updateGods(dt){
 function godHint(){ // the line at the bottom of the screen
   if(cutscene||interior||player.vehicle||PH.inside||JET.inside||PARA.on||RIDE.on) return ''; const c=zeusCloudNear(); if(c&&isAlly(c.uid)) return `☁️ ${MOB.on?'CAR':'F'} — Step onto the Cloud of Olympus`;
   const P=allyNear(); return P&&gameTime-(P.askT??-99)>8?`🤝 ${MOB.on?'USE':'L'} — Ask ${P.d.n} to be your ally`:''; }
-const godLine=()=>{ const G=GOD_LIST[GODS.mine]; return `${G.ic} ${G.n.toUpperCase()} · ${Math.ceil(player.health).toLocaleString()} HEALTH · ${G.pow}${GODS.cd>.5?` ${Math.ceil(GODS.cd)} s`:' READY'} · `; };
+const godLine=()=>{ const G=GOD_LIST[GODS.mine]; return `${G.ic} ${G.n.toUpperCase()} · ${Math.ceil(player.health).toLocaleString()} HEALTH · ${G.pow}${GODS.cd>.5?` ${Math.ceil(GODS.cd)} s`:' READY'} · ${GODS.mine==='hades'&&wandReady()?'Q birds · hold R laser · ':''}`; };
+
+// =====================================================================
+// HADES' WAND, two more powers next to the soldiers (v10.6). With the wand in hand (the fists slot):
+// Q calls six giant ravens of the underworld that circle over Hades and swoop on people, and
+// holding R fires a giant purple laser that goes through everything until it meets a wall or the ground.
+// =====================================================================
+const wandReady=()=>isHades()&&!CAGE.in&&started&&!cutscene&&!interior&&!inBR()&&WEAPONS[inv.cur].melee&&!player.vehicle&&!PH.inside&&!JET.inside&&!PARA.on&&!RIDE.on;
+const _wA=new THREE.Vector3(), _wB=new THREE.Vector3(), _wC=new THREE.Vector3(), _wD=new THREE.Vector3(), _wE=new THREE.Vector3();
+function wandTip(h,root,out){ root.updateMatrixWorld(true); if(h&&h.hadesFx) return h.hadesFx.orb.getWorldPosition(out);
+  const p=root.position, ry=root.rotation.y; return out.set(p.x+Math.sin(ry)*.8,p.y+1.4,p.z+Math.cos(ry)*.8); }
+// ---------- the ravens ----------
+const BIRD_MAX=12, BIRD_CALL=6, BIRDS=[], BIRDW={cd:0,aim:new THREE.Vector3()};
+let _birdGeo=null;
+function birdGeo(){ if(_birdGeo) return _birdGeo;
+  const flat=pts=>{ const s=new THREE.Shape(); pts.forEach(([x,z],i)=>i?s.lineTo(x,z):s.moveTo(x,z)); s.closePath(); return new THREE.ShapeGeometry(s).rotateX(Math.PI/2); };     // x sideways, z forwards
+  const list=[new THREE.SphereGeometry(.3,14,10).scale(.8,.75,2),new THREE.SphereGeometry(.2,12,10).scale(.9,.95,1.15).translate(0,.13,.66),
+    flat([[-.12,-.4],[.12,-.4],[.34,-1.15],[.16,-1.24],[0,-1.32],[-.16,-1.24],[-.34,-1.15]])].map(g=>g.index?g.toNonIndexed():g);
+  const body=mergeGeometries(list), beak=new THREE.ConeGeometry(.075,.42,6).rotateX(Math.PI/2).translate(0,.1,1.02);
+  const eyes=mergeGeometries([-1,1].map(s=>new THREE.SphereGeometry(.045,8,6).translate(s*.13,.19,.78)));
+  const inner=flat([[0,.34],[.95,.46],[.95,-.42],[.7,-.5],[.45,-.42],[.2,-.48],[0,-.36]]);
+  const outer=flat([[0,.46],[.55,.36],[1.35,-.1],[1.0,-.12],[1.12,-.42],[.76,-.34],[.8,-.64],[.48,-.46],[.42,-.68],[.2,-.46],[0,-.42]]);      // long finger feathers at the tip
+  const mir=g=>{ const m=g.clone().scale(-1,1,1); return m; };
+  return _birdGeo={body,beak,eyes,wing:[[inner,outer],[mir(inner),mir(outer)]],feather:new THREE.MeshStandardMaterial({color:0x15121c,roughness:.5,metalness:.2,emissive:0x1c0b38,emissiveIntensity:.35,side:THREE.DoubleSide})}; }
+function makeBird(){ const G=birdGeo(), g=new THREE.Group(), W=[]; const add=(geo,m,par=g)=>{ const o=new THREE.Mesh(geo,m); o.castShadow=true; par.add(o); return o; };
+  add(G.body,G.feather); add(G.beak,HADESM.silver); add(G.eyes,HADESM.soul).castShadow=false;
+  G.wing.forEach(([a,b],i)=>{ const s=i?-1:1, sh=new THREE.Group(), el=new THREE.Group(); sh.position.set(s*.16,.08,.1); el.position.x=s*.95; add(a,G.feather,sh); add(b,G.feather,el); sh.add(el); g.add(sh); W.push([sh,el,s]); });
+  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:HADESM.soulGlow,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.5})); gl.scale.set(1.1,1.1,1); gl.position.set(0,.1,.5); g.add(gl);
+  g.rotation.order='YXZ'; return {g,W,ph:Math.random()*6.28,size:1.25}; }
+function flapBird(b,dt,v,dive){ // v = how it moves: it points that way, folds its wings in a dive and leaves a trail of purple smoke
+  const sp=Math.hypot(v.x,v.z); if(sp>.5) b.g.rotation.y+=angDiff(b.g.rotation.y,Math.atan2(v.x,v.z))*Math.min(1,dt*9);
+  b.g.rotation.x+=(-Math.atan2(v.y,Math.max(sp,.5))-b.g.rotation.x)*Math.min(1,dt*7);
+  b.ph+=dt*(dive?5:v.y>3?15:9); const f=Math.sin(b.ph);
+  for(const [sh,el,s] of b.W){ sh.rotation.z=s*(dive?.75:f*.6+.12); el.rotation.z=s*(dive?-1.1:Math.sin(b.ph-.9)*.55); sh.rotation.y=dive?s*.5:0; }
+  if(Math.random()<dt*(dive?22:4)){ const p=b.g.position; emit(p.x,p.y,p.z,rr(-.4,.4),rr(-.3,.3),rr(-.4,.4),Math.random()<.5?0x8a4dff:0x2a1640,rr(.08,.2),.7,1.5,0,.7); } }
+function callBirds(){ // Q
+  if(!wandReady()) return false; if(BIRDW.cd>0) return true; BIRDW.cd=.8; aimT=1.2; player.facing=camYaw; player.obj.rotation.y=camYaw;
+  aimRay(_aimO,_cd); BIRDW.aim.copy(raycastAll(_aimO,_cd,120).point); const o=wandTip(player.model,player.obj,_wA);
+  for(let i=0;i<BIRD_CALL;i++){ if(BIRDS.length>=BIRD_MAX) dropBird(BIRDS[0]);
+    const b=makeBird(); let slot=0; while(BIRDS.some(q=>q.slot===slot)) slot++;
+    b.g.position.copy(o); b.g.scale.setScalar(.1); b.g.rotation.y=camYaw; scene.add(b.g); const a=camYaw+(i-2.5)*.55;
+    BIRDS.push(Object.assign(b,{slot,vel:new THREE.Vector3(Math.sin(a)*13,rr(9,14),Math.cos(a)*13),age:0,state:'climb',t:.7+i*.12,think:0,tgt:null,first:true,orb:i/BIRD_CALL*6.283})); }
+  for(let i=0;i<30;i++) emit(o.x,o.y,o.z,rr(-4,4),rr(0,7),rr(-4,4),i%2?0x8a4dff:0x1c1826,rr(.05,.16),1.1,1.5,0,.8);
+  for(let i=0;i<3;i++) setTimeout(()=>sfxBeep(620-i*70,.22,.09,'sawtooth',-330),i*170); sfxNoise(.35,.7,700);
+  toast(`🐦‍⬛ Ravens of the underworld (${BIRDS.length}/${BIRD_MAX})`,'#b88cff'); return true; }
+function dropBird(b){ const p=b.g.position; for(let i=0;i<9;i++) emit(p.x,p.y,p.z,rr(-2,2),rr(-1,2),rr(-2,2),i%2?0x2a1640:0x8a4dff,rr(.1,.25),.9,1.5,1,.8);
+  scene.remove(b.g); const i=BIRDS.indexOf(b); if(i>=0) BIRDS.splice(i,1); }
+function dismissBirds(){ for(const b of BIRDS.slice()) dropBird(b); }
+function birdPrey(){ // everybody a raven may go for: {id, p: where, hit()}. Never allies, never someone in the cage
+  const L=[], C=focusPos(), add=(id,p,more,hit,R=1.6)=>{ if(Math.hypot(p.x-C.x,p.z-C.z)<95&&!(more>=900)) L.push({id,p,more,hit,R}); };
+  if(!OLY.on){ for(const u of units) if(u.state==='active'||u.state==='return') add(u,u.obj.position,0,v=>damageUnit(u,1e9,v.x*.35,v.z*.35,6,false));
+    for(const p of peds) if(!p.dead&&p.obj.visible&&p.state!=='gone'&&!(p.act&&p.act.inside)) add(p,p.obj.position,30,v=>damagePed(p,1e9,v.x*.35,v.z*.35,6,false));
+    if(heli.state==='active') add(heli,heli.pos,15,()=>damageHeli(60,false),4);
+    if(ONLINE.joined) for(const id in ONLINE.players){ const P=ONLINE.players[id], d=P.d; if(isAlly(id)||d.dead||d.cg||d.ride||d.w!==myWhereKey()||(d.jet&&!d.car&&JET_FAR(P))) continue;
+      const h=d.heli&&d.heli.on&&P.heli; add(id,h?P.heli.g.position:d.car&&P.car?P.car.group.position:P.pos,d.zeus?60:-25,()=>{ sendInbox(id,{type:'hit',dmg:80,kind:h?'heli':'bird'}); hitMarker(); },h||d.car?3:1.6); } }
+  for(const b of BOSSES) if(b.alive&&(b.oly||b.pos)){ const s=b.spheres()[0]; if(s) add(b,s[0],20,()=>b.hurt(b.oly?120:90,false),s[1]+1); }
+  return L; }
+const JET_FAR=P=>!!(P.jet&&P.jet.g.position.distanceTo(P.pos)<8);        // sitting in a jet: too fast to catch
+function updateBirds(dt){ BIRDW.cd=Math.max(0,BIRDW.cd-dt); if(!BIRDS.length) return;
+  if(!isHades()||inBR()){ dismissBirds(); return; }
+  const hide=!!interior, C=focusPos(), prey=hide?null:birdPrey();
+  for(const b of BIRDS.slice()){ b.g.visible=!hide; if(hide) continue; const p=b.g.position;
+    b.age+=dt; if(b.age>45){ dropBird(b); continue; } b.g.scale.setScalar(b.size*Math.min(1,.1+b.age*1.6));
+    if(Math.hypot(p.x-C.x,p.z-C.z)>150||Math.abs(p.y-C.y)>250){ p.set(C.x+rr(-8,8),C.y+rr(12,18),C.z+rr(-8,8)); b.state='circle'; b.tgt=null; }      // left behind (or gone up to Olympus)
+    b.t-=dt; b.think-=dt; let goal, speed=17, turn=2.6;
+    if(b.state==='climb'&&b.t<=0) b.state='circle';
+    if(b.state==='circle'&&b.think<=0){ b.think=.3; let best=null, bs=1e9; const from=b.first?BIRDW.aim:p;
+      for(const q of prey){ let s=q.p.distanceTo(from)+q.more; for(const o of BIRDS) if(o!==b&&o.tgt===q.id) s+=22; if(s<bs){ const D=_wB.copy(q.p); D.y+=1; D.sub(p); const l=D.length(); if(rayWorld(p,D.divideScalar(l||1),l)<l-3) continue; bs=s; best=q; } }      // it must be able to see them
+      if(best){ b.tgt=best.id; b.state='dive'; b.t=5; b.first=false; if(Math.random()<.6) sfxBeep(rr(560,760),.2,.07*nearCam(p),'sawtooth',-320); } }
+    if(b.state==='dive'){ const q=prey.find(x=>x.id===b.tgt);
+      if(!q||b.t<=0){ b.state='climb'; b.t=.8; b.tgt=null; }
+      else{ goal=_wB.copy(q.p); goal.y+=q.R>3?0:1.1; speed=36; turn=5+(5-b.t)*4; const d=goal.distanceTo(p);
+        if(d<q.R+speed*dt){ q.hit(b.vel); for(let i=0;i<10;i++) emit(goal.x,goal.y,goal.z,rr(-3,3),rr(0,4),rr(-3,3),i%2?0x1c1826:0x8a4dff,rr(.15,.4),.8,1,3,.9); sfxNoise(.4*nearCam(p),.16,1500); b.state='climb'; b.t=rr(1,1.5); b.tgt=null; b.vel.y=16; goal=null; } } }
+    if(b.state!=='dive'){ const a=b.orb+gameTime*.75, y=C.y+12+(b.slot%4)*1.5; let R=9+(b.slot%3)*2.5; while(R>1&&pointInBuilding(C.x+Math.sin(a)*(R+1.5),y,C.z+Math.cos(a)*(R+1.5))) R-=2; goal=_wB.set(C.x+Math.sin(a)*R,y,C.z+Math.cos(a)*R);      // tighter where a building is in the way
+      if(b.state==='climb'){ goal.set(p.x+b.vel.x,Math.max(p.y,C.y)+16,p.z+b.vel.z); speed=20; } }
+    _wC.subVectors(goal,p); const l=_wC.length(); b.vel.lerp(_wC.multiplyScalar(speed/Math.max(l,.01)),Math.min(1,dt*turn));
+    if(pointInBuilding(p.x+b.vel.x*.25,p.y,p.z+b.vel.z*.25)){ const dx=C.x-p.x, dz=C.z-p.z, q=Math.hypot(dx,dz)||1; b.vel.x=dx/q*14; b.vel.z=dz/q*14; if(b.state!=='circle'){ b.state='circle'; b.think=.5; b.tgt=null; } }      // never into a building: back over the street
+    p.addScaledVector(b.vel,dt); const gy=(OLY.on?C.y:groundY(p.x,p.z))+.7; if(p.y<gy){ p.y=gy; b.vel.y=Math.max(0,b.vel.y); }
+    flapBird(b,dt,b.vel,b.state==='dive'); } }
+// ---------- the giant laser ----------
+const WLASER={on:false,tick:0,pT:-9,end:new THREE.Vector3(),B:null,W:2.4,col:0xffa040};
+let _wlm=null;
+function wlMats(){ if(_wlm) return _wlm; const add={transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,side:THREE.DoubleSide};
+  const tx=ctex(128,256,(c,w,h)=>{ c.fillStyle='#000'; c.fillRect(0,0,w,h); c.lineWidth=9; for(let i=-4;i<8;i++){ c.strokeStyle=i%2?'#c79bff':'#7a2cff'; c.beginPath(); c.moveTo(-10,i*64); c.lineTo(w+10,i*64+128); c.stroke(); } });      // energy winding round the beam
+  return _wlm={core:new THREE.MeshBasicMaterial({color:0xf3e6ff,opacity:.95,...add}),mid:new THREE.MeshBasicMaterial({color:0x8420ff,opacity:.8,...add}),out:new THREE.MeshBasicMaterial({color:0x6a1cff,opacity:.34,...add}),tx,add}; }
+function makeWandLaser(){ const M2=wlMats(), g=new THREE.Group(), near=new THREE.Group(), far=new THREE.Group(), tex=M2.tx.clone(); tex.needsUpdate=true; const swirl=new THREE.MeshBasicMaterial({map:tex,color:0xffffff,opacity:.7,...M2.add});
+  const tube=(r0,r1)=>new THREE.CylinderGeometry(r1,r0,1,28,1,true).translate(0,.5,0).rotateX(Math.PI/2);
+  for(const [r,m] of [[.2,M2.core],[.55,M2.mid],[.8,swirl],[1,M2.out]]){ near.add(new THREE.Mesh(tube(.05*r,r),m)); far.add(new THREE.Mesh(tube(r,r),m)); }
+  const flare=s=>{ const q=new THREE.Sprite(new THREE.SpriteMaterial({map:HADESM.soulGlow,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false})); q.scale.set(s,s,1); g.add(q); return q; };
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.72,1,48),M2.mid); g.add(near,far,ring); const B={g,near,far,ring,tip:flare(1.1),hit:flare(11),tex,t:0}; g.traverse(o=>{ o.frustumCulled=false; }); g.visible=false; scene.add(g); return B; }
+function setWandLaser(B,from,end,dt){ const len=Math.max(.5,from.distanceTo(end)), l=Math.min(3.5,len*.5), w=WLASER.W*(.92+Math.random()*.16); B.t+=dt;
+  B.near.position.copy(from); B.near.lookAt(end); B.near.scale.set(w,w,l); _wE.subVectors(end,from).divideScalar(len);
+  B.far.position.copy(from).addScaledVector(_wE,l); B.far.quaternion.copy(B.near.quaternion); B.far.scale.set(w,w,Math.max(.01,len-l)); B.tex.repeat.set(1,Math.max(1,len/9)); B.tex.offset.y=-B.t*5%1;
+  B.tip.position.copy(from); B.hit.position.copy(end).addScaledVector(_wE,-.6); B.hit.scale.setScalar(10+Math.random()*4); const k=B.t*2.2%1; B.ring.position.copy(B.hit.position); B.ring.quaternion.copy(B.near.quaternion); B.ring.scale.setScalar(1.5+k*6*(1-k*.3));
+  for(let i=0;i<2;i++) emit(end.x-_wE.x,end.y-_wE.y+.3,end.z-_wE.z,rr(-8,8),rr(2,10),rr(-8,8),pick([0x8a2cff,0xc79bff,0x4a1a90]),rr(.1,.3),.6,1.2,6,.95);
+  if(Math.random()<.35) emit(end.x,end.y+.5,end.z,rr(-1,1),rr(2,4),rr(-1,1),0x241a30,rr(.5,1),1.6,2,-1,.5); }
+function wandBurn(from,end){ // everything the beam goes through
+  const D=_wC.subVectors(end,from), L2=Math.max(D.lengthSq(),.01), W=WLASER.W, V=_wD, players=gameTime-WLASER.pT>.25; let hits=0;
+  const inBeam=(p,R,up=0)=>{ V.copy(p); V.y+=up; const dx=V.x-from.x, dy=V.y-from.y, dz=V.z-from.z, t=clamp((dx*D.x+dy*D.y+dz*D.z)/L2,0,1); return Math.hypot(dx-D.x*t,dy-D.y*t,dz-D.z*t)<W+R+(t>.999?2.5:0); };
+  const l=Math.sqrt(L2), px=D.x/l*14, pz=D.z/l*14;
+  if(!OLY.on){ for(const u of units) if((u.state==='active'||u.state==='return')&&inBeam(u.obj.position,.5,1)){ damageUnit(u,1e9,px,pz,7,true); hits++; }
+    for(const p of peds) if(!p.dead&&p.obj.visible&&p.state!=='gone'&&inBeam(p.obj.position,.5,1)){ damagePed(p,1e9,px,pz,7,true); hits++; }
+    for(const v of vehicles) if(v.mode!=='hidden'&&v.mode!=='wreck'&&v!==player.vehicle&&inBeam(v.pos,1.4,.8)){ if(v.mode==='lane'){ v.mode='free'; v.stall=4; } damageVehicle(v,400,true); hits++; }
+    if(heli.state==='active'&&inBeam(heli.pos,3)){ damageHeli(1e9,true); hits++; }
+    if(players&&ONLINE.joined) for(const id in ONLINE.players){ const P=ONLINE.players[id], d=P.d; if(isAlly(id)||d.dead||d.w!==myWhereKey()) continue; const jet=d.jet&&P.jet&&inBeam(P.jet.g.position,4), hv=P.heli&&inBeam(P.heli.g.position,3), on=d.heli&&d.heli.on;
+      if(jet||hv){ sendInbox(id,{type:'hit',dmg:250,kind:jet?'jet':'heli'}); hits++; WLASER.pT=gameTime; }
+      if(!on&&!jet&&(d.car&&P.car?inBeam(P.car.group.position,1.4,.8):inBeam(P.pos,.5,1))){ sendInbox(id,{type:'hit',dmg:250,kind:'laser'}); hits++; WLASER.pT=gameTime; } } }
+  for(const b of BOSSES.slice()) if(b.alive&&b.spheres().some(([c,R])=>inBeam(c,R))){ b.hurt(b.oly?200:300,true); hits++; }
+  if(hits) hitMarker(); }
+function updateWandLaser(dt){ const L=WLASER, on=!!keys.KeyR&&wandReady()&&!isPaused()&&!imenuOpen&&!wheelOpen;
+  if(on!==L.on){ L.on=on; if(on){ L.tick=0; L.col=boomLight.color.getHex(); boomLight.color.setHex(0x8a3cff); sfxBeep(70,.7,.3,'sawtooth',160); sfxNoise(.7,.5,500); } else{ boomLight.color.setHex(L.col); if(L.B) L.B.g.visible=false; } }
+  if(!on) return; if(!L.B) L.B=makeWandLaser(); cover=null;
+  player.facing=camYaw; player.obj.rotation.y=camYaw; aimT=.3; realAimSun(player.model);
+  aimRay(_aimO,_cd); const from=wandTip(player.model,player.obj,_wA), aim=raycastAll(_aimO,_cd,700).point, dir=_wB.subVectors(aim,from).normalize(); if(dir.dot(_cd)<.2) dir.copy(_cd);
+  if(!OLY.on&&dir.y<0&&dir.y>-.3&&from.y-groundY(from.x,from.z)<3){ dir.y=dir.y>-.15?0:(dir.y+.15)*2; dir.normalize(); }      // aimed along the street it stays level, instead of ending in the ground a few metres ahead
+  let t=rayWorld(from,dir,700); if(dir.y<-1e-4){ const g=(.1-from.y)/dir.y; if(g>0&&g<t) t=g; } if(OLY.on) t=Math.min(t,Math.max(2,aim.distanceTo(from)+1)); L.end.copy(from).addScaledVector(dir,t);
+  L.B.g.visible=true; setWandLaser(L.B,from,L.end,dt); boomLight.position.copy(L.end).addScaledVector(dir,-1.5); boomLight.intensity=260+Math.random()*120; shake=Math.max(shake,.12);
+  L.tick-=dt; if(L.tick<=0){ L.tick=.1; wandBurn(from,L.end); sfxNoise(.2,.16,380+Math.random()*200); sfxBeep(88+Math.random()*14,.14,.09,'sawtooth',-20); if(Math.random()<.3) scareFrom(L.end,40); } }
+// ---------- what the other players see ----------
+function wandSend(d){ if(WLASER.on) d.wl=[+WLASER.end.x.toFixed(1),+WLASER.end.y.toFixed(1),+WLASER.end.z.toFixed(1)];
+  if(BIRDS.length&&!interior) d.bd=BIRDS.map(b=>[b.slot,+b.g.position.x.toFixed(1),+b.g.position.y.toFixed(1),+b.g.position.z.toFixed(1),b.state==='dive'?1:0]); }
+function wandGone(P){ if(P.wl){ scene.remove(P.wl.g); P.wl.tex.dispose(); P.wl=null; } if(P.bd){ for(const s in P.bd) scene.remove(P.bd[s].g); P.bd=null; } }
+function wandRemote(P,d,here,dt){
+  const on=!!(here&&d.hades&&Array.isArray(d.wl)&&d.wl.length===3&&d.wl.every(Number.isFinite)&&P.h&&P.h.group.visible);
+  if(on){ if(!P.wl){ P.wl=makeWandLaser(); P.wlE=new THREE.Vector3(...d.wl); } if(!P.wl.g.visible) P.wlE.set(...d.wl); P.wlE.lerp(_wA.set(...d.wl),Math.min(1,dt*12)); aimPose(P.h,-Math.atan2(P.wlE.y-P.h.group.position.y-1.4,Math.hypot(P.wlE.x-P.h.group.position.x,P.wlE.z-P.h.group.position.z)),false);
+    P.wl.g.visible=true; const f=wandTip(P.h,P.h.group,_wA); setWandLaser(P.wl,f,P.wlE,dt); if((P.wlT=(P.wlT||0)-dt)<=0){ P.wlT=.12; const v=Math.max(nearCam(f),nearCam(P.wlE)); if(v>0) sfxNoise(.2*v,.16,420); } }
+  else if(P.wl) P.wl.g.visible=false;
+  const L=here&&d.hades&&Array.isArray(d.bd)?d.bd.slice(0,BIRD_MAX).filter(q=>Array.isArray(q)&&q.length===5&&q.every(Number.isFinite)):[]; if(!L.length&&!P.bd) return; const M2=P.bd||(P.bd={}), seen=new Set();
+  for(const [s,x,y,z,dv] of L){ seen.add(String(s)); let b=M2[s]; if(!b){ b=M2[s]=makeBird(); b.g.scale.setScalar(b.size); b.g.position.set(x,y,z); b.v=new THREE.Vector3(); scene.add(b.g); if(dv) sfxBeep(660,.2,.06*nearCam(b.g.position),'sawtooth',-320); }
+    const p=b.g.position; _wB.copy(p); if(_wC.set(x,y,z).distanceTo(p)>30) p.copy(_wC); else p.lerp(_wC,Math.min(1,dt*9)); _wD.subVectors(p,_wB).divideScalar(Math.max(dt,1e-3)); b.v.lerp(_wD,Math.min(1,dt*6)); flapBird(b,dt,b.v,!!dv); }
+  for(const s in M2) if(!seen.has(s)){ scene.remove(M2[s].g); delete M2[s]; } }
 
 // =====================================================================
 // HADES' CAGE (needycinema, Open City only): T lists everybody in the game, and a click brings that player to
@@ -11329,7 +11461,7 @@ function update(dt){
   else fireLatch=false;
   let vF=0;
   if(player.vehicle) vF=updatePlayerCar(player.vehicle,dt); else if(PH.inside) updatePlayerHeli(dt); else if(JET.inside) updateJet(dt); else if(!city&&(!BR.jumped||BR.st==='d')) brHold(dt); else if(PARA.on) updatePara(dt); else if(RIDE.on) updateRide(dt); else if(ZEUS.fly) updateZeusFly(dt); else updatePlayerFoot(dt);
-  updateCage(dt); updateJetIdle(dt); updateNuke(dt); updateBosses(dt); updateZeus(dt); updateHero(dt); updateZeusLook(dt); updateMobileUI(); updateAirport(dt); if(city) trafficLaw(dt);
+  updateCage(dt); updateJetIdle(dt); updateNuke(dt); updateBosses(dt); updateZeus(dt); updateHero(dt); updateWandLaser(dt); updateBirds(dt); updateZeusLook(dt); updateMobileUI(); updateAirport(dt); if(city) trafficLaw(dt);
   if(city&&!cutscene&&player.health<player.maxHealth&&gameTime-player.lastHurt>5) player.health=Math.min(player.maxHealth,player.health+(GODS.mine?player.maxHealth*.01:4)*dt);
   if(city){
   for(const v of vehicles) if(v.mode!=='hidden'&&v!==player.vehicle) updateAIVehicle(v,dt);

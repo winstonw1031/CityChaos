@@ -11,6 +11,11 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 **Content:** violence — guns, fighting, blood, robbing banks, stealing cars and fighting the police — and online play in a shared world with other real players (there is no chat). Recommended for ages 13+.
 
 ## Features
+- **🐦‍⬛ Hades' wand: ravens and a giant laser (v10.6)**
+  - With the wand in hand (the fists slot), next to the skeleton soldiers on click. On a phone the COVER and RELOAD buttons become BIRDS and LASER
+  - **Q** calls six giant ravens with glowing eyes (12 at most, they stay 45 seconds). They circle over Hades and swoop on people in the street, police, enemy players and bosses. Their kills don't raise the wanted level
+  - Hold **R** for a giant purple laser from the tip of the wand. It has no cooldown and goes through people, cars, police, aircraft and bosses until it meets a wall or the ground
+  - Allies, and players up on Olympus, are never hurt; the ravens also leave players in the cage alone. Everyone online sees both. In Jailbreak, whoever is Hades has them too
 - **⛓ The cage of Hades (v10.5, needycinema account only, Open City only)**
   - **T** (the CAGE button on a phone) lists everyone else in Open City. Click a name and that player is brought to you in a cage for one minute. There is no cooldown, and several players can be caged at once
   - In the cage every god power, flight and the jetpack are off, and health is a plain 100. Powers come back when the minute is over. Going to the lobby or reloading doesn't end it
