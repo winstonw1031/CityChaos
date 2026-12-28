@@ -27,6 +27,11 @@ On that site, pressing START first asks how long you want to play (5–30 minute
   - Escaping gives you your weapons back, $500, two wanted stars and a getaway car by the prison road. Then the whole city is yours: heists, races, shops, jets and quests
   - **Busted or wasted = back to prison.** Players are always criminals; every police officer and guard is computer-controlled
 - **☁️ The Cloud of Olympus (winston account only)** — Winston is Zeus, in Open City and Jailbreak: infinite health, never locked up or arrested. In Jailbreak he starts outside the prison gate next to his cloud. **F** to ride, WASD to fly, Space / Shift up and down, B = boost, click = lightning. It can't be broken, rises over buildings, and other players see him standing on it. Bring it anywhere from the M menu
+- **🏛 Mount Olympus (v9.2, winston account only)** — a secret city above the clouds, in Open City and Jailbreak. Winston sees a golden ring of cloud 330 m over downtown (gold dot on the radar): fly into it, or use the first lines of the **M** menu. Nobody else sees the ring or the menu lines
+  - Press **E** at the Sacred Flame to face three Titans, one after the other: the **Cyclops** (hit the eye), the **Hydra** (knock out all five heads before they wake up) and **Cronus** (smash the crystals that feed his shield). Winston can't be hurt, but if the flame goes out he has to try again
+  - Powers up there: **T** thunderbolt, **G** storm, **Q** aegis (a shield over the flame), **B** fly. On a phone, RELOAD becomes STORM and COVER becomes AEGIS
+  - Each Titan's statue turns to gold when he beats it, and it is saved with his account. After all three, the storm works in the city too
+  - Go home through the golden arch, from the M menu, or by stepping off the edge
 - **🌆 The real-life update (v7.0)** — a new look for the whole city, and a city that behaves more like one
   - **Real materials**: photographed building fronts, asphalt, concrete, grass, bark and leaves; shop windows with goods inside; worn road paint, cracks, repairs and manhole covers; puddles that reflect the city after rain
   - **Real light**: the sky lights the streets and shows up in glass, puddles and car paint; soft shadows where things touch the ground; lit offices, street lights and headlight beams at night
