@@ -115,7 +115,7 @@ body.mobile #feed{top:60px;font-size:11px}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">ONE CITY, TWO GAMES · <span style="color:#ffd23f">v11.2</span></div>
+  <div class="sub">ONE CITY, TWO GAMES · <span style="color:#ffd23f">v11.3</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div id="askdev" style="margin:4px 0 6px;font:bold 15px Arial;letter-spacing:2px;color:#ffffffcc;display:none">ARE YOU ON A COMPUTER OR A PHONE / iPAD?</div>
   <div style="margin:4px 0 18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="start">START GAME</button><button id="startMobile" style="display:none">📱 MOBILE</button></div>
@@ -284,10 +284,10 @@ THREE.ShaderChunk.fog_fragment=`#ifdef USE_FOG
     return inFrustum.call(this,o); }; }
 function updateView(){ // right before drawing: the weather, the airport and the jets have had their say about scene.fog by now
   const p=camera.getWorldPosition(_v3), alt=Math.max(0,p.y-20);
-  let r=OLY.on?VIEW.olympus:Math.min(1200,VIEW.ground+alt*1.5);                     // the higher you fly, the further you see
+  let r=OLY.uw?430:OLY.on?VIEW.olympus:Math.min(1200,VIEW.ground+alt*1.5);                     // the higher you fly, the further you see
   if(JET.inside) r=Math.max(VIEW.jet,560+JET.alt*3);                               // a jet covers 300 m in a second: it keeps its long view
   VIEW.r=r; VIEW.x=p.x; VIEW.y=p.y; VIEW.z=p.z; VIEW.dot=.003*Math.tan(camera.fov*Math.PI/360);
-  const rain=OLY.on||interior?0:WX.rain; scene.fog.far=r; scene.fog.near=OLY.on?170:r*lerp(.72,.2,rain*.8);      // clear air, except when it rains. Olympus keeps its mountains
+  const rain=OLY.on||interior?0:WX.rain; scene.fog.far=r; scene.fog.near=OLY.uw?45:OLY.on?170:r*lerp(.72,.2,rain*.8);      // clear air, except when it rains. Olympus keeps its mountains
   const u=SKYD.u, S=VIEW.sky;                                                        // (not scene.fog.color: three.js hands that over in another colour space on Low graphics)
   for(const [a,c] of [['vHor','hor'],['vTop','top'],['vSunCol','sunCol']]){ const v=S[a].value, w=u[c].value; v.r=w.r; v.g=w.g; v.b=w.b; }
   _v3.copy(u.sun.value).normalize(); const d=S.vSun.value; d.x=_v3.x; d.y=_v3.y; d.z=_v3.z; S.vSunK.value=u.sunK.value;
@@ -2703,7 +2703,7 @@ function focusPos(){ if(interior) return interior.outside; return player.vehicle
 const GAME={mode:'lobby'};
 const inBR=()=>GAME.mode==='br';
 // Mount Olympus, Winston's secret place above the clouds (see further down): far away from the map, like the insides of buildings
-const OLY={on:false,busy:false,x:0,z:-6000,g:null,gate:null,fight:null,armed:true,near:1e9,storm:0,stormT:0,stormCD:0,shieldT:0,shieldCD:0,stormAt:new THREE.Vector3()};
+const OLY={on:false,uw:false,busy:false,x:0,z:-6000,g:null,gate:null,fight:null,armed:true,near:1e9,storm:0,stormT:0,stormCD:0,shieldT:0,shieldCD:0,stormAt:new THREE.Vector3()};
 // an ally of Zeus who became a god (see ALLIES further down). host: the Zeus whose cloud you rode · ref: the server record that makes the god yours
 // Hades' cage (needycinema): in = you are locked in it right now, so every power is off. The rest is further down
 const CAGE={in:false,until:0,x:0,y:0,z:0,by:'',held:null,ids:[],html:'',drawT:0,meshes:{}}, CAGE_MS=60000;
@@ -5147,9 +5147,11 @@ function updateSky(dt){
   const fp=focusPos();
   if(el>-.05){ sunDir.set(Math.cos(ang),Math.max(el,.05),.35).normalize(); sun.color.copy(SUN_DUSK).lerp(SUN_DAY,clamp(el*3,0,1)); sun.intensity=4.4*dayF+.05; }
   else{ sunDir.set(-Math.cos(ang),-el,-.35).normalize(); sun.color.copy(MOON); sun.intensity=.35; }
-  if(OLY.on){ sunDir.set(.60,.40,.62).normalize(); sun.color.setHex(0xffdcae); sun.intensity=4.3; skyCol.setHex(0xf0c3b4); scene.background.copy(skyCol); scene.fog.color.copy(skyCol); scene.fog.near=170; scene.fog.far=1250; }      // Olympus has its own light: a low golden sun and a rose-coloured horizon
+  if(OLY.on){ sunDir.set(.60,.40,.62).normalize(); sun.color.setHex(0xffdcae); sun.intensity=4.3; skyCol.setHex(0xf0c3b4); scene.background.copy(skyCol); scene.fog.color.copy(skyCol); scene.fog.near=170; scene.fog.far=1250; }
+  if(OLY.uw){ sunDir.set(.38,.62,.68).normalize(); sun.color.setHex(0xb9a0ff); sun.intensity=2.6; skyCol.setHex(0x32195c); scene.background.copy(skyCol); scene.fog.color.copy(skyCol); }      // the Underworld: violet dusk, no sun      // Olympus has its own light: a low golden sun and a rose-coloured horizon
   aimSun(fp);
   hemi.intensity=.42-.06*dayF;                       // most of the soft light now comes from the sky itself (CITY_ENV)
+  if(OLY.uw) hemi.intensity=1.3;
   if(interior){ sun.intensity=0; hemi.intensity=.4; }
   for(const m of FACADE_MATS){ m.emissiveIntensity=(m.userData.shop?.2:.03)+night*(m.userData.shop?1.7:1.6); m.envMapIntensity=m.userData.env; }
   for(const m of SIGN_MATS) m.emissiveIntensity=m.userData.day+night*m.userData.glow;
@@ -5242,7 +5244,7 @@ function drawMinimap(){
   mctx.fillStyle='#4f7a45'; for(const [x,z] of parkRects) mctx.fillRect(x,z,26,26);
   mctx.fillStyle='#d6d0c0'; for(const r of buildingRects) mctx.fillRect(r[0],r[1],r[2],r[3]);
   if(inBR()){ brMap(); mapArrow(S); return; }
-  if(OLY.on){ olyMap(S); return; }
+  if(OLY.on){ if(OLY.uw) uwMap(S); else olyMap(S); return; }
   if(!interior) for(const t of ARMY.list){ dot(t.p.x,t.p.z,t.k?6:9,'#000'); dot(t.p.x,t.p.z,t.k?4.5:7,'#ffb020'); }                       // your Titans: gold. Somebody else's: red
   for(const id in ONLINE.players){ const L=ONLINE.players[id].tn; if(L) for(const s in L){ const t=L[s]; dot(t.p.x,t.p.z,t.k?6:9,'#000'); dot(t.p.x,t.p.z,t.k?4.5:7,'#ff3a20'); } }
   for(const pk of pickups) if(pk.active) dot(pk.mesh.position.x,pk.mesh.position.z,4,'#38e070');
@@ -5282,7 +5284,7 @@ function mapArrow(S){
 const locLm=document.querySelector('#locLm'), locSt=document.querySelector('#locSt');
 function updateHUD(vF){
   const v=player.vehicle, w=WEAPONS[inv.cur];
-  { const fp=focusPos(), L3=streetAt(fp.x,fp.z); setText(locLm,interior?'🏢 Inside: '+interior.door.name:L3.lm?'📍 '+L3.lm:''); setText(locSt,OLY.on?(olyCastleAt()?`${olyCastleAt().own} Castle  ·  Mount Olympus`:'Above the clouds  ·  Mount Olympus'):`${L3.street}  ·  ${L3.dist}, Los Angeles`); }
+  { const fp=focusPos(), L3=streetAt(fp.x,fp.z); setText(locLm,interior?'🏢 Inside: '+interior.door.name:L3.lm?'📍 '+L3.lm:''); setText(locSt,OLY.uw?uwWhere():OLY.on?(olyCastleAt()?`${olyCastleAt().own} Castle  ·  Mount Olympus`:'Above the clouds  ·  Mount Olympus'):`${L3.street}  ·  ${L3.dist}, Los Angeles`); }
   if(hasInfiniteMoney()){ cash=99999999;   /* the server refuses saves over 100 million */ setText(ui.cash,'$∞'); }
   if(isGod()){ player.health=player.maxHealth; armor=Math.max(armor,100); }
   if(!hasInfiniteMoney()) setText(ui.cash,'$'+Math.floor(cash).toLocaleString());
@@ -6289,7 +6291,7 @@ function updatePlayers(dt){
 function sendInbox(uid,m){ if(!ONLINE.joined) return; if(m.type==='hit'){ m.dmg=Math.max(0,Math.min(250,Math.round(m.dmg||0))); if(isZeus()&&m.dmg>0) m.z=1; } ONLINE.fb.D.push(R('inbox/'+uid),{...m,m:MODE_CODE[GAME.mode],...(inBR()?{b:BR.id||''}:{}),from:ONLINE.uid,n:ONLINE.name,t:srvNow()}).catch(()=>{}); }
 function hitPlayer(uid,dmg,kind='gun'){
   if(inBR()){ if(!brFighting()) return false; const P=ONLINE.players[uid]; if(P&&P.d.b&&P.d.b.z){ if(!(gameTime-BR.zT<4)){ BR.zT=gameTime; toast('⚡ Zeus can\'t be hurt — run!','#ffd23f'); } return false; } }
-  if(OLY.on&&!isZeus()){ toast('🕊 Olympus is a place of peace','#ffe066'); return false; }
+  if(OLY.on&&!isZeus()){ toast(OLY.uw?'🕊 No fighting in the Underworld':'🕊 Olympus is a place of peace','#ffe066'); return false; }
   if(spared(uid)&&isZeus()) return false;
   if(spared(uid)){ toast('That\'s your ally — friendly fire is off','#7ef0a0'); return false; }
   sendInbox(uid,{type:'hit',dmg:Math.round(dmg),kind}); hitMarker(); return true;
@@ -8076,7 +8078,7 @@ function zeusToggleFly(){
   if(player.vehicle||PH.inside||JET.inside||interior||PARA.on) return;
   if(!fullFly()){ toggleJetpack(); return; }
   ZEUS.fly=!ZEUS.fly; const hero=isHero();
-  if(ZEUS.fly){ player.vel.set(0,hero?9:6,0); toast(OLY.on&&!isZeus()?'🕊 YOU CAN FLY ON OLYMPUS — WASD fly where you look · Space up · Ctrl down · Shift = fast · B to land':hero?'🦸 FLIGHT — WASD fly where you look · Space up · Ctrl down · Shift = fast · hold T = laser eyes · B to land':'⚡ ZEUS FLIGHT — WASD fly where you look · Space up · Ctrl down · Shift = fast · B to land',hero?'#ffd23f':'#ffe066'); sfxNoise(.4,.6,hero?700:1600); }
+  if(ZEUS.fly){ player.vel.set(0,hero?9:6,0); toast(OLY.on&&!isZeus()?(OLY.uw?'🕊 YOU CAN FLY IN THE UNDERWORLD':'🕊 YOU CAN FLY ON OLYMPUS')+' — WASD fly where you look · Space up · Ctrl down · Shift = fast · B to land':hero?'🦸 FLIGHT — WASD fly where you look · Space up · Ctrl down · Shift = fast · hold T = laser eyes · B to land':'⚡ ZEUS FLIGHT — WASD fly where you look · Space up · Ctrl down · Shift = fast · B to land',hero?'#ffd23f':'#ffe066'); sfxNoise(.4,.6,hero?700:1600); }
   else toast(hero?'Flight off — you land like a superhero (no damage)':'Flight off — you drop like a god (no damage)','#ffe066');
 }
 function updateZeusFly(dt){
@@ -8959,11 +8961,11 @@ function updateSkyDome(dt){
   const u=SKYD.u, cl=typeof WX==='undefined'||OLY.on?0:WX.cloud, dayF=1-night;
   SKYD.mesh.position.copy(camera.getWorldPosition(_v3)); SKYD.mesh.visible=!interior;
   u.hor.value.copy(scene.fog.color);
-  _skTop.copy(scene.fog.color).lerp(_skDeep,.86*dayF*(1-cl*.8)); _skTop.lerp(_skNight,night*.7); if(OLY.on) _skTop.setHex(0x3f6fd0); u.top.value.copy(_skTop);
+  _skTop.copy(scene.fog.color).lerp(_skDeep,.86*dayF*(1-cl*.8)); _skTop.lerp(_skNight,night*.7); if(OLY.on) _skTop.setHex(OLY.uw?0x07030f:0x3f6fd0); u.top.value.copy(_skTop);
   u.sun.value.copy(sunDir); u.sunCol.value.copy(sun.color);
   const above=sunDir.y>0&&dayF>.02; u.sunK.value=above?(1-cl*.85)*Math.min(1,dayF*1.4):0; u.moonK.value=night>.6?(1-cl)*night:0;
   u.cloud.value=OLY.on?.36:.3+cl*.7; u.t.value+=dt;
-  u.cloudCol.value.setRGB(1,1,1).multiplyScalar(.25+.85*dayF).lerp(sun.color,.25*dayF).multiplyScalar(1-cl*.45);
+  u.cloudCol.value.setRGB(1,1,1).multiplyScalar(.25+.85*dayF).lerp(sun.color,.25*dayF).multiplyScalar(1-cl*.45); if(OLY.uw){ u.sunK.value=u.moonK.value=0; u.cloud.value=.6; u.cloudCol.value.setHex(0x24123f); }
   // eyes adapt to the dark a little, like a real camera
   renderer.toneMappingExposure=(interior?.72:1.06)+.3*night;
   updateCityEnv(dt);
@@ -9000,9 +9002,9 @@ const CITY_ENV=(()=>{
 function updateCityEnv(dt){
   const E=CITY_ENV; U_TIME.value+=dt; E.age+=dt;
   if(interior){ scene.environment=E.inside; return; }
-  const key=OLY.on?-7:sunDir.y+night*2+WX.cloud+WX.rain*.5;
+  const key=OLY.uw?-9:OLY.on?-7:sunDir.y+night*2+WX.cloud+WX.rain*.5;
   if(!E.rt||E.age>(LOW?20:6)||(Math.abs(key-E.key)>.12&&E.age>.7)){ E.age=0; E.key=key;
-    E.U.uOly.value=OLY.on?1:0; E.U.uNight.value=night; E.U.uSun.value=Math.min(1,sun.intensity/4.4);
+    E.U.uOly.value=OLY.on&&!OLY.uw?1:0; E.U.uNight.value=night; E.U.uSun.value=Math.min(1,sun.intensity/4.4);
     const old=E.rt; E.rt=E.pm.fromScene(E.sc,0); if(old) old.dispose(); }
   scene.environment=E.rt.texture;
 }
@@ -10216,16 +10218,16 @@ const OLY_TRIALS=[
   {name:'THE CYCLOPS',big:'CYCLOPS',tip:'One hit from Zeus beats him. Allies: aim for the EYE.'},
   {name:'THE HYDRA',big:'HYDRA',tip:'One hit from Zeus takes all five heads. Allies have to knock out every head.'},
   {name:'CRONUS, KING OF THE TITANS',big:'CRONUS',tip:'One hit from Zeus beats him, golden shield or not.'}];
-const olyAllowed=()=>olyZeus()||olyGuest();
+const olyAllowed=()=>olyZeus()||olyGuest()||(OLY.on&&OLY.uw&&hadesAccount());      // Hades is at home in the Underworld, with or without Zeus
 const olyStormReady=()=>olyZeus()&&!interior&&!cutscene&&!player.vehicle&&!JET.inside&&(OLY.on||SAVE.fun.oly===OLY_ALL);   // beat all three and STORM works in the city too
 const needCity=()=>{ if(!OLY.on) return false; toast('☁️ Not on Mount Olympus — fly home to the city first','#ffd23f'); return true; };
 function olyY(x,z){ // the ground up there: plaza, stairs, temple terrace, and nothing but sky around them
-  const a=Math.abs(x-OLY.x), b=z-OLY.z;
+  const a=Math.abs(x-OLY.x), b=z-OLY.z; if(b<-1000) return uwY(x-OLY.x,b-UW.z);
   if(a<24&&b<-67&&b>-111) return 5.65;                                    // the temple floor
   if(a<72&&b<-56&&b>-118) return 5;                                       // the terrace, with a wing of bedrooms on each side
   if(a<14&&b<=-118&&b>-142) return 5;                                     // Zeus' bedroom
   if(a<18&&b<=-44&&b>=-56) return Math.min(5,Math.ceil((-44-b)/1.2)*.5);
-  return a*a+b*b<OLY_R*OLY_R?0:olyCastleY(x-OLY.x,b)??-70;              // the plaza, or one of the three castles
+  return a*a+b*b<OLY_R*OLY_R?0:olyCastleY(x-OLY.x,b)??-70;              // the plaza, or one of the castles
 }
 const olyRand=s=>()=>(s=(s*16807)%2147483647)/2147483647;
 // ---------- building it ----------
@@ -10554,7 +10556,7 @@ function olyBuild(){
     olyIslandGarden(R,wood,x,y,z,r);
     const a=Math.atan2(-x,-z), L=y+26, w=new THREE.Mesh(new THREE.PlaneGeometry(r*.3,L),M2.water); w.position.set(x+Math.sin(a)*r*.97,y-L/2+.6,z+Math.cos(a)*r*.97); w.rotation.y=a; g.add(w); OLY.falls.push(w); }
   olyColumns(g,islCol,.6,8); olyMesh(g,isl,M2.rock,10,false); olyMesh(g,grass,M2.grass,5); olyMesh(g,islM,M2.marble,5); olyMesh(g,islR,M2.roof,3); olyMesh(g,rocks,M2.rock,16,false); olyMesh(g,soil,M2.grass,4);
-  buildAltars(g,m,gold,wall); buildBedrooms(g,m,gold,dark,wall,blocks); buildCastles(g,wall,round); buildServants(); buildQueen(); const B={m,gold,box3,wood}; olyDressTemple(g,B); olyGardens(g,B); olyDoves(g); olyGrow(g); olyMesh(g,wood,M2.bark); olyMesh(g,blocks,M2.wall,8);
+  buildAltars(g,m,gold,wall); buildBedrooms(g,m,gold,dark,wall,blocks); buildCastles(g,wall,round); buildUnderworld(); buildServants(); buildQueen(); const B={m,gold,box3,wood}; olyDressTemple(g,B); olyGardens(g,B); olyDoves(g); olyGrow(g); olyMesh(g,wood,M2.bark); olyMesh(g,blocks,M2.wall,8);
   olyMesh(g,m,M2.marble,7); olyMesh(g,gold,M2.gold); olyMesh(g,dark,M2.dark,6);
   olyCloudSea(g); OLY.puffs=olyTufts(g); olyRainbow(g);
 }
@@ -10674,7 +10676,7 @@ function olyCrystals(b){
 // ---------- trials ----------
 const olyNext=()=>{ const n=[0,1,2].find(i=>!(SAVE.fun.oly>>i&1)); return n===undefined?-1:n; };
 function olyStart(i){
-  if(!OLY.on||OLY.fight||OLY.busy) return; if(OLY.wed){ toast('💍 Not during the wedding!','#ffd23f'); return; } if(i>0&&!(SAVE.fun.oly>>(i-1)&1)){ toast(`Beat ${OLY_TRIALS[i-1].name} first`,'#ffd23f'); return; }
+  if(!OLY.on||OLY.fight||OLY.busy) return; if(OLY.uw){ toast('⚡ The Sacred Flame is up on Olympus. Go back up first','#ffd23f'); return; } if(OLY.wed){ toast('💍 Not during the wedding!','#ffd23f'); return; } if(i>0&&!(SAVE.fun.oly>>(i-1)&1)){ toast(`Beat ${OLY_TRIALS[i-1].name} first`,'#ffd23f'); return; }
   olyClear(); const T=OLY_TRIALS[i]; OLY.fight={i,flame:100,t:0,over:0,boss:null}; OLY.stormCD=Math.min(OLY.stormCD,2); OLY.shieldCD=0;
   if(i===1) olyHydra(); else OLY.fight.boss=i?olyCronus():olyCyclops();
   bigText(T.big,'#ffd23f'); setTimeout(()=>{ if(!cutscene) ui.big.style.opacity=0; },2800); toast('🔥 Protect the Sacred Flame!','#ffe066'); sfxNoise(1.3,2.6,60); shake=Math.max(shake,1); [147,175,220].forEach((f,k)=>setTimeout(()=>sfxBeep(f,.9,.1,'sawtooth'),k*300)); }
@@ -10707,36 +10709,36 @@ function olyPowers(dt){
   if(OLY.on){ if(b) b.hurt(1e9); boomLight.position.copy(p); boomLight.intensity=400; for(let i=0;i<12;i++) emit(p.x,p.y,p.z,rr(-8,8),rr(0,9),rr(-8,8),0xfff2b0,rr(.3,.7),.6,1,6,1); shake=Math.max(shake,.3); }
   else explodeAt(p.x,p.y,p.z,9,1e9,true); }
 // ---------- getting in and out ----------
-function olyBlocked(){
+function olyBlocked(down){
   if(CAGE.in) return '⛓ Not from inside the cage';
-  if(!olyAllowed()) return 'No'; if(cutscene||interior||CJ) return 'Go outside first'; if(player.vehicle||JET.inside||(RIDE.on&&!RIDE.cloud)||PARA.on) return 'Only on foot, flying or on your cloud'; if(jailed()&&!RIDE.cloud) return 'Break out of prison first';
+  if(!olyAllowed()&&!(down&&hadesAccount())) return 'No'; if(cutscene||interior||CJ) return 'Go outside first'; if(player.vehicle||JET.inside||(RIDE.on&&!RIDE.cloud)||PARA.on) return 'Only on foot, flying or on your cloud'; if(jailed()&&!RIDE.cloud) return 'Break out of prison first';
   return olyBusy(); }
 function olyBusy(){ // something else is going on
   if(RACE.on) return 'Finish the race first'; if(UFO.on) return 'The city needs you — beat the aliens first'; if(quest) return 'Finish your quest first (or abandon it in the M menu)'; if(HEIST.phase!=='idle'&&HEIST.phase!=='invite') return 'Finish the heist first'; return ''; }
-function olyEnter(){
-  if(OLY.on||OLY.busy) return false; const why=olyBlocked(); if(why){ toast(why,'#ffd23f'); return false; }
+function olyEnter(down){ // down: Hades goes home to the Underworld
+  if(OLY.on||OLY.busy) return false; const why=olyBlocked(down); if(why){ toast(why,'#ffd23f'); return false; }
   OLY.busy=true; sfxBeep(392,1.2,.12,'triangle',400);
-  fade(()=>{ OLY.busy=false; if(!started||olyBlocked()) return; olyBuild(); if(PH.spawned) despawnMyHeli(); ZEUS.fly=false; cover=null; stealth=false; firing=false; if(imenuOpen) closeIMenu();
+  fade(()=>{ OLY.busy=false; if(!started||olyBlocked(down)) return; olyBuild(); if(PH.spawned) despawnMyHeli(); ZEUS.fly=false; cover=null; stealth=false; firing=false; if(imenuOpen) closeIMenu();
     if(HEIST.phase==='invite') heistKey(false); heat=0; OLY.on=true; OLY.g.visible=true; olyHideCity(true); if(OLY.gate) OLY.gate.visible=false;
     const seat=RIDE.cloud?RIDE.seat+1:0; if(jailed()) escaped('Zeus flew you out of prison!'); RIDE.on=RIDE.cloud=false; RIDE.host=null; heat=0;
-    const p=player.obj.position; p.set(OLY.x+[0,-2.5,2.5,-5,5,0][seat],.05,OLY.z+50+(seat===5?3:0)); player.vel.set(0,0,0); player.facing=camYaw=Math.PI; camPitch=.08; camera.position.set(p.x,4,p.z+7);
+    const p=player.obj.position; p.set(OLY.x+[0,-2.5,2.5,-5,5,0][seat],.05,OLY.z+50+(seat===5?3:0)); player.vel.set(0,0,0); player.facing=camYaw=Math.PI; camPitch=.08; if(down){ p.set(OLY.x,.05,OLY.z+UW.z+UW.land+3); uwSet(true); uwHello(); return; } camera.position.set(p.x,4,p.z+7);
     bigText('OLYMPUS','#ffe066'); setTimeout(()=>{ if(!cutscene) ui.big.style.opacity=0; },3600); toast(isZeus()?'⚡ Welcome home, Zeus':GODS.mine?'🏛 Welcome back to Mount Olympus':`🏛 Welcome to Mount Olympus! ${hadesAccount()?'':'Walk up to an altar in the temple to become a god'}`,'#ffe066'); ONLINE.sendT=0; [392,494,587,784,988].forEach((f,i)=>setTimeout(()=>sfxBeep(f,.7,.09,'triangle'),i*190)); });
   return true; }
 function olyHideCity(on){ // the city is 6 km away: its trees, benches and lamps don't need drawing up here
   if(on){ OLY.hid=[]; const own=new Set([OLY.g,PH.g,player.obj]); for(const c of scene.children) if(!own.has(c)&&c.position.z>-4000) c.traverse(o=>{ if(o.isInstancedMesh&&o.count>40&&o.parent!==scene&&o.layers.mask===1){ o.layers.disableAll(); OLY.hid.push(o); } }); }
   else if(OLY.hid){ for(const o of OLY.hid) o.layers.set(0); OLY.hid=null; } }
-function olyReset(){ if(!OLY.on) return; olyHideCity(false); for(const q of OLY.servants) q.h.group.visible=false; OLY.queen.h.group.visible=false; OLY.wed=null; olyClear(); OLY.on=false; OLY.armed=false; OLY.storm=0; OLY.shieldT=0; OLY.g.visible=false; ILIGHTS[0].intensity=ILIGHTS[1].intensity=0; ILIGHTS[1].color.setHex(0xfff0dc); }
+function olyReset(){ if(!OLY.on) return; olyHideCity(false); for(const q of OLY.servants) q.h.group.visible=false; OLY.queen.h.group.visible=false; OLY.wed=null; olyClear(); OLY.on=OLY.uw=false; OLY.armed=false; OLY.storm=0; OLY.shieldT=0; OLY.g.visible=OLY.ug.visible=false; ILIGHTS[0].color.setHex(0xfff0dc); ILIGHTS[0].intensity=ILIGHTS[1].intensity=0; ILIGHTS[1].color.setHex(0xfff0dc); }
 function olyLeave(fall){ // back to the sky over downtown: flying, on the cloud, or falling if you stepped off the edge
-  if(!OLY.on||OLY.busy) return; OLY.busy=true; const ride=PH.inside&&PH.cloud;
+  if(!OLY.on||OLY.busy) return; OLY.busy=true; const ride=PH.inside&&PH.cloud, up=OLY.uw;
   fade(()=>{ OLY.busy=false; if(!OLY.on) return; olyReset(); ONLINE.sendT=0; const p=player.obj.position; player.vel.set(0,0,0); player.stun=0;
-    if(ride&&PH.inside){ PH.pos.set(0,290,60); PH.vel.set(0,0,0); p.copy(PH.pos); } else if(RIDE.cloud) p.set(0,290,60); else { if(PH.spawned) despawnMyHeli(); p.set(0,290,60); ZEUS.fly=false; if(fall||!fullFly()) startPara(false); else zeusToggleFly(); }
+    if(ride&&PH.inside){ PH.pos.set(0,290,60); PH.vel.set(0,0,0); p.copy(PH.pos); } else if(RIDE.cloud) p.set(0,290,60); else if(up){ if(PH.spawned) despawnMyHeli(); ZEUS.fly=false; p.copy(SPAWN); camPitch=.2; camera.position.set(p.x-Math.sin(camYaw)*5,p.y+3,p.z-Math.cos(camYaw)*5); toast('🌆 You rise from the Underworld, back in the city','#b88cff'); return; } else { if(PH.spawned) despawnMyHeli(); p.set(0,290,60); ZEUS.fly=false; if(fall||!fullFly()) startPara(false); else zeusToggleFly(); }
     camera.position.set(p.x-Math.sin(camYaw)*7,p.y+3,p.z-Math.cos(camYaw)*7); if(!RIDE.cloud) toast(fall?'⚡ You leap from Olympus back to the city!':'🌆 Back over the city','#ffe066'); }); }
 function olyMakeGate(){ // the secret way in: a golden ring of cloud high above downtown
   const g=OLY.gate=new THREE.Group(), M2=olyMats(); g.position.copy(OLY_GATE); scene.add(g);
   const r=new THREE.Mesh(new THREE.TorusGeometry(15,.7,12,64).rotateX(Math.PI/2),M2.gold); g.add(r); const puff=new THREE.InstancedMesh(olyPuffGeo(),M2.puff,16); for(let i=0;i<16;i++){ const a=i/16*6.283; puff.setMatrixAt(i,_m4.compose(_p.set(Math.cos(a)*19,-2+Math.sin(i*2.1),Math.sin(a)*19),_q.identity(),_s.setScalar(3.6+Math.sin(i*3.7)))); } puff.frustumCulled=false; g.add(puff);
   const s=new THREE.Sprite(M2.glow(0xffd060,.55)); s.scale.setScalar(52); g.add(s); const b=new THREE.Mesh(new THREE.CylinderGeometry(9,13,330,24,1,true).translate(0,-165,0),new THREE.MeshBasicMaterial({color:0xffe08a,transparent:true,opacity:.1,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,fog:false})); g.add(b); }
 function olyUse(){ // E
-  if(!OLY.on) return false; const p=player.obj.position, x=p.x-OLY.x, z=p.z-OLY.z;
+  if(!OLY.on) return false; if(OLY.uw) return true; const p=player.obj.position, x=p.x-OLY.x, z=p.z-OLY.z;
   const A=nearAltar(); if(A){ pickGod(A.k); return true; } if(nearQueen()){ queenTalk(); return true; } const q=nearServant(); if(q){ servantGift(q); return true; } const bed=nearBed(); if(bed){ bedRest(bed); return true; }
   if(!olyZeus()){ if(Math.hypot(x,z)<11&&!OLY.fight) toast('🔥 Only Zeus can light the Sacred Flame. When he does, help him fight!','#ffe066'); return true; }
   if(Math.hypot(x,z)<11&&!OLY.fight){ const n=olyNext(); if(n>=0) olyStart(n); else { imenuMode='olympus'; imenuIdx=0; if(!imenuOpen){ openIMenu(); imenuMode='olympus'; } drawIMenu(); } }
@@ -10744,10 +10746,11 @@ function olyUse(){ // E
 function olyHint(){
   const K=MOB.on?'USE':'E'; if(cutscene||interior) return '';
   if(!OLY.on) return (olyZeus()||GODS.mine)&&!OLY.armedMsg&&OLY.near<60&&!RIDE.on?'✨ Fly into the golden ring':'';
+  if(OLY.uw) return uwHint();
   const p=player.obj.position, x=p.x-OLY.x, z=p.z-OLY.z; if(RIDE.on||PH.inside) return ''; const A=nearAltar(); if(A){ const G=GOD_LIST[A.k], who=godTaken(A.k); return isZeus()?`${G.ic} ${G.n} — ${who?'taken by '+who:'free for one of your allies'}`:GODS.mine===A.k?`${G.ic} You are ${G.n}`:who?`${G.ic} ${G.n} is taken by ${who}`:`${G.ic} ${K} — Become ${G.n}: ${G.tip}`; }
-  if(OLY.fight||OLY.wed) return ''; if(nearQueen()) return isZeus()&&!SAVE.fun.wed?`💍 ${K} — Begin the royal wedding`:`👑 ${K} — Talk to ${queenName()}`; const q=nearServant(); if(q) return `🍇 ${K} — ${gameTime-q.gift<20?'Talk to':'Take ambrosia from'} ${q.S.n}`; const bed=nearBed(); if(bed) return bed.k===myRoom()?`${bed.ic} ${K} — Sleep in your bed`:`${bed.ic} ${bed.n}'s bedroom`; if(Math.hypot(x-58,z)<9) return '🌆 Walk through the arch to go home'; if(olyZeus()&&Math.hypot(x,z)<11){ const n=olyNext(); return n<0?`🔥 ${K} — Call a Titan again`:`🔥 ${K} — Light the Sacred Flame and face ${OLY_TRIALS[n].name}`; } return ''; }
+  if(OLY.fight||OLY.wed) return ''; if(nearQueen()) return isZeus()&&!SAVE.fun.wed?`💍 ${K} — Begin the royal wedding`:`👑 ${K} — Talk to ${queenName()}`; const q=nearServant(); if(q) return `🍇 ${K} — ${gameTime-q.gift<20?'Talk to':'Take ambrosia from'} ${q.S.n}`; const st=uwStairHint(); if(st) return st; const bed=nearBed(); if(bed) return bed.k===myRoom()?`${bed.ic} ${K} — Sleep in your bed`:`${bed.ic} ${bed.n}'s bedroom`; if(Math.hypot(x-58,z)<9) return '🌆 Walk through the arch to go home'; if(olyZeus()&&Math.hypot(x,z)<11){ const n=olyNext(); return n<0?`🔥 ${K} — Call a Titan again`:`🔥 ${K} — Light the Sacred Flame and face ${OLY_TRIALS[n].name}`; } return ''; }
 function olyPanel(){
-  if(!OLY.on) return null; if(!olyZeus()) return olyGuestPanel(); const F=OLY.fight, s=(n,c)=>c>0?`${n} ${Math.ceil(c)} s`:`${n} ready`, pow=`⚡ BOLT  ·  ⛈ ${s(MOB.on?'STORM':'G storm',OLY.stormCD)}  ·  🛡 ${s(MOB.on?'AEGIS':'Q aegis',OLY.shieldCD)}`;
+  if(!OLY.on) return null; if(OLY.uw&&!OLY.fight) return uwPanel(); if(!olyZeus()) return olyGuestPanel(); const F=OLY.fight, s=(n,c)=>c>0?`${n} ${Math.ceil(c)} s`:`${n} ready`, pow=`⚡ BOLT  ·  ⛈ ${s(MOB.on?'STORM':'G storm',OLY.stormCD)}  ·  🛡 ${s(MOB.on?'AEGIS':'Q aegis',OLY.shieldCD)}`;
   if(F) return [`🔥 SACRED FLAME ${Math.ceil(F.flame)}%`,F.over?(F.won?'Victory!':'The flame went out'):OLY_TRIALS[F.i].tip,pow];
   const n=olyNext(); return ['🏛 MOUNT OLYMPUS',n<0?'👑 King of Olympus — all three Titans beaten':`Trials won: ${bits(SAVE.fun.oly)}/3 · go to the Sacred Flame in the middle`,pow]; }
 function olyGuestPanel(){ const F=OLY.fight, G=GOD_LIST[GODS.mine], c=G?`${G.ic} You are ${G.n} · ${MOB.on?'FIRE':'click or T'} = ${G.pow.toLowerCase()}`:hadesAccount()?'':'Temple up the stairs · or M menu → Choose your god';
@@ -10755,12 +10758,13 @@ function olyGuestPanel(){ const F=OLY.fight, G=GOD_LIST[GODS.mine], c=G?`${G.ic}
   return ['🏛 MOUNT OLYMPUS',G||hadesAccount()?'Servants bring ambrosia · fly home through the golden arch':'Become a god: choose an altar in the temple',c]; }
 function olyItems(){ return [...OLY_TRIALS.map((T,i)=>{ const ok=!i||SAVE.fun.oly>>(i-1)&1; return {t:`${SAVE.fun.oly>>i&1?'🏆':ok?'⚔️':'🔒'} Trial ${i+1}: ${T.name}`,f:()=>{ if(OLY.fight){ toast('One Titan at a time!','#ffd23f'); return; } if(ok) closeIMenu(); olyStart(i); }}; }),{t:'← Back',f:()=>{ imenuMode='main'; imenuIdx=0; drawIMenu(); }}]; }
 function olyMenu(){ // lines in the M menu, for Winston only
-  if(!olyAllowed()) return []; if(!olyZeus()) return OLY.on?[...(hadesAccount()?[]:[{t:'🏛 Choose your god',f:()=>{ imenuMode='gods'; imenuIdx=0; drawIMenu(); }}]),...(myRoom()?[{t:'🛏 Go to my bedroom',f:()=>{ closeIMenu(); goToRoom(); }}]:[]),...(myCastle()?[{t:'🏰 Go to my castle',f:()=>{ closeIMenu(); goToCastle(); }}]:[]),{t:'🌆 Go home to the city',f:()=>{ closeIMenu(); olyLeave(false); }}]:GODS.mine&&!RIDE.on?[{t:'🏛 Return to Mount Olympus',f:()=>{ closeIMenu(); olyEnter(); }}]:[];
-  return OLY.on?[{t:`🏛 Titan trials (${bits(SAVE.fun.oly)}/3)`,f:()=>{ imenuMode='olympus'; imenuIdx=0; drawIMenu(); }},{t:SAVE.fun.wed?'🎉 Celebrate the royal wedding again':'💍 Royal wedding: Zeus and Aphrodite',f:()=>{ closeIMenu(); wedStart(); }},{t:'🛏 Go to my bedroom',f:()=>{ closeIMenu(); goToRoom(); }},{t:`🏰 Go to my castle (⭐ ${SAVE.fun.zs.toLocaleString()})`,f:()=>{ closeIMenu(); goToCastle(); }},{t:starNext(),f:()=>{}},{t:'🌆 Fly home to the city',f:()=>{ closeIMenu(); olyLeave(false); }}]:[{t:'🏛 Rise to Mount Olympus (secret)',f:()=>{ closeIMenu(); olyEnter(); }}]; }
+  const down=hadesAccount()&&!OLY.on&&!RIDE.on?[{t:'💀 Go home to the Underworld',f:()=>{ closeIMenu(); uwHome(); }}]:[];
+  if(!olyAllowed()) return down; if(!olyZeus()) return OLY.on?[...(hadesAccount()||OLY.uw?[]:[{t:'🏛 Choose your god',f:()=>{ imenuMode='gods'; imenuIdx=0; drawIMenu(); }}]),...(myRoom()&&(!OLY.uw||uwMayUp())?[{t:'🛏 Go to my bedroom',f:()=>{ closeIMenu(); goToRoom(); }}]:[]),...(myCastle()?[{t:'🏰 Go to my castle',f:()=>{ closeIMenu(); goToCastle(); }}]:[]),{t:OLY.uw?'🌆 Go up to the city':'🌆 Go home to the city',f:()=>{ closeIMenu(); olyLeave(false); }}]:GODS.mine&&!RIDE.on?[{t:'🏛 Return to Mount Olympus',f:()=>{ closeIMenu(); olyEnter(); }}]:down;
+  return OLY.on?[{t:`🏛 Titan trials (${bits(SAVE.fun.oly)}/3)`,f:()=>{ imenuMode='olympus'; imenuIdx=0; drawIMenu(); }},{t:SAVE.fun.wed?'🎉 Celebrate the royal wedding again':'💍 Royal wedding: Zeus and Aphrodite',f:()=>{ closeIMenu(); wedStart(); }},{t:'🛏 Go to my bedroom',f:()=>{ closeIMenu(); goToRoom(); }},{t:`🏰 Go to my castle (⭐ ${SAVE.fun.zs.toLocaleString()})`,f:()=>{ closeIMenu(); goToCastle(); }},{t:starNext(),f:()=>{}},{t:OLY.uw?'🌆 Go up to the city':'🌆 Fly home to the city',f:()=>{ closeIMenu(); olyLeave(false); }}]:[{t:'🏛 Rise to Mount Olympus (secret)',f:()=>{ closeIMenu(); olyEnter(); }}]; }
 function olyBar(){ const F=OLY.fight; if(!F||F.over) return null; if(F.i===1){ const h=F.heads; return {title:`THE HYDRA — ${h.filter(b=>b.alive).length} of 5 heads`,kind:'titan',hp:h.reduce((s,b)=>s+Math.max(0,b.hp),0),maxHp:h.reduce((s,b)=>s+b.maxHp,0)}; } return F.boss?{title:OLY_TRIALS[F.i].name+(F.boss.shield?'  —  🛡 SHIELD UP':''),kind:'titan',hp:F.boss.hp,maxHp:F.boss.maxHp}:null; }
 function olyMap(S){ // the radar up there
   const fp=focusPos(); mctx.save(); const X=OLY.x, Z=OLY.z; mctx.fillStyle='#dfe8f5'; mctx.fillRect(fp.x-400,fp.z-400,800,800); mctx.fillStyle='#e9e0cc'; mctx.beginPath(); mctx.arc(X,Z,OLY_R,0,7); mctx.fill(); mctx.fillRect(X-72,Z-118,144,62); mctx.fillRect(X-14,Z-142,28,24); mctx.fillStyle='#b4623c'; mctx.fillRect(X-24,Z-110,48,42);
-  for(const c of OLY_CASTLES){ const col={zeus:'#3a6fd8',hades:'#6a3cc8',apollo:'#f0a020'}[c.k], q=c.hall; mctx.fillStyle='#e9e0cc'; mctx.beginPath(); mctx.arc(X+c.x,Z+c.z,c.r,0,7); mctx.fill(); if(c.x) mctx.fillRect(X+(c.x>0?54:-105),Z+c.z-3.5,51,7); else for(const s of [-1,1]) mctx.fillRect(X+s*26-4,Z-153,8,36); mctx.fillStyle=col; mctx.fillRect(X+c.x-(c.x?-q[1]*Math.sign(-c.x)>0?q[1]:-q[2]:q[0]),Z+c.z-(c.x?q[0]:-q[2]),c.x?q[1]-q[2]:q[0]*2,c.x?q[0]*2:q[1]-q[2]); }
+  for(const c of OLY_CASTLES){ if(c.uw) continue; const col={zeus:'#3a6fd8',apollo:'#f0a020'}[c.k], q=c.hall; mctx.fillStyle='#e9e0cc'; mctx.beginPath(); mctx.arc(X+c.x,Z+c.z,c.r,0,7); mctx.fill(); if(c.x) mctx.fillRect(X+(c.x>0?54:-105),Z+c.z-3.5,51,7); else for(const s of [-1,1]) mctx.fillRect(X+s*26-4,Z-153,8,36); mctx.fillStyle=col; mctx.fillRect(X+c.x-(c.x?-q[1]*Math.sign(-c.x)>0?q[1]:-q[2]:q[0]),Z+c.z-(c.x?q[0]:-q[2]),c.x?q[1]-q[2]:q[0]*2,c.x?q[0]*2:q[1]-q[2]); }
   mctx.strokeStyle='#b99a52'; mctx.lineWidth=3; mctx.beginPath(); mctx.arc(X,Z,30,0,7); mctx.stroke(); mctx.restore(); dot(X,Z,8,'#ff8a20'); dot(X+58,Z,6,'#3aa0ff'); if(OLY.beds) for(const b of OLY.beds) if(b.k===myRoom()) dot(b.x,b.z,7,'#ff5fb0'); if(OLY.altars) for(const A of OLY.altars) dot(A.x,A.z,3.5,A.txt?'#8a8a90':'#ffd23f'); for(const id in ONLINE.players){ const P=ONLINE.players[id]; if(P.d.w==='olympus') dot(P.pos.x,P.pos.z,5,isAlly(id)?'#2ecc71':'#1e6bff'); } for(const b of BOSSES) if(b.oly&&b.alive) dot(b.pos.x,b.pos.z,b.kind==='titan'?9:5,b.kind==='crystal'?'#ffb020':'#e02020'); mapArrow(S); }
 function updateOlympus(dt){
   if(!olyAllowed()){ if(OLY.on) olyLeave(false); if(OLY.gate) OLY.gate.visible=false; return; }
@@ -10769,12 +10773,12 @@ function updateOlympus(dt){
     if(!zeus&&!GODS.mine&&!RIDE.cloud){ if(OLY.gate) OLY.gate.visible=false; OLY.near=1e9; return; }
     if(!OLY.gate) olyMakeGate(); OLY.gate.visible=!interior; OLY.gate.rotation.y+=dt*.25; const d=OLY.near=p.distanceTo(OLY_GATE); if(d>45) OLY.armed=true; if(d<17&&OLY.armed&&!OLY.busy&&!cutscene&&!interior&&!RIDE.on){ OLY.armed=false; olyEnter(); } return; }
   if(p.z>OLY.z+1000){ olyReset(); return; }                                                         // something else took you back to the city
-  updateOlyGuests(dt); updateOlyLook(dt); updateCastles(dt); heat=0; if(RIDE.on){} else if(player.obj.position.y<-28&&!PH.inside&&!ZEUS.fly) olyLeave(true); else if(Math.hypot(p.x-OLY.x,p.z-OLY.z)>380) olyLeave(false);
+  updateUnderworld(dt); updateOlyGuests(dt); if(!OLY.uw) updateOlyLook(dt); updateCastles(dt); heat=0; if(RIDE.on||OLY.uw||OLY.busy){} else if(player.obj.position.y<-28&&!PH.inside&&!ZEUS.fly) olyLeave(true); else if(Math.hypot(p.x-OLY.x,p.z-OLY.z)>380) olyLeave(false);
   if(!ZEUS.fly&&!PH.inside&&!RIDE.on&&Math.abs(p.x-OLY.x-58)<1.2&&Math.abs(p.z-OLY.z)<3) olyLeave(false);
   const F=OLY.fight, lit=F?F.flame/100:1, t=gameTime; OLY.puffs.material.uniforms.t.value=t; OLY.falls[0].material.map.offset.y=t*.9; OLY.door.material.opacity=.5+.12*Math.sin(t*2);
   OLY.flames.forEach((f,i)=>{ const k=i<3?.25+.75*lit:1, w=f.userData; f.visible=i>2||lit>0; f.scale.set(w.w*(1+.07*Math.sin(t*13+i*2))*k,w.h*(1+.13*Math.sin(t*9+i*1.7))*k,w.w*(1+.07*Math.cos(t*11+i))*k); f.rotation.y=t*2+i; }); OLY.halo.material.opacity=.8*lit;
-  if(lit>0&&Math.random()<dt*14) emit(OLY.x+rr(-1.5,1.5),6+rr(0,2),OLY.z+rr(-1.5,1.5),rr(-.6,.6),rr(2,5),rr(-.6,.6),0xffc050,rr(.1,.25),1.4,.3,-1,.95);
-  ILIGHTS[0].position.set(OLY.x,8,OLY.z); ILIGHTS[0].distance=60; ILIGHTS[0].intensity=130*lit*(1+.1*Math.sin(t*12));
+  if(lit>0&&!OLY.uw&&Math.random()<dt*14) emit(OLY.x+rr(-1.5,1.5),6+rr(0,2),OLY.z+rr(-1.5,1.5),rr(-.6,.6),rr(2,5),rr(-.6,.6),0xffc050,rr(.1,.25),1.4,.3,-1,.95);
+  if(!OLY.uw){ ILIGHTS[0].color.setHex(0xfff0dc); ILIGHTS[0].position.set(OLY.x,8,OLY.z); ILIGHTS[0].distance=60; ILIGHTS[0].intensity=130*lit*(1+.1*Math.sin(t*12)); }
   OLY.trophies.forEach((T,i)=>{ const host=ONLINE.players[GODS.host], d=!!((zeus?SAVE.fun.oly:host&&host.d.oz|0)>>i&1); if(T.done===d) return; T.done=d; T.o.g.traverse(o=>{ if(o.isMesh) o.material=d?ZM.gold:olyMats().stone; }); });
   OLY.shieldT=Math.max(0,OLY.shieldT-dt); OLY.aegis.visible=OLY.shieldT>0; OLY.aegis.material.opacity+=(.2+.05*Math.sin(t*8)-OLY.aegis.material.opacity)*Math.min(1,dt*5);
   if(!F) return; F.t+=dt; if(F.group){ F.rise=F.over?Math.max(0,F.rise-dt*.35):Math.min(1,F.rise+dt*.4); F.hump.position.y=-14-(1-F.rise)*30; for(const h of F.heads) if(!h.alive) olyHead(h,dt); }
@@ -11363,20 +11367,21 @@ function bedRest(b){ // E beside a bed: only your own
   fade(()=>{ player.health=player.maxHealth; armor=100; special.meter=100; GODS.cd=0; OLY.stormCD=OLY.shieldCD=0; toast(`😴 You slept like a god, ${b.n}. Full health, and your powers are ready`,'#ffe066'); [523,659,784].forEach((f,i)=>setTimeout(()=>sfxBeep(f,.4,.07,'triangle'),i*160)); }); }
 function goToRoom(){ const b=OLY.beds.find(q=>q.k===myRoom()); if(!b||RIDE.on||PH.inside) return; fade(()=>{ if(!OLY.on) return; player.obj.position.copy(b.door); player.vel.set(0,0,0); camYaw=player.facing=Math.atan2(b.x-b.door.x,b.z-b.door.z); toast(`${b.ic} Your bedroom, ${b.n}`,'#ffe066'); }); }
 
-// ---------- the castles (v10.4): Zeus behind the temple, Hades to the west, Apollo to the east. Each stands on an island of its own and you can walk inside ----------
+// ---------- the castles (v10.4): Zeus behind the temple, Apollo to the east, and Hades down in the Underworld (uw, since v11.3). Each stands on an island of its own and you can walk inside ----------
 // Everything in a castle is placed looking at its gate: x to the right, y up from its own ground, z toward the visitor. C.at turns that into Olympus coordinates
 const OLY_CASTLES=[
   {k:'zeus',n:'Zeus',own:"Zeus'",ic:'⚡',x:0,z:-188,y:14,r:44,ry:0,hall:[17,14,-26],step:-14.5,wide:9,lamp:[0,11,-4],light:0xffe2b0,sub:'KING OF THE GODS'},
-  {k:'hades',n:'Hades',own:"Hades'",ic:'💀',x:-142,z:-47,y:-4,r:38,ry:Math.PI/2,hall:[13,12,-22],step:-11,wide:7,lamp:[0,9,-3],light:0xb07cff,sub:'LORD OF THE UNDERWORLD'},
+  {k:'hades',n:'Hades',own:"Hades'",ic:'💀',uw:true,x:0,z:-1500,y:0,r:38,ry:0,hall:[13,12,-22],step:-11,wide:7,lamp:[0,9,-3],light:0xb07cff,sub:'LORD OF THE UNDERWORLD'},
   {k:'apollo',n:'Apollo',own:"Apollo's",ic:'☀️',x:142,z:-47,y:5,r:38,ry:-Math.PI/2,hall:[15,15,-15],step:-5.6,wide:6,lamp:[0,9,0],light:0xffc874,sub:'GOD OF THE SUN'}];
 const olyBridgeY=(c,t)=>c.y*(t=clamp(t,0,1))*t*(3-2*t);
-function olyCastleY(X,z){ // the ground of the three islands and the ways to them, or null
+function olyCastleY(X,z){ // the ground of the islands and the ways to them, or null
   const a=Math.abs(X);
   if(a>=22&&a<=30&&z<=-118&&z>-152.3) return 5+Math.min(18,Math.ceil((-118-z)/1.9))*.5;                    // two stairs up to Zeus
   for(const c of OLY_CASTLES){ const dx=X-c.x, dz=z-c.z;
     if(c.x&&Math.abs(dz)<3.5&&X*c.x>0&&a>54&&a<105) return olyBridgeY(c,(a-54)/50);
     if(dx*dx+dz*dz>c.r*c.r){ if(c.k==='zeus'&&wingAt(dx,dz)) return c.y; continue; }
     const lx=c.ry?(c.ry>0?-dz:dz):dx, lz=c.ry?(c.ry>0?dx:-dx):dz;
+    if(c.k==='zeus'){ const h=uwHoleY(lx,lz); if(h!==null) return c.y+h; }                                         // the stairs to the Underworld
     return c.y+(Math.abs(lx)<c.wide&&lz<c.step&&lz>c.hall[2]?Math.min(3,Math.ceil((c.step-lz)/.9))*.35:0); }
   return null; }
 // roofs, ceilings and towers are solid for anyone who flies: you can land on them, and you can't pass through them
@@ -11401,7 +11406,7 @@ function olyCastleMats(){ if(OLY.CM) return OLY.CM; const M2=olyMats(), R=olyRan
     apollo:mk('apollo',{wall:tint(M2.wall,0xffdca8),floor:tint(M2.dark,0xffe6bd),ground:M2.grass,path:tint(M2.marble,0xffe9c8),roof:mat(0xffb938,.22,.95,{envMapIntensity:1.2}),glass:glass(['#ffb52e','#fff1b8','#ff7a2a','#ffd75a','#ff9d3c'],'#6b3c0c'),carpet:cloth(0xd8761a),cloth:cloth(0xf08a1e),rock:M2.rock,pool:M2.pool,
       sky:mat(0xffffff,.9,0,{side:THREE.BackSide,emissive:0xffffff,emissiveIntensity:.55,map:null})})}; }
 function buildCastle(g,wall,round,c){
-  const M2=olyMats(), CM=olyCastleMats()[c.k], L={}, R=olyRand(5100+c.x*3+c.z), rot=new THREE.Matrix4().makeRotationY(c.ry).setPosition(c.x,c.y,c.z), v=new THREE.Vector3(), quarter=!!c.ry;
+  const M2=olyMats(), CM=olyCastleMats()[c.k], L={}, R=olyRand(c.uw?4627:5100+c.x*3+c.z), rot=new THREE.Matrix4().makeRotationY(c.ry).setPosition(c.x,c.y,c.z), v=new THREE.Vector3(), quarter=!!c.ry;
   const put=(mt,geo,x=0,y=0,z=0)=>{ (L[mt]=L[mt]||[]).push(geo.translate(x,y,z).applyMatrix4(rot)); }, box=(mt,w,h,d,x,y,z,ry=0)=>put(mt,ry?new THREE.BoxGeometry(w,h,d).rotateY(ry):new THREE.BoxGeometry(w,h,d),x,y,z);
   const at=(x,y,z)=>{ v.set(x,y,z).applyMatrix4(rot); return [v.x,v.y,v.z]; }, ext=(s,d,seg=10)=>new THREE.ExtrudeGeometry(s,{depth:d,bevelEnabled:false,curveSegments:seg}).translate(0,0,-d/2);
   const block=(x,z,w,d,h)=>{ const p=at(x,0,z); wall(p[0],p[2],quarter?d:w,quarter?w:d,c.y+h); colliders[colliders.length-1].y0=c.y-1; }, post=(x,z,r)=>{ const p=at(x,0,z); round(p[0],p[2],r); };
@@ -11425,18 +11430,18 @@ function buildCastle(g,wall,round,c){
     for(const q of [-1,1]){ put('wood',new THREE.BoxGeometry(a,dh-a*.9,.3).translate(a/2*-q,0,0).rotateY(-q*1.95),q*a,(dh-a*.9)/2,z+t*.4+.2); for(const y of [.2,.5,.8]) put('gold',new THREE.BoxGeometry(a*.96,.22,.36).translate(a/2*-q,0,0).rotateY(-q*1.95),q*a,(dh-a*.9)*y,z+t*.4+.2); } };
   const banner=(x,y,z,w,h,ry=0)=>{ const o=new THREE.Mesh(olyDrape(0,0,0,h,w,ry,2),CM.tap||(CM.tap=mat(0xffffff,.85,0,{map:olyTapestry(c.k,c.ic,c.n),side:THREE.DoubleSide,emissive:0xffffff,emissiveMap:null,emissiveIntensity:.04}))); o.castShadow=true; o.position.set(...at(x,y,z)); o.rotation.y=c.ry; g.add(o); put('gold',new THREE.CylinderGeometry(.09,.09,w*1.12,8).rotateZ(Math.PI/2).rotateY(ry),x,y,z); };
   const carpet=(w,z0,z1,y=.03)=>{ box('carpet',w,.03,z0-z1,0,y,(z0+z1)/2); for(const s of [-1,1]) box('gold',.14,.04,z0-z1,s*(w/2+.02),y,(z0+z1)/2); };
-  const dais=()=>{ for(let i=0;i<3;i++){ const z1=c.hall[2]+.6, z0=c.step-i*.9; box('trim',c.wide*2,.35,z0-z1,0,.175+i*.35,(z0+z1)/2); box('gold',c.wide*2+.04,.06,.06,0,.32+i*.35,z0+.01); box('carpet',3.6,.03,i<2?.9:z0-z1,0,.365+i*.35,i<2?z0-.45:(z0+z1)/2); } };
+  const dais=()=>{ const X=c.k==='zeus'?UW_HOLE.x0-.4:c.wide, w=X+c.wide, m=(X-c.wide)/2; for(let i=0;i<3;i++){ const z1=c.hall[2]+.6, z0=c.step-i*.9; box('trim',w,.35,z0-z1,m,.175+i*.35,(z0+z1)/2); box('gold',w+.04,.06,.06,m,.32+i*.35,z0+.01); box('carpet',3.6,.03,i<2?.9:z0-z1,0,.365+i*.35,i<2?z0-.45:(z0+z1)/2); } };
   const cols=(L2,r,h,shaft,cap)=>{ const G2=olyColumnGeo(r,h); for(const [k,m] of [['shaft',shaft],['cap',cap]]){ const t=olyMesh(new THREE.Group(),G2[k],m,k==='shaft'?4:0), im=new THREE.InstancedMesh(t.geometry,m,L2.length); im.castShadow=im.receiveShadow=true; L2.forEach(([x,y,z],i)=>im.setMatrixAt(i,_m4.makeTranslation(...at(x,y,z)))); g.add(im); } for(const [x,,z] of L2) post(x,z,r*1.15); };
   // ---- the island, its rim, and the way to it
-  const rk=olyRock(new THREE.CylinderGeometry(c.r-.6,c.r*.2,c.r*1.25,LOW?60:96,26,true).translate(0,-c.r*.625-.8,0),7,c.r*.1+c.x*.01,-1,-c.r*1.25); put('rock',rk); const gr=new THREE.CircleGeometry(c.r,96).rotateX(-Math.PI/2); put('ground',gr); put('trim',new THREE.CylinderGeometry(c.r+.25,c.r-.3,1.6,96,1,true),0,-.8,0); put('gold',new THREE.TorusGeometry(c.r+.2,.13,6,120).rotateX(Math.PI/2),0,-.35,0);
+  const rk=olyRock(new THREE.CylinderGeometry(c.r-.6,c.r*.2,c.r*1.25,LOW?60:96,26,true).translate(0,-c.r*.625-.8,0),7,c.r*.1+c.x*.01,-1,-c.r*1.25); put('rock',rk); let gr; if(c.k==='zeus'){ const H=UW_HOLE, s=new THREE.Shape(); s.absarc(0,0,c.r,0,Math.PI*2); s.holes.push(new THREE.Path([[H.x0,-H.z0],[H.x1,-H.z0],[H.x1,-H.z1],[H.x0,-H.z1]].map(q=>new THREE.Vector2(...q)))); gr=new THREE.ShapeGeometry(s,48); } else gr=new THREE.CircleGeometry(c.r,96); put('ground',gr.rotateX(-Math.PI/2)); put('trim',new THREE.CylinderGeometry(c.r+.25,c.r-.3,1.6,96,1,true),0,-.8,0); put('gold',new THREE.TorusGeometry(c.r+.2,.13,6,120).rotateX(Math.PI/2),0,-.35,0);
   const gaps=c.k==='zeus'?[Math.atan2(26,35),-Math.atan2(26,35),Math.PI]:[0], hw=(c.k==='zeus'?4.6:4.1)/c.r, N=Math.round(c.r*6.2832/1.4); for(let i=0;i<N;i++){ const a=i/N*6.2832; if(gaps.some(q=>Math.abs(angDiff(a,q))<hw)) continue; const x=Math.sin(a)*(c.r-.7), z=Math.cos(a)*(c.r-.7); put('trim',new THREE.LatheGeometry([[.2,0],[.2,.12],[.1,.2],[.2,.5],[.1,.8],[.18,.95]].map(q=>new THREE.Vector2(...q)),7),x,0,z); box('trim',1.46,.2,.5,x,1.03,z,a); post(x,z,.75); if(i%9===0){ box('trim',.8,1.5,.8,x,.75,z,a); put('gold',new THREE.SphereGeometry(.36,12,10),x,1.8,z); } }
-  if(c.x){ const T=26, z0=c.r-.4, z1=Math.abs(c.x)-54, dz=(z1-z0)/T; for(let i=0;i<T;i++){ const z=z1-(i+.5)*dz, y=olyBridgeY(c,(Math.abs(c.x)-z-54)/50)-c.y, y2=olyBridgeY(c,(Math.abs(c.x)-z+dz/2-54)/50)-olyBridgeY(c,(Math.abs(c.x)-z-dz/2-54)/50), tilt=Math.atan2(y2,dz), t=(i+.5)/T; const pc=(m,w,h,x,dy)=>put(m,new THREE.BoxGeometry(w,h,dz/Math.cos(tilt)+.04).rotateX(tilt),x,y+dy,z); pc('floor',7,.24,0,-.125); pc('wall',7.2,.9+3.2*Math.pow(Math.abs(t*2-1),2.4),0,-.7-1.6*Math.pow(Math.abs(t*2-1),2.4)); for(const s of [-1,1]){ pc('trim',.5,1.05,s*3.6,.5); pc('gold',.6,.1,s*3.6,1.05); block(s*3.75,z,.6,dz,y+1.2); } if(i%5===2) for(const s of [-1,1]){ box('trim',.9,2.2,.9,s*3.75,y+1,z); put('gold',new THREE.CylinderGeometry(.28,.45,.4,10),s*3.75,y+2.3,z); put('glow',new THREE.SphereGeometry(.36,14,10),s*3.75,y+2.8,z); glow(s*3.75,y+2.8,z,3.4,c.light,.5); } } }
+  if(c.uw){} else if(c.x){ const T=26, z0=c.r-.4, z1=Math.abs(c.x)-54, dz=(z1-z0)/T; for(let i=0;i<T;i++){ const z=z1-(i+.5)*dz, y=olyBridgeY(c,(Math.abs(c.x)-z-54)/50)-c.y, y2=olyBridgeY(c,(Math.abs(c.x)-z+dz/2-54)/50)-olyBridgeY(c,(Math.abs(c.x)-z-dz/2-54)/50), tilt=Math.atan2(y2,dz), t=(i+.5)/T; const pc=(m,w,h,x,dy)=>put(m,new THREE.BoxGeometry(w,h,dz/Math.cos(tilt)+.04).rotateX(tilt),x,y+dy,z); pc('floor',7,.24,0,-.125); pc('wall',7.2,.9+3.2*Math.pow(Math.abs(t*2-1),2.4),0,-.7-1.6*Math.pow(Math.abs(t*2-1),2.4)); for(const s of [-1,1]){ pc('trim',.5,1.05,s*3.6,.5); pc('gold',.6,.1,s*3.6,1.05); block(s*3.75,z,.6,dz,y+1.2); } if(i%5===2) for(const s of [-1,1]){ box('trim',.9,2.2,.9,s*3.75,y+1,z); put('gold',new THREE.CylinderGeometry(.28,.45,.4,10),s*3.75,y+2.3,z); put('glow',new THREE.SphereGeometry(.36,14,10),s*3.75,y+2.8,z); glow(s*3.75,y+2.8,z,3.4,c.light,.5); } } }
   else for(const s of [-1,1]){ for(let i=0;i<18;i++){ const z=70-(i+.5)*1.9, y=5+(i+1)*.5-c.y; box('trim',8,.5,1.92,s*26,y-.25,z); box('wall',8,2.4+2.6*Math.pow(Math.abs(i/8.5-1),2),1.9,s*26,y-1.65-1.3*Math.pow(Math.abs(i/8.5-1),2),z); box('gold',8.02,.07,.07,s*26,y-.04,z+.96); box('carpet',3.2,.03,1.9,s*26,y+.015,z); for(const e of [-1,1]){ box('trim',.7,1.6,1.94,s*26+e*4.2,y+.45,z); block(s*26+e*4.1,z,.7,1.9,y+1.6); if(i%6===3){ box('trim',1,2.4,1,s*26+e*4.2,y+1.1,z); put('glow',new THREE.SphereGeometry(.38,14,10),s*26+e*4.2,y+2.65,z); glow(s*26+e*4.2,y+2.65,z,3.6,c.light,.5); } } } }
   const [hx,hz0,hz1]=c.hall;
   const hallBox=(h,t,winH,winN,sharp)=>{ // side and back walls with tall windows, a ceiling, a flat roof with battlements
     for(const s of [-1,1]){ box('wall',t,h,hz0-hz1,s*hx,h/2,(hz0+hz1)/2); block(s*hx,(hz0+hz1)/2,t,hz0-hz1,h); for(let i=0;i<winN;i++) win(s*hx,4.2,lerp(hz0-4.5,hz1+5.5,i/(winN-1)),Math.PI/2,2.4,winH,t,sharp); box('trim',t+.7,1,hz0-hz1+.8,s*hx,.5,(hz0+hz1)/2); }
     box('wall',hx*2+t,h,t,0,h/2,hz1); block(0,hz1,hx*2+t,t,h); const dw=6; for(const s of [-1,1]) block(s*(hx+dw/2)/2+s*0,hz0,hx-dw/2+t,t,h);
-    box('floor',hx*2,.06,hz0-hz1,0,.0,(hz0+hz1)/2); box('trim',hx*2+t,.9,hz0-hz1+t,0,h+.45,(hz0+hz1)/2); slabY(-hx-.8,hx+.8,hz1-.8,hz0+.8,h,h+.95); const X=hx+.4, y=h+1; crenels(-X,hz0+.4,X,hz0+.4,y); crenels(-X,hz1-.4,X,hz1-.4,y); crenels(-X,hz1,-X,hz0,y); crenels(X,hz1,X,hz0,y); };
+    if(c.k==='zeus'){ const H=UW_HOLE, f=(x0,x1,z0,z1)=>box('floor',x1-x0,.06,z0-z1,(x0+x1)/2,0,(z0+z1)/2); f(-hx,H.x0,hz0,hz1); f(H.x1,hx,hz0,hz1); f(H.x0,H.x1,hz0,H.z0); } else box('floor',hx*2,.06,hz0-hz1,0,.0,(hz0+hz1)/2); box('trim',hx*2+t,.9,hz0-hz1+t,0,h+.45,(hz0+hz1)/2); slabY(-hx-.8,hx+.8,hz1-.8,hz0+.8,h,h+.95); const X=hx+.4, y=h+1; crenels(-X,hz0+.4,X,hz0+.4,y); crenels(-X,hz1-.4,X,hz1-.4,y); crenels(-X,hz1,-X,hz0,y); crenels(X,hz1,X,hz0,y); };
   const throne=(z,y,s)=>{ box('trim',4.6*s,.5,3.8*s,0,y+.25,z); box('gold',2.8*s,.5*s,2.4*s,0,y+1.2*s,z); box('carpet',2.4*s,.22*s,2*s,0,y+1.52*s,z+.1); box('trim',2.3*s,.7*s,2*s,0,y+.7*s,z); box('gold',2.8*s,4.6*s,.42*s,0,y+3.2*s,z-1.2*s); box('carpet',2.1*s,3.3*s,.1,0,y+3.1*s,z-.96*s); for(const q of [-1,1]){ box('gold',.42*s,1.1*s,2.3*s,q*1.4*s,y+1.8*s,z); put('gold',new THREE.SphereGeometry(.36*s,14,10),q*1.4*s,y+2.5*s,z+1.15*s); put('gold',new THREE.SphereGeometry(.32*s,14,10),q*1.35*s,y+5.7*s,z-1.2*s); } block(0,z-.3*s,3.6*s,3*s,y+6*s); };
   // ================= Zeus: white marble, blue spires and gold =================
   if(c.k==='zeus'){
@@ -11448,12 +11453,13 @@ function buildCastle(g,wall,round,c){
     put('gold',ext(olyBoltShape(8),.6),0,30.6,.2); put('gold',new THREE.TorusGeometry(4.9,.32,10,60),0,30.6,.1); put('cloth',new THREE.CylinderGeometry(4.8,4.8,.3,48).rotateX(Math.PI/2),0,30.6,0); for(let i=0;i<24;i++){ const a=i/24*6.2832; put('gold',new THREE.ConeGeometry(.3,1.4+(i%2)*.8,5).translate(0,5.6+(i%2)*.35,0).rotateZ(a),0,30.6,.1); }
     for(const x of [-12.6,-9.4,9.4,12.6]) banner(x,15.4,15.1,2.5,9); for(const s of [-1,1]) brazier(s*8.2,19,0xffa828,0,1.3);
     // inside
-    carpet(4.2,hz0+14,c.step); dais(); throne(-21.5,1.05,1.35); const P=[]; for(const s of [-1,1]) for(let i=0;i<6;i++) P.push([s*10.4,0,10-i*6]); cols(P,.85,18.6,M2.marble,M2.gold); for(const [x,,z] of P) if(z>-18){ brazier(x*.80,z-3,0xffb040,0,.8); }
+    carpet(4.2,hz0+14,c.step); dais(); throne(-21.5,1.05,1.35); const P=[]; for(const s of [-1,1]) for(let i=0;i<6;i++) P.push([s*10.4,0,10-i*6]); cols(P,.85,18.6,M2.marble,M2.gold); for(const [x,,z] of P) if(z>-18&&!(x>0&&z<-7)) brazier(x*.80,z-3,0xffb040,0,.8);
     for(const s of [-1,1]) for(let i=0;i<5;i++) banner(s*10.4,15,7-i*6,2.3,6.4,Math.PI/2);
     put('carpet',new THREE.CylinderGeometry(4.9,4.9,.3,60).rotateX(Math.PI/2),0,12.8,-24.4); put('gold',new THREE.TorusGeometry(4.9,.2,8,60),0,12.8,-24.25); put('gold',ext(olyBoltShape(7.4),.4),0,12.8,-24); for(let i=0;i<30;i++){ const a=i/30*6.2832; put('gold',new THREE.ConeGeometry(.22,2.2+(i%3)*.9,4).translate(0,5.6+(i%3)*.4,0).rotateZ(a),0,12.8,-24.4); }
     for(const z of [4,-8]){ for(const [r,y] of [[3.6,12],[2.4,13.4],[1.2,14.6]]){ put('gold',new THREE.TorusGeometry(r,.12,8,48).rotateX(Math.PI/2),0,y,z); const n=Math.round(r*5); for(let i=0;i<n;i++){ const a=i/n*6.2832; put('gold',new THREE.CylinderGeometry(.13,.06,.35,8),Math.cos(a)*r,y+.2,z+Math.sin(a)*r); put('lamp',new THREE.SphereGeometry(.17,10,8),Math.cos(a)*r,y+.5,z+Math.sin(a)*r); } } put('gold',new THREE.CylinderGeometry(.08,.08,7,8),0,15.5,z); glow(0,13,z,11,0xffcf80,.35); }
     for(const [s,z,o] of [[-1,-12,{staff:'spear',helmet:true}],[1,-12,{staff:'trident'}],[-1,1,{staff:'staff'}],[1,1,{}]]){ box('trim',3,1.4,3,s*14.4,.7,z); box('gold',3.1,.14,3.1,s*14.4,1.4,z); block(s*14.4,z,3,3,6); const p=at(s*14.4,1.45,z); olyStatue(g,p[0],p[1],p[2],-s*Math.PI/2,2.2,o); }
-    for(let i=0;i<22;i++){ const a=R()*6.283, d=3.6+R()*1.6; put('puff',new THREE.IcosahedronGeometry(.8+R()*.6,2).scale(1.3,.55,1),Math.cos(a)*d,1.2,-21.5+Math.sin(a)*d*.62); }
+    for(let i=0;i<22;i++){ const a=R()*6.283, d=3.6+R()*1.6, q=.8+R()*.6; if(Math.cos(a)*d<3) put('puff',new THREE.IcosahedronGeometry(q,2).scale(1.3,.55,1),Math.cos(a)*d,1.2,-21.5+Math.sin(a)*d*.62); }
+    uwStairs(g,put,box,block,fire,at,CM);
     // the court: a fountain with a golden thunderbolt, blossom trees and roses
     { const z=31, V=q=>q.map(e=>new THREE.Vector2(...e)); put('trim',new THREE.LatheGeometry(V([[5,0],[5.2,.2],[5,.35],[5,.9],[5.3,1],[5.3,1.2],[4.7,1.2],[4.7,.3],[0,.3]]),64),0,0,z); put('gold',new THREE.TorusGeometry(5.3,.08,6,72).rotateX(Math.PI/2),0,1.12,z); put('trim',new THREE.LatheGeometry(V([[.9,.3],[.55,1],[.5,2.4],[2.5,3.1],[2.7,3.4],[2.4,3.4],[.4,2.8],[.34,4.6],[1.3,5.1],[1.45,5.35],[1.2,5.35],[0,5]]),48),0,0,z); post(0,z,5.4);
       const w=(q,y)=>{ const o=new THREE.Mesh(q,M2.pool); o.position.set(...at(0,y,z)); g.add(o); }; w(new THREE.CircleGeometry(4.75,48).rotateX(-Math.PI/2),.95); w(new THREE.CircleGeometry(2.45,36).rotateX(-Math.PI/2),3.3); for(const [r,R1,h,y] of [[1.4,1.75,2,4.3],[2.65,3.3,2.45,2.15]]){ const o=new THREE.Mesh(new THREE.CylinderGeometry(r,R1,h,48,1,true),CM.fall); o.position.set(...at(0,y,z)); g.add(o); }
@@ -11515,7 +11521,7 @@ function buildCastle(g,wall,round,c){
   for(const k in L){ const o=olyMesh(g,L[k],CM[k]||extra[k],uv[k]||0,!['ground','floor','rock','sky','inner','carpet','path'].includes(k)); if(k==='sky') o.material.needsUpdate=true; }
   c.plants=[]; olyGrow(g,c);
   const d=at(0,0,hz0+7), i=at(0,0,-3); c.door=new THREE.Vector3(OLY.x+d[0],c.y,OLY.z+d[2]); c.in=new THREE.Vector3(OLY.x+i[0],c.y,OLY.z+i[2]); c.lampAt=new THREE.Vector3(...at(...c.lamp)).add(g.position); }
-function buildCastles(g,wall,round){ OLY.solids=[]; olyGrow(g); for(const c of OLY_CASTLES) buildCastle(g,wall,round,c); }
+function buildCastles(g,wall,round){ OLY.solids=[]; olyGrow(g); for(const c of OLY_CASTLES) if(!c.uw) buildCastle(g,wall,round,c); }
 const olyCastleAt=()=>{ const p=focusPos(); return OLY.on?OLY_CASTLES.find(c=>Math.hypot(p.x-OLY.x-c.x,p.z-OLY.z-c.z)<c.r+1):null; };
 function updateCastles(dt){ // the light in the hall you are close to, the river and the sun model; far-away gardens are drawn thinner
   updateWings(dt);
@@ -11523,6 +11529,105 @@ function updateCastles(dt){ // the light in the hall you are close to, the river
   let c=null, bd=75; for(const q of OLY_CASTLES){ const d=q.lampAt.distanceTo(camera.position); for(const [im,n] of q.plants) im.count=d>95?n*.45|0:n; if(d<bd){ bd=d; c=q; } } const L=ILIGHTS[1]; if(!c){ L.intensity=0; return; } L.color.setHex(c.light); L.position.copy(c.lampAt); L.distance=48; L.intensity=({zeus:55,hades:150,apollo:60}[c.k])*(1+.05*Math.sin(t*9))*clamp((75-bd)/20,0,1); }
 const myCastle=()=>OLY_CASTLES.find(c=>c.k===myRoom());
 function goToCastle(){ const c=myCastle(); if(!c||RIDE.on||PH.inside||OLY.fight||OLY.wed) return; fade(()=>{ if(!OLY.on) return; player.obj.position.copy(c.door); player.vel.set(0,0,0); camYaw=player.facing=Math.atan2(c.in.x-c.door.x,c.in.z-c.door.z); toast(`${c.ic} Your castle, ${c.n}`,'#ffe066'); }); }
+
+// =====================================================================
+// THE UNDERWORLD (v11.3): Hades' castle stands down here now. The way in is a flight of stairs beside the throne in Zeus' castle, with a gate of
+// violet light at the bottom. It uses the same coordinates as Olympus, 1500 m further north, and OLY.uw says you are in it. needycinema
+// (Hades) can also go straight home from the city, without Zeus.
+// =====================================================================
+const UW={z:-1500,mid:92,midR:17,land:160,landR:14,bed:-9,top:78,r:205};
+const UW_HOLE={x0:4.9,x1:8.9,z0:-14.5,z1:-25.3,run:.6,drop:.36,n:17};                    // the stairs, in the coordinates of Zeus' castle
+const uwHoleY=(x,z)=>x>UW_HOLE.x0&&x<UW_HOLE.x1&&z<UW_HOLE.z0&&z>UW_HOLE.z1?-Math.min(UW_HOLE.n,Math.ceil((UW_HOLE.z0-z)/UW_HOLE.run))*UW_HOLE.drop:null;
+function uwPath(z){ // the middle of the winding path at this z, and how steeply it runs sideways
+  const a=z<UW.mid?38:UW.mid, w=z<UW.mid?UW.mid-38:UW.land-UW.mid, s=z<UW.mid?15:-13, t=clamp((z-a)/w,0,1)*Math.PI; return [s*Math.sin(t)**2,s*Math.sin(2*t)*Math.PI/w]; }
+function uwY(x,z){ // the ground: castle, winding path, the meadow half-way, the landing, and the bed of the Styx
+  const t=olyCastleY(x,z+UW.z); if(t!==null) return t;
+  if(x*x+(z-UW.mid)**2<UW.midR**2||x*x+(z-UW.land)**2<UW.landR**2) return 0;
+  if(z>36&&z<UW.land){ const [c,s]=uwPath(z); if(Math.abs(x-c)<4.3*Math.hypot(1,s)) return 0; }
+  return UW.bed; }
+const uwPos=()=>{ const p=PH.inside?PH.pos:player.obj.position; return [p.x-OLY.x,p.z-OLY.z-UW.z]; };
+function uwSwirl(){ return OLY.swirl||(OLY.swirl=ctex(256,256,(c,w)=>{ const h=w/2; c.clearRect(0,0,w,w); c.translate(h,h); const g=c.createRadialGradient(0,0,4,0,0,h); g.addColorStop(0,'rgba(255,240,255,1)'); g.addColorStop(.25,'rgba(190,130,255,.9)'); g.addColorStop(.7,'rgba(90,30,210,.75)'); g.addColorStop(1,'rgba(40,10,110,0)'); c.fillStyle=g; c.beginPath(); c.arc(0,0,h,0,7); c.fill();
+  for(let i=0;i<7;i++){ c.rotate(6.2832/7); c.beginPath(); for(let j=0;j<=40;j++){ const r=j/40*h*.92, a=j/40*3.4; c.lineTo(Math.cos(a)*r,Math.sin(a)*r); } c.strokeStyle=i%2?'rgba(235,205,255,.75)':'rgba(30,5,80,.6)'; c.lineWidth=7; c.stroke(); } })); }
+function uwGate(g,x,y,z,w,h){ // a pointed arch filled with turning violet light; it faces +z
+  const back=new THREE.Mesh(new THREE.ShapeGeometry(olyArch(w,h,true),12),new THREE.MeshBasicMaterial({color:0x2a0c78,side:THREE.DoubleSide})); back.position.set(x,y,z); g.add(back);
+  const m=new THREE.MeshBasicMaterial({map:uwSwirl(),transparent:true,depthWrite:false,side:THREE.DoubleSide}), o=new THREE.Mesh(new THREE.CircleGeometry(w*.49,40),m); o.position.set(x,y+h*.45,z+.06); g.add(o); (OLY.spin=OLY.spin||[]).push(o);
+  const s=new THREE.Sprite(olyMats().glow(0x8a4dff,.55)); s.position.set(x,y+h*.45,z+.6); s.scale.setScalar(w*2.2); g.add(s); }
+function uwBoard(g,x,y,z,s,ic,a,b){ const cv=document.createElement('canvas'); cv.width=320; cv.height=224; paintBoard(cv,ic,a,b,false); const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; const o=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false})); o.scale.set(s,s*.7,1); o.position.set(x,y,z); g.add(o); }
+function buildUnderworld(){
+  const U=OLY.ug=new THREE.Group(), M2=olyMats(), CM=olyCastleMats().hades, R=olyRand(666), L={}, Z=UW.z; U.position.set(OLY.x,0,OLY.z); U.visible=false; scene.add(U);
+  WORLD_AREAS.push([OLY.x-260,OLY.x+260,OLY.z+Z-200,OLY.z+Z+330]);
+  const wall=(x,z,w,d,h)=>colliders.push({x0:OLY.x+x-w/2,x1:OLY.x+x+w/2,z0:OLY.z+z-d/2,z1:OLY.z+z+d/2,h}), round=(x,z,r)=>circles.push({x:OLY.x+x,z:OLY.z+z,r});
+  buildCastle(U,wall,round,OLY_CASTLES.find(c=>c.k==='hades'));
+  const put=(m,geo,x=0,y=0,z=0)=>(L[m]=L[m]||[]).push(geo.translate(x,y,z+Z)), box=(m,w,h,d,x,y,z,ry=0)=>put(m,new THREE.BoxGeometry(w,h,d).rotateY(ry),x,y,z), post=(x,z,r)=>round(x,z+Z,r);
+  const glow=(x,y,z,s,col=0x8a4dff,o=.45)=>{ const q=new THREE.Sprite(M2.glow(col,o)); q.position.set(x,y,z+Z); q.scale.setScalar(s); U.add(q); return q; };
+  const fire=(x,y,z,s)=>{ const f=new THREE.Mesh(OLY.flames[0].geometry,M2.fire(0x9a5cff,.8)); f.position.set(x,y,z+Z); f.userData={w:.6*s,h:.6*s}; U.add(f); OLY.flames.push(f); glow(x,y+.9*s,z,5*s); };
+  // ---- the winding path: broken slabs with a low kerb on pillars of rock, and lanterns made of skulls
+  const inIsle=(x,z,k=0)=>x*x+z*z<(38+k)**2||x*x+(z-UW.mid)**2<(UW.midR+k)**2||x*x+(z-UW.land)**2<(UW.landR+k)**2;
+  let n=0; for(let z=37;z<UW.land;){ const [x,s]=uwPath(z), l=Math.hypot(1,s), ry=Math.atan(s); n++;
+    { const isl=x*x+z*z>38*38&&inIsle(x,z,-.5); box('floor',7.6,.5,2.9,x,isl?-.235:-.27,z,ry); if(!isl) for(const e of [-1,1]){ const X=x+e*3.95/l, Q=z-e*3.95*s/l; if(inIsle(X,Q,-.3)) continue; box('trim',.7,.75+R()*.35,1.9,X,.1,Q,ry); for(const k of [-.46,.46]) post(X+k*s/l,Q+k/l,.62);
+        if(n%6===(e>0?2:5)){ put('trim',new THREE.CylinderGeometry(.16,.3,2.3,6),X,1.3,Q); put('bone',new THREE.SphereGeometry(.42,16,12).scale(1,.95,.95),X,2.75,Q); put('bone',new THREE.BoxGeometry(.44,.26,.4),X,2.38,Q); for(const k of [-1,1]) for(const f of [-1,1]) put('glow',new THREE.SphereGeometry(.09,8,6),X+k*.15,2.78,Q+f*.36); glow(X,2.75,Q,3.2); } }
+      if(!isl&&n%7===3) put('rock',olyRock(new THREE.CylinderGeometry(3.3,5,9,14,6,true),1.2,n,3,-5),x,-4.9,z); }
+    z+=1.85/l; }
+  // ---- two islands: the meadow of asphodel half-way, and the landing with the gate back up
+  const isle=(z,r,seed)=>{ put('rock',olyRock(new THREE.CylinderGeometry(r-.3,r*1.12,10,LOW?36:60,8,true),1.6,seed,3,-5),0,-5.4,z); put('ground',new THREE.CircleGeometry(r,64).rotateX(-Math.PI/2),0,0,z); put('trim',new THREE.CylinderGeometry(r+.2,r-.2,.9,64,1,true),0,-.44,z);
+    const N=Math.round(r*6.2832/1.35); for(let i=0;i<N;i++){ const a=i/N*6.2832, x=Math.sin(a)*(r-.6), q=z+Math.cos(a)*(r-.6); if(Math.abs(q-z)>r*.6&&Math.abs(x-uwPath(q)[0])<4.6&&!(z===UW.land&&q>z)) continue; put('trim',new THREE.CylinderGeometry(.05,.34+R()*.3,.9+R()*1.7,5).rotateZ((R()-.5)*.5),x,.4,q); post(x,q,.75); } };
+  isle(UW.mid,UW.midR,3); isle(UW.land,UW.landR,8);
+  const tree=(x,z,h)=>{ const br=(p,d,l,r,k)=>{ const q=p.clone().addScaledVector(d,l), g=new THREE.CylinderGeometry(r*.55,r,l,6).translate(0,l/2,0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d)); put('trim',g,p.x,p.y,p.z); if(k) for(let i=0;i<3;i++) br(q,d.clone().add(new THREE.Vector3((R()-.5)*1.7,R()*.5,(R()-.5)*1.7)).normalize(),l*(.55+R()*.2),r*.55,k-1); }; br(new THREE.Vector3(x,-.1,z),new THREE.Vector3((R()-.5)*.3,1,(R()-.5)*.3).normalize(),h,.34,3); post(x,z,.6); };
+  for(const [x,z,h] of [[-9.5,97,3],[10,85,3.4],[9.5,99,2.6],[-9,82,2.8]]) tree(x,z,h);
+  const c=OLY_CASTLES.find(q=>q.k==='hades'); for(let i=0;i<(LOW?260:620);i++){ const a=R()*6.2832, d=Math.sqrt(R())*(UW.midR-1.6), x=Math.sin(a)*d, z=UW.mid+Math.cos(a)*d; if(Math.abs(x)<4) continue; const h=.35+R()*.6; put('stem',new THREE.CylinderGeometry(.012,.02,h,4),x,h/2,z); for(let k=0;k<3;k++) bloomAt(x+(R()-.5)*.13,h-k*.1,z+Z+(R()-.5)*.13,.12,[0xf4ecff,0xd9c4ff,0xffffff][k]); }
+  const keep=c.plants; c.plants=[]; olyGrow(U,c); c.plants.push(...keep);
+  // the gate back up, on the landing
+  { const z=UW.land+9, w=4.4, h=6.6, s=olyArch(w+2.2,h+1.7,true); s.holes.push(new THREE.Path(olyArch(w,h,true).getPoints(12))); put('wall',new THREE.ExtrudeGeometry(s,{depth:1.6,bevelEnabled:false}).translate(0,0,-.8),0,0,z); const f=olyArch(w+.5,h+.4,true); f.holes.push(new THREE.Path(olyArch(w,h,true).getPoints(12))); put('gold',new THREE.ExtrudeGeometry(f,{depth:2,bevelEnabled:false}).translate(0,0,-1),0,0,z);
+    const G=new THREE.Group(); G.position.set(0,0,z+Z); G.rotation.y=Math.PI; U.add(G); uwGate(G,0,0,0,w,h); for(const e of [-1,1]){ wall(e*2.75,z+Z,1.1,1.8,8); put('trim',new THREE.CylinderGeometry(.05,.8,12,6),e*4.1,6,z+.2); post(e*4.1,z+.2,.9); put('bone',new THREE.SphereGeometry(.7,18,14).scale(1,.95,.85),e*2.8,5.2,z-.95); for(const k of [-1,1]) put('glow',new THREE.SphereGeometry(.17,10,8),e*2.8+k*.27,5.25,z-1.5); }
+    uwBoard(U,0,9.6,z+Z-.6,4.4,'⚡','Way up',"TO ZEUS' THRONE"); }
+  for(const [x,z] of [[-6,152],[6,152],[-6,UW.mid-9],[6,UW.mid+9]]){ put('gold',new THREE.LatheGeometry([[.42,0],[.44,.1],[.2,.25],[.13,.6],[.2,1],[.12,1.3],[.14,1.7],[.72,2],[.98,2.5],[.88,2.5],[0,2.1]].map(q=>new THREE.Vector2(...q)),20),x,0,z); post(x,z,.6); fire(x,2.1,z,1); }
+  // ---- the Styx, the walls of the cave, and stone teeth from below and above
+  { const s=520, q=new THREE.PlaneGeometry(s,s).rotateX(-Math.PI/2), base=new THREE.Mesh(q,new THREE.MeshBasicMaterial({color:0x1b0a4a})); base.position.set(0,-6.7,Z+70); U.add(base); const t=OLY.styx=M2.water.map.clone(); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(26,9); t.needsUpdate=true; const o=new THREE.Mesh(q,new THREE.MeshBasicMaterial({color:0x7a48e8,map:t,transparent:true,opacity:.6,depthWrite:false})); o.position.set(0,-6.5,Z+70); U.add(o); }
+  { const q=olyRock(new THREE.CylinderGeometry(150,UW.r+18,150,LOW?60:110,20,true).translate(0,50,0),16,11,125,-25), m=CM.rock.clone(); m.side=THREE.BackSide; const o=new THREE.Mesh(q,m); o.position.set(0,0,Z+70); U.add(o); }
+  for(let i=0;i<(LOW?60:130);i++){ const a=R()*6.2832, d=62+R()*130, x=Math.sin(a)*d, z=70+Math.cos(a)*d, h=8+R()*26, r=1.4+R()*3.6; if(!inIsle(x,z,9)&&Math.abs(x-uwPath(z)[0])>13&&!(x>17&&x<37&&z>15&&z<155)) put(i%6?'rock2':'crystal',new THREE.CylinderGeometry(.1,r*(i%6?1:.4),h*(i%6?1:.45),7).rotateZ((R()-.5)*.2),x,-8+h*(i%6?.5:.22),z); }
+  for(let i=0;i<(LOW?50:120);i++){ const a=R()*6.2832, d=Math.sqrt(R())*170, x=Math.sin(a)*d, z=70+Math.cos(a)*d, h=16+R()*38; if(Math.hypot(x,z)<46) continue; put('rock2',new THREE.CylinderGeometry(1.6+R()*3.4,.08,h,7),x,102-h/2,z); }
+  // ---- Charon rows along the path with a lantern, and lost souls drift about
+  { const b=OLY.boat=new THREE.Group(), add=(geo,m,x,y,z)=>{ const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); b.add(o); return o; }; add(new THREE.SphereGeometry(1,24,12,0,6.2832,Math.PI/2,Math.PI/2).scale(1.5,1,4.4),Object.assign(ARESM.wood.clone(),{side:THREE.DoubleSide}),0,.75,0); add(new THREE.TorusGeometry(1,.06,6,40).rotateX(Math.PI/2).scale(1.5,1.6,4.4),CM.gold,0,.75,0); for(const e of [-1,1]) add(new THREE.ConeGeometry(.16,2,8),CM.gold,0,1.5,e*4.3).rotation.x=e*.35;
+    const k=new THREE.Group(); b.add(k); olyStatue(k,0,.2,-2.2,0,1.05,{staff:'staff'}); k.traverse(o=>{ if(o.isMesh) o.material=ZM.robe===o.material?HADESM.robe||CM.trim:CM.trim; }); add(new THREE.SphereGeometry(.24,14,10),CM.glow,0,2.2,3.9); const s=new THREE.Sprite(M2.glow(0x9a5cff,.6)); s.position.set(0,2.2,3.9); s.scale.setScalar(5); b.add(s); U.add(b); }
+  { const q=mergeGeometries([new THREE.SphereGeometry(.2,14,10).translate(0,1.55,0),new THREE.LatheGeometry([[.06,1.4],[.3,1.28],[.33,1.1],[.24,.8],[.3,.35],[.36,.05],[.2,-.2],[.02,-.5]].map(e=>new THREE.Vector2(...e)),14)]), N=LOW?12:26; OLY.souls=new THREE.InstancedMesh(q,new THREE.MeshBasicMaterial({color:0xb9a2ff,transparent:true,opacity:.3,depthWrite:false,blending:THREE.AdditiveBlending}),N); OLY.souls.frustumCulled=false; U.add(OLY.souls); }
+  const uv={floor:6,ground:6,wall:8,trim:7}, mt={rock2:mat(0x4a3d60,.95),stem:mat(0x4c5a52,.9)}; for(const k in L) olyMesh(U,L[k],CM[k]||mt[k],uv[k]||0,!['ground','floor','rock','rock2'].includes(k)); }
+function uwStairs(g,put,box,block,fire,at,CM){ // in Zeus' castle: the stairs down, right beside his throne
+  const H=UW_HOLE, xm=(H.x0+H.x1)/2, w=H.x1-H.x0, D=H.n*H.drop, len=H.z0-H.z1; const S=[];
+  for(let i=0;i<H.n;i++){ const z=H.z0-(i+.5)*H.run, y=-(i+1)*H.drop; box('trim',w,.5,H.run+.02,xm,y-.25,z); box('carpet',2.2,.03,H.run,xm,y+.015,z); box('gold',w,.05,.05,xm,y-.03,z+H.run/2); }
+  box('trim',w,.5,.8,xm,-D-.25,H.z1+.3); for(const x of [H.x0-.2,H.x1+.2]){ box('wall',.4,D+1.2,len,x,-(D+1.2)/2,(H.z0+H.z1)/2); const T=x<xm?1.05:0; box('trim',.4,T+.95,len,x,(T+.95)/2,(H.z0+H.z1)/2); box('gold',.5,.12,len+.1,x,T+1,(H.z0+H.z1)/2); block(x,(H.z0+H.z1)/2-.0,.4,len+.6,T+1); colliders[colliders.length-1].y0=OLY_CASTLES[0].y-9;
+    box('trim',.8,2.2,.8,x,1.1,H.z0+.1); box('gold',.92,.14,.92,x,2.2,H.z0+.1); block(x,H.z0+.1,.8,.8,2.2); fire(x,2.25,H.z0+.1,.62,0x9a5cff); }
+  box('wall',w+.8,D+1.4,.5,xm,-(D+1.4)/2+.2,H.z1-.2); const f=olyArch(3.7,5.5,true); f.holes.push(new THREE.Path(olyArch(3,4.9,true).getPoints(12))); put('gold',new THREE.ExtrudeGeometry(f,{depth:.4,bevelEnabled:false}),xm,-D,H.z1+.08);
+  const p=at(xm,-D,H.z1+.25); uwGate(g,p[0],p[1],p[2],3,4.9); const q=at(xm,4.1,H.z1+.5); uwBoard(g,q[0],q[1],q[2],3.4,'💀','Underworld','HOME OF HADES'); }
+// ---------- going down, coming up ----------
+function uwGo(x,z,ry,cb){ // move there behind a black screen
+  if(OLY.busy) return; OLY.busy=true; fade(()=>{ OLY.busy=false; if(!OLY.on) return; const p=player.obj.position; p.set(OLY.x+x,0,OLY.z+z); p.y=Math.max(0,groundY(p.x,p.z))+.05; player.vel.set(0,0,0); player.stun=0; ZEUS.fly=false; player.facing=camYaw=ry; camPitch=.12; if(cb) cb(); }); }
+const uwArrive=()=>uwGo(0,UW.z+UW.land+3,Math.PI,uwHello);
+function uwHello(){ bigText('UNDERWORLD','#b88cff'); setTimeout(()=>{ if(!cutscene) ui.big.style.opacity=0; },3400); toast(hadesAccount()?'💀 Welcome home, Hades':"💀 Follow the path over the river Styx to Hades' castle",'#b88cff'); [196,185,147,98].forEach((f,i)=>setTimeout(()=>sfxBeep(f,.9,.1,'triangle'),i*260)); }
+function uwUp(){ const H=UW_HOLE, c=OLY_CASTLES[0]; uwGo((H.x0+H.x1)/2,c.z+H.z0+2.6,0,()=>toast("⚡ Back in Zeus' castle",'#ffe066')); }
+const uwMayUp=()=>olyZeus()||olyGuest();                                              // Hades can come home on his own, but Olympus is for Zeus and his allies
+function uwSet(on){ // you came or went (on foot, or by a line in the M menu)
+  OLY.uw=on; OLY.g.visible=!on; OLY.ug.visible=on; if(on) ILIGHTS[1].intensity=0; const p=player.obj.position; if(!PH.inside&&!RIDE.on) camera.position.set(p.x-Math.sin(camYaw)*5,p.y+2.6,p.z-Math.cos(camYaw)*5); ONLINE.sendT=0; }
+function updateUnderworld(dt){
+  const p=PH.inside?PH.pos:player.obj.position, x=p.x-OLY.x, b=p.z-OLY.z, on=b<-1000, foot=!PH.inside&&!RIDE.on; if(on!==OLY.uw) uwSet(on); const t=gameTime; for(const o of OLY.spin) o.rotation.z=-t*.9;
+  if(!on){ const c=OLY_CASTLES[0], lz=b-c.z; if(foot&&!OLY.busy&&!cutscene&&lz<UW_HOLE.z1+.95&&uwHoleY(x-c.x,lz)!==null&&p.y<c.y-4){ if(OLY.fight&&olyZeus()||OLY.wed){ if(!(gameTime-OLY.uwT<3)){ OLY.uwT=gameTime; toast(OLY.wed?'💍 Not during the wedding!':'Beat the Titan first!','#ffd23f'); } } else uwArrive(); } return; }
+  const z=b-UW.z;
+  if(!RIDE.on){ const d=Math.hypot(x,z-70), m=UW.r-28; if(d>m){ p.x=OLY.x+x/d*m; p.z=OLY.z+UW.z+70+(z-70)/d*m; } if(p.y>UW.top) p.y=UW.top; }       // the cave has walls and a roof
+  if(foot&&!OLY.busy){
+    if(p.y<-6.6&&!ZEUS.fly){ const q=z<62?[0,UW.z+34,Math.PI]:z<126?[0,UW.z+UW.mid,Math.PI]:[0,UW.z+UW.land,Math.PI]; sfxNoise(.5,.5,500); uwGo(...q,()=>toast('🌊 The Styx washes you back to the shore','#b88cff')); }
+    else if(Math.abs(x)<2.2&&z>UW.land+8.2&&z<UW.land+11&&p.y<6.5){ if(uwMayUp()) uwUp(); else if(!(gameTime-OLY.uwT<3)){ OLY.uwT=gameTime; toast('⚡ Only Zeus and his allies can go up to Olympus. M menu → Go up to the city','#ffd23f'); } } }
+  OLY.styx.offset.set(Math.sin(t*.1)*.05,t*.05);
+  { const k=t*.05, a=Math.sin(k)*52+88, side=26+4*Math.sin(t*.2), v=Math.cos(k)>=0?1:-1; OLY.boat.position.set(side,-6.1+Math.sin(t*1.1)*.08,UW.z+a); OLY.boat.rotation.set(0,v>0?0:Math.PI,Math.sin(t*.9)*.03); }
+  for(let i=0;i<OLY.souls.count;i++){ const w=(.05+.02*(i%3))*(i%2?1:-1), r=7+(i*7%26), cz=[UW.mid,UW.land-22,58,UW.mid+20][i%4], a=t*w+i*2.4; OLY.souls.setMatrixAt(i,_m4.compose(_p.set(Math.cos(a)*r,1+(i%5)*.9+Math.sin(t*.8+i)*.5,UW.z+cz+Math.sin(a)*r),_q.setFromEuler(_e1.set(.25,Math.atan2(-Math.sin(a)*w,Math.cos(a)*w),0,'YXZ')),_s.setScalar(1+.25*(i%3)))); } OLY.souls.instanceMatrix.needsUpdate=true;
+  const c=camera.position; if(Math.random()<dt*(LOW?6:18)){ const a=Math.random()*6.283, d=3+Math.random()*20; emit(c.x+Math.cos(a)*d,Math.max(-5,c.y-3)+Math.random()*5,c.z+Math.sin(a)*d,rr(-.3,.3),rr(.3,1),rr(-.3,.3),pick([0x9a5cff,0xc79bff,0x6b2ff0]),rr(.03,.08),4,1,-.02,.9); }
+  ILIGHTS[0].color.setHex(0xb48aff); ILIGHTS[0].position.set(p.x,Math.max(p.y,0)+9,p.z); ILIGHTS[0].distance=42; ILIGHTS[0].intensity=45; }
+function uwHint(){ const [x,z]=uwPos(); return RIDE.on||PH.inside?'':Math.hypot(x,z-UW.land-9)<8?(uwMayUp()?"⚡ Walk through the gate, up to Zeus' castle":"⚡ The gate to Zeus' castle: only for Zeus and his allies"):''; }
+function uwStairHint(){ const p=player.obj.position, c=OLY_CASTLES[0], H=UW_HOLE; return Math.hypot(p.x-OLY.x-c.x-(H.x0+H.x1)/2,p.z-OLY.z-c.z-H.z0)<5?'💀 Walk down the stairs to the Underworld':''; }
+function uwPanel(){ return ['💀 THE UNDERWORLD',hadesAccount()?'Your castle is at the end of the path':"The path leads over the river Styx to Hades' castle",uwMayUp()?"The gate at the landing goes back up to Zeus' throne":'M menu → Go up to the city']; }
+function uwWhere(){ const [x,z]=uwPos(), h=Math.hypot(x,z)<39; return h?"Hades' Castle  ·  The Underworld":Math.hypot(x,z-UW.mid)<UW.midR?'The Fields of Asphodel  ·  The Underworld':'The river Styx  ·  The Underworld'; }
+function uwMap(S){ // the radar down there
+  const fp=focusPos(), X=OLY.x, Z=OLY.z+UW.z, disc=(x,z,r,c)=>{ mctx.fillStyle=c; mctx.beginPath(); mctx.arc(X+x,Z+z,r,0,7); mctx.fill(); }; mctx.save(); mctx.fillStyle='#0d0818'; mctx.fillRect(fp.x-400,fp.z-400,800,800); disc(0,70,UW.r-20,'#2c1466'); mctx.strokeStyle='#8f7fb0'; mctx.lineWidth=7.4; mctx.beginPath(); for(let z=36;z<=UW.land;z+=2) mctx.lineTo(X+uwPath(z)[0],Z+z); mctx.stroke(); disc(0,0,38,'#8f7fb0'); disc(0,UW.mid,UW.midR,'#a99ac4'); disc(0,UW.land,UW.landR,'#8f7fb0'); mctx.fillStyle='#4b2396'; mctx.fillRect(X-13,Z-22,26,34); mctx.restore();
+  if(uwMayUp()) dot(X,Z+UW.land+9,7,'#ffd23f'); for(const id in ONLINE.players){ const P=ONLINE.players[id]; if(P.d.w==='olympus') dot(P.pos.x,P.pos.z,5,isAlly(id)?'#2ecc71':'#1e6bff'); } mapArrow(S); }
+function uwHome(){ olyEnter(true); }                                                       // needycinema's line in the M menu
 
 // ---------- a Titan trial, seen by the allies: Zeus' game decides everything and shares it, and their hits are sent to him ----------
 function olyShare(){ const F=OLY.fight, r=n=>+n.toFixed(1), b=F.boss, d={i:F.i,f:Math.ceil(F.flame),o:F.over?(F.won?1:2):0,s:OLY.shieldT>0?1:0}; if(b) d.b=[r(b.pos.x-OLY.x),r(b.pos.y),r(b.pos.z-OLY.z),+b.yaw.toFixed(2),Math.max(0,Math.round(b.hp)),b.shield?1:0,b.swing>0?1:0]; if(F.heads) d.h=F.heads.map(h=>h.alive?Math.max(1,Math.round(h.hp)):0); return d; }
