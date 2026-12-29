@@ -11,6 +11,10 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 **Content:** violence — guns, fighting, blood, robbing banks, stealing cars and fighting the police — and online play in a shared world with other real players (there is no chat). Recommended for ages 13+.
 
 ## Features
+- **👁 Shorter view, smoother game (v10.7)**
+  - On the ground you see about 240 m. Whatever is further away isn't drawn at all, so the game has far less to do. There is no fog: far streets and towers simply fade into the real sky
+  - The higher you fly, the further you see. Jets and Mount Olympus keep their long view, and quest markers still show from anywhere
+  - To change the distance, edit `VIEW.ground` in `index.html`
 - **🐦‍⬛ Hades' wand: ravens and a giant laser (v10.6)**
   - With the wand in hand (the fists slot), next to the skeleton soldiers on click. On a phone the COVER and RELOAD buttons become BIRDS and LASER
   - **Q** calls six giant ravens with glowing eyes (12 at most, they stay 45 seconds). They circle over Hades and swoop on people in the street, police, enemy players and bosses. Their kills don't raise the wanted level
