@@ -11,6 +11,12 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 **Content:** violence — guns, fighting, blood, robbing banks, stealing cars and fighting the police — and online play in a shared world with other real players (there is no chat). Recommended for ages 13+.
 
 ## Features
+- **👑 The Palace of a Billion Stars (v11.4)**
+  - **Zeus gets 1,000,000,000 stars**, once, on top of the ones he has. They are saved like all the others, and every kill still adds more
+  - **From a million stars on, a gigantic palace stands behind his castle**: 230 by 160 metres, with towers and a spire more than 300 metres above the clouds. Walk to it from the terrace behind the castle, or press **M** → *Rooms of Zeus' Palace* and pick a room
+  - Inside: the Hall of a Billion Stars, a vault with a mountain of stars, two galleries and twenty rooms: banquet hall, library, treasury, music hall, cinema, ballroom, trophy museum, armory, arcade, observatory, royal bedroom, baths, indoor jungle, aquarium, kitchen, Pegasus stable, chariot garage, training arena, bowling alley and a cloud playroom. **E** (USE on a phone) does something in every room. A cloud at the end of the hall takes you up to the garden on the roof
+  - Zeus' guests on Olympus see the palace and can walk around in it. The castle in front of it, its throne and the way down to the Underworld are unchanged
+  - To keep it fast, a room is only drawn when you are near it, and deep inside the palace the plants of Olympus aren't drawn
 - **💀 The path to the Underworld (v11.3)**
   - Beside the throne in **Zeus' castle** a flight of stairs goes down to a gate of violet light. Walk through it and you are in the Underworld: a dark cave with a winding path of skull lanterns over the river Styx, the Fields of Asphodel half-way, lost souls, Charon in his boat, and **Hades' castle** at the end
   - Hades' castle moved: it isn't on Olympus any more. Everything in it is the same
