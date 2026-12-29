@@ -17,6 +17,10 @@ On that site, pressing START first asks how long you want to play (5–30 minute
   - **Zeus one-hits everybody**: every god, Hades and his own allies too, through shields and in helicopters and jets, in both games. Only allies riding on his cloud with him are safe
   - **Stars of Zeus**: everything Zeus kills gives him a star, saved with his account. Each star adds a piece to his castle: first a terrace behind it, then towers that grow and get golden roofs (up to 182 pieces), and a star in the sky over it. He also earns things to wear: a chest star (1), golden shoulder plates (3), the Crown of Stars (6), a night-sky cape (10), circling stars (15), golden wings (25), a golden eagle (40), a halo of sunbeams (60) and a storm around him (100). Other players see them too
   - **Demi-gods**: beat WINSTON, the 60-metre boss at 10★, and you are a demi-god for good: 500,000 health, a lightning bolt every 3 seconds (**T**, or BOLT on a phone), no damage from falls, a golden cape and a halo. It works in Jailbreak City, not in Sky Drop or in the cage
+- **👁 Shorter view, smoother game (v10.7)**
+  - On the ground you see about 240 m. Whatever is further away isn't drawn at all, so the game has far less to do. There is no fog: far streets and towers simply fade into the real sky
+  - The higher you fly, the further you see. Jets and Mount Olympus keep their long view, and quest markers still show from anywhere
+  - To change the distance, edit `VIEW.ground` in `index.html`
 - **🐦‍⬛ Hades' wand: ravens and a giant laser (v10.6)**
   - With the wand in hand (the fists slot), next to the skeleton soldiers on click. On a phone the COVER and RELOAD buttons become BIRDS and LASER
   - **Q** calls six giant ravens with glowing eyes (12 at most, they stay 45 seconds). They circle over Hades and swoop on people in the street, police, enemy players and bosses. Their kills don't raise the wanted level
