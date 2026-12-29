@@ -11,6 +11,9 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 **Content:** violence — guns, fighting, blood, robbing banks, stealing cars and fighting the police — and online play in a shared world with other real players (there is no chat). Recommended for ages 13+.
 
 ## Features
+- **🚗 Cars that turn (v11.1)**
+  - Hold the wheel over and the car makes a street corner at any speed: going too fast, it slows itself to what the corner allows instead of sliding wide into the buildings. In the rain it slows more
+  - A quick tap still changes lane without losing speed, and **Space** (BRAKE on a phone) still drifts
 - **⭐ Two games, the stars of Zeus and demi-gods (v11.0)**
   - **Open City and Jailbreak are one game now: Jailbreak City.** You start free downtown. Get arrested and you wake up in Eastgate Prison, with a fine and without the gun you were holding; then break out. Wasted = the hospital downtown. *Start a jailbreak* in the **M** menu takes you to prison whenever you like. The lobby has two games: Jailbreak City and Sky Drop
   - **Hades' cage can't hold Zeus**
@@ -83,7 +86,7 @@ On that site, pressing START first asks how long you want to play (5–30 minute
   - **Real materials**: photographed building fronts, asphalt, concrete, grass, bark and leaves; shop windows with goods inside; worn road paint, cracks, repairs and manhole covers; puddles that reflect the city after rain
   - **Real light**: the sky lights the streets and shows up in glass, puddles and car paint; soft shadows where things touch the ground; lit offices, street lights and headlight beams at night
   - **New cars**: every model has a rounded body, wheel arches, door and hood seams, real headlights, alloy wheels and glossy paint
-  - **Real driving**: tyres only grip so hard, so brake before a corner; cars take time to speed up and stop, coast when you let go and lean on their springs
+  - **Real driving**: tyres only grip so hard, and since v11.1 the car slows by itself for a corner; cars take time to speed up and stop, coast when you let go and lean on their springs
   - **Real traffic and people**: drivers brake smoothly, take corners in a curve, pull away at their own pace and honk when they're stuck; people keep their own line on the sidewalk and step aside for each other
   - **Sound of the city**: distant traffic, wind, tyres, passing cars, footsteps, birds by day and crickets at night
   - **Graphics setting** (M menu): Auto, High, Medium or Low. Auto turns itself down if the game runs slowly; phones start on Low
