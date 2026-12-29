@@ -115,7 +115,7 @@ body.mobile #feed{top:60px;font-size:11px}
 
 <div id="menu" class="overlay">
   <h1>CITY CHAOS</h1>
-  <div class="sub">ONE CITY, TWO GAMES · <span style="color:#ffd23f">v11.1</span></div>
+  <div class="sub">ONE CITY, TWO GAMES · <span style="color:#ffd23f">v11.2</span></div>
   <div style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font:11px Arial;color:#ffffff88">Face scan: Lee Perry-Smith (Infinite Realities), CC BY 3.0 · Characters: three.js examples (Mixamo, Ready Player Me)</div>
   <div id="askdev" style="margin:4px 0 6px;font:bold 15px Arial;letter-spacing:2px;color:#ffffffcc;display:none">ARE YOU ON A COMPUTER OR A PHONE / iPAD?</div>
   <div style="margin:4px 0 18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="start">START GAME</button><button id="startMobile" style="display:none">📱 MOBILE</button></div>
@@ -2708,13 +2708,14 @@ const OLY={on:false,busy:false,x:0,z:-6000,g:null,gate:null,fight:null,armed:tru
 // Hades' cage (needycinema): in = you are locked in it right now, so every power is off. The rest is further down
 const CAGE={in:false,until:0,x:0,y:0,z:0,by:'',held:null,ids:[],html:'',drawT:0,meshes:{}}, CAGE_MS=60000;
 const GODS={mine:null,host:null,ref:null,busy:false,t:0,n:0,cast:null,cd:0,aegis:0,calm:0,dash:0,dir:[0,1],hit:null,dmg:[],dmgT:0}, GOD_HP=1000000, DEMI_HP=500000, DEMI_CD=3;
+const ARMY={on:false,blow:false,list:[],next:0,made:0,stars:0};      // Cronus and his Titans, called by Zeus: see THE ARMY OF CRONUS
 const MODE_CODE={gta:'g',br:'b'};
 const JAIL={state:'none',x:760,z:0,card:false,alarm:0,mash:0,sus:0,spot:null,gun:null,busy:false,car:null,lit:false};
 const jailed=()=>JAIL.state==='in';
 // 1–6★ fill up as usual; from 7★ you only go up a level by beating that level's boss
 const WANTED={maxStars:7};
 const heatCap=()=>WANTED.maxStars*100-1;
-function addHeat(n,quiet){ if(n>0&&(UFO.on||OLY.on||GODS.calm>0)) return;   // the police have bigger problems during an invasion
+function addHeat(n,quiet){ if(n>0&&(UFO.on||OLY.on||GODS.calm>0||ARMY.blow)) return;   // the police have bigger problems during an invasion
   heat=clamp(heat+n,0,heatCap());if(n>0){lastCrime=gameTime; if(!quiet&&typeof crimeSeen==='function') crimeSeen(focusPos());}}
 const GRAVITY=9.81;
 // landing hard hurts: about a 3 m drop is safe, ~8 m breaks bones, ~20 m+ is usually fatal
@@ -2982,6 +2983,7 @@ function applyHit(hit,dmg,d){
     }else if(!v.police&&v.mode==='lane'&&rand()<.3){v.mode='free';v.stall=rr(3,6);}
   }
   else if(hit.type==='heli'){ damageHeli(dmg,true); hitMarker(); }
+  else if(hit.type==='titan'){ sparks(p.x,p.y,p.z,5); if(!(gameTime-ARMY.tip<5)){ ARMY.tip=gameTime; toast('⏳ Titans can\'t be hurt. Run!','#ffd23f'); } }
   else if(hit.type){ for(let i=0;i<3;i++) emit(p.x,p.y,p.z,rr(-1.5,1.5),rr(.5,2.5),rr(-1.5,1.5),0xbdb6a8,.12,.5,1,8,.8); sparks(p.x,p.y,p.z,2); if(hit.type==='wall'||hit.type==='ground') bulletHole(p,hit.type,d); }
 }
 const _cd=new THREE.Vector3(), _mz=new THREE.Vector3();
@@ -3090,6 +3092,7 @@ addEventListener('keydown',e=>{
     case 'KeyE': if(onFoot) contextKey(); break;            // in a car E is the horn (held)
     case 'KeyT': if(hadesAccount()){ openCageMenu(); break; } zeusThunderbolt(); if(!godPower()) demiBolt(); break;
     case 'KeyL': askAlly(allyNear()); break;
+    case 'KeyK': armyCall(); break;
     case 'KeyB': keyB(); break;
     case 'KeyR': if(wandReady()) break; if(WEAPONS[inv.cur].melee) punch(); else startReload(); break;
     case 'KeyO': punch(); break;
@@ -3237,7 +3240,7 @@ function imenuItems(){
     ...(SAVE.cars.length?[]:[{t:'No cars yet — buy one at a dealership',f:()=>{}}]),{t:'← Back',f:()=>{ imenuMode='main'; imenuIdx=0; drawIMenu(); }}];
   return [
   ...(canGift()?[{t:'👑 Gift money to a player',f:()=>{ imenuMode='gift'; GIFT.to=null; imenuIdx=0; drawIMenu(); }}]:[]),
-  ...olyMenu(),
+  ...olyMenu(), ...armyMenu(),
   {t:`🎉 Races · aliens · tacos · trophies (${trophyCount()}/${TROPHIES.length})`,f:()=>openFun('fun')},
   ...(isZeus()?[]:[{t:jailed()?'⛓ You are in Eastgate Prison — break out!':'⛓ Start a jailbreak (go to Eastgate Prison)',f:goToPrison}]),
   {t:'✈️ Jet panel (summon a jet)',f:()=>{ imenuMode='jets'; imenuIdx=0; drawIMenu(); }},
@@ -5240,6 +5243,8 @@ function drawMinimap(){
   mctx.fillStyle='#d6d0c0'; for(const r of buildingRects) mctx.fillRect(r[0],r[1],r[2],r[3]);
   if(inBR()){ brMap(); mapArrow(S); return; }
   if(OLY.on){ olyMap(S); return; }
+  if(!interior) for(const t of ARMY.list){ dot(t.p.x,t.p.z,t.k?6:9,'#000'); dot(t.p.x,t.p.z,t.k?4.5:7,'#ffb020'); }                       // your Titans: gold. Somebody else's: red
+  for(const id in ONLINE.players){ const L=ONLINE.players[id].tn; if(L) for(const s in L){ const t=L[s]; dot(t.p.x,t.p.z,t.k?6:9,'#000'); dot(t.p.x,t.p.z,t.k?4.5:7,'#ff3a20'); } }
   for(const pk of pickups) if(pk.active) dot(pk.mesh.position.x,pk.mesh.position.z,4,'#38e070');
   const flash=Math.floor(gameTime*6)%2;
   for(const v of vehicles){
@@ -5862,7 +5867,7 @@ const FB_CONFIG={apiKey:"AIzaSyB_weyWkqTWLr_1gmcf0iJMDw-96lGG1gs",authDomain:"ci
   databaseURL:"https://citychaos-online-default-rtdb.firebaseio.com",projectId:"citychaos-online",
   storageBucket:"citychaos-online.firebasestorage.app",messagingSenderId:"887910736977",appId:"1:887910736977:web:1bf9d365cec456dcbf8470"};
 const FB_VER='11.10.0';
-const ONLINE={fb:null,user:null,name:null,uid:null,players:{},allies:{},reqs:[],sendT:0,saveT:20,lastSave:'',ready:false,status:'offline',killer:null};
+const ONLINE={fb:null,user:null,name:null,uid:null,players:{},allies:{},reqs:[],sendT:0,saveT:20,lastSave:'',loaded:'',ready:false,status:'offline',killer:null};
 const HELI_PRICE=20000;
 const SAVE={cars:[],heli:false,stats:{heists:0,kills:0,deaths:0},fun:null};
 // races, stunts, tacos, aliens and trophies (numbers only; tacos, ramps, wins, got and oly are bit masks)
@@ -5959,11 +5964,11 @@ $('#accOut').onclick=async()=>{ godsLeave(); await saveNow(); worldLeave(); try{
 try{ if(localStorage.getItem('cc_acc')) fbLoad().catch(()=>{}); }catch(e){}
 
 async function onAuth(u){
-  if(!u){ const had=ONLINE.user&&!ONLINE.guest; ONLINE.user=null; ONLINE.uid=null; ONLINE.name=null; ONLINE.ready=false;
+  if(!u){ const had=ONLINE.user&&!ONLINE.guest; ONLINE.user=null; ONLINE.uid=null; ONLINE.name=null; ONLINE.ready=false; ONLINE.loaded='';
     accBox.querySelector('.acc-in').style.display=''; accBox.querySelector('.acc-out').style.display='none';
     try{ localStorage.removeItem('cc_acc'); }catch(e){} badge.style.display='none';
     if(had){ resetProgress(); applySave(localSave()); } return; }      // the next player on this computer starts with their own things
-  ONLINE.user=u; ONLINE.uid=u.uid; ONLINE.guest=!!u.isAnonymous;
+  ONLINE.user=u; ONLINE.uid=u.uid; ONLINE.guest=!!u.isAnonymous; ONLINE.loaded=''; ONLINE.ready=false;
   if(ONLINE.guest){ // playing online without an account
     let gname=''; try{ gname=localStorage.getItem('cc_guestname')||localStorage.getItem('cc_guest')||''; }catch(e){}
     if(!/^Guest-\d{4}$/.test(gname)) gname='Guest-'+(1000+Math.floor(Math.random()*9000));      // (the website keeps an id of its own in cc_guest, too long to be a name)
@@ -5981,7 +5986,7 @@ async function onAuth(u){
   try{ localStorage.setItem('cc_acc','1'); }catch(e){}
   accBox.querySelector('.acc-in').style.display='none'; accBox.querySelector('.acc-out').style.display='';
   $('#accWho').innerHTML=`Logged in as <b style="color:#ffd23f">${escapeHTML(name)}</b><br><span style="font-size:11px;color:#bbb">Loading your save…</span>`;
-  await loadSave();
+  if(!await loadSave()) return;             // logged out while it was loading
   $('#accWho').innerHTML=`Logged in as <b style="color:#ffd23f">${escapeHTML(name)}</b><br><span style="font-size:11px;color:#bbb">Cash $${cash.toLocaleString()} · progress saves to the cloud<br>Press COMPUTER or MOBILE to go to the lobby</span>`;
   ONLINE.ready=true; watchGifts();
   if(started) worldJoin();
@@ -6086,20 +6091,43 @@ function applySave(s){
   SAVE.fun=loadFun(s.fun); player.maxHealth=baseHealth(); player.health=player.maxHealth;
 }
 function resetProgress(){ if(PH.spawned) despawnMyHeli(); applySave({}); SAVE.gifted=0; ONLINE.giftOff?.(); ONLINE.giftOff=null; }
+// Nothing is written for an account until its save has arrived (ONLINE.loaded): a half-loaded page must never save its empty self over the real thing.
+const saveOpen=()=>!ONLINE.uid||ONLINE.guest||ONLINE.loaded===ONLINE.uid;
 async function loadSave(){
-  try{
-    if(ONLINE.uid){ const s=await ONLINE.fb.D.get(R('saves/'+ONLINE.uid)); if(s.exists()) applySave(s.val()); else applySave(localSave()); }
-    else applySave(localSave());
-  }catch(e){ console.warn('load save failed',e); }
-  ONLINE.lastSave=JSON.stringify(getSave());
+  const uid=ONLINE.uid; if(!uid||ONLINE.guest){ applySave(localSave()); ONLINE.lastSave=JSON.stringify(getSave()); return true; }
+  const mine=localSave('cc_save_'+uid), kept=mine?loadFun(mine.fun).zs:0; SAVE.fun.zs=kept;      // the copy in this browser: it has the last seconds before a tab was closed
+  for(let n=0;;n++){
+    try{
+      const {D}=ONLINE.fb, [s,pr]=await Promise.all([D.get(R('saves/'+uid)),D.get(R('profiles/'+uid))]); if(ONLINE.uid!==uid) return false;
+      const early=Math.max(0,SAVE.fun.zs-kept);                                                     // earned while it was loading
+      const l=s.exists()?null:localSave(); if(s.exists()) applySave(s.val()); else if(l) applySave({...l,gifted:0});      // gifts belong to the account that got them
+      STARS.known=Math.max(SAVE.fun.zs,kept,Number(pr.exists()&&pr.val().zs)||0); SAVE.fun.zs=STARS.known+early;
+      ONLINE.loaded=uid; ONLINE.lastSave=s.exists()&&loadFun(s.val().fun).zs===SAVE.fun.zs?JSON.stringify(getSave()):''; if(SAVE.fun.zs) saveStars(); return true;
+    }catch(e){ console.warn('load save failed, trying again',e); if(ONLINE.uid!==uid) return false;
+      $('#accWho').textContent='Can\'t reach your save. Trying again…'; if(started) toast('⚠ Can\'t reach your save yet. Trying again…','#ffd23f'); await new Promise(r=>setTimeout(r,Math.min(15000,1500*(n+1)))); if(ONLINE.uid!==uid) return false; }
+  }
 }
-function localSave(){ try{ return JSON.parse(localStorage.getItem('cc_save')||'null'); }catch(e){ return null; } }
+// Zeus' stars are kept in a second place too (profiles/<uid>/zs), a second or two after he earns them. That number only ever goes up, so an old
+// tab, a second computer or a refused save can't take stars away; two computers at once add up.
+const STARS={known:0,busy:false,timer:0};
+function saveStars(){
+  if(STARS.timer||STARS.busy||!zeusAccount()||ONLINE.loaded!==ONLINE.uid) return;
+  STARS.timer=setTimeout(async()=>{ STARS.timer=0; const uid=ONLINE.uid; if(!zeusAccount()||ONLINE.loaded!==uid) return; STARS.busy=true;
+    keepLocal(); const add=Math.max(0,SAVE.fun.zs-STARS.known), known=STARS.known, had=SAVE.fun.zs; let ok=false;
+    try{ const r=await ONLINE.fb.D.runTransaction(R('profiles/'+uid+'/zs'),c=>Math.max(Number(c)||0,known)+add); if(ONLINE.uid!==uid) return;
+      STARS.known=Math.max(known,Number(r.snapshot.val())||0); SAVE.fun.zs+=STARS.known-had; ok=true; }
+    catch(e){ console.warn('stars not saved yet',e); }
+    finally{ STARS.busy=false; if(ONLINE.uid===uid&&SAVE.fun.zs>STARS.known){ if(ok) saveStars(); else setTimeout(saveStars,8000); } } },1200); }
+const saveKey=()=>ONLINE.uid&&!ONLINE.guest?'cc_save_'+ONLINE.uid:'cc_save';
+function keepLocal(j=JSON.stringify(getSave())){ if(saveOpen()) try{ localStorage.setItem(saveKey(),j); }catch(e){} return j; }
+function localSave(k='cc_save'){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } }
 async function saveNow(){
-  const s=getSave(), j=JSON.stringify(s);
-  try{ localStorage.setItem(ONLINE.uid&&!ONLINE.guest?'cc_save_'+ONLINE.uid:'cc_save',j); }catch(e){}
+  if(!saveOpen()) return;                    // the account's save isn't here yet
+  const s=getSave(), j=JSON.stringify(s); let done=j; keepLocal(j); saveStars();
   if(ONLINE.uid&&!ONLINE.guest&&ONLINE.fb){
     try{ await ONLINE.fb.D.set(R('saves/'+ONLINE.uid),{...s,t:ONLINE.fb.D.serverTimestamp()}); ONLINE.saveFails=0; postLeaderboard(s); }
     catch(e){ // the server's anti-cheat refused this save
+      done='';                               // so the next autosave tries again
       ONLINE.saveFails=(ONLINE.saveFails||0)+1; console.warn('cloud save refused',e);
       try{ const cur=await ONLINE.fb.D.get(R('saves/'+ONLINE.uid));
         if(cur.exists()){
@@ -6113,11 +6141,14 @@ async function saveNow(){
       }catch(e2){}
     }
   }
-  ONLINE.lastSave=j;
+  ONLINE.lastSave=done;
 }
 if(!localStorage.getItem('cc_acc')) applySave(localSave());
-addEventListener('beforeunload',()=>{ try{ const j=JSON.stringify(getSave()); localStorage.setItem(ONLINE.uid&&!ONLINE.guest?'cc_save_'+ONLINE.uid:'cc_save',j);
-  if(ONLINE.uid&&!ONLINE.guest&&ONLINE.fb) ONLINE.fb.D.set(R('saves/'+ONLINE.uid),{...JSON.parse(j),t:ONLINE.fb.D.serverTimestamp()}).catch(()=>{}); }catch(e){} });
+// leaving: keep a copy here at once and send one to the server. Phones only tell the page that it is hidden, never that it is closed
+function saveLeaving(){ if(!saveOpen()) return; try{ const s=getSave(), j=keepLocal(JSON.stringify(s));
+  if(ONLINE.uid&&!ONLINE.guest&&ONLINE.fb&&j!==ONLINE.lastSave) ONLINE.fb.D.set(R('saves/'+ONLINE.uid),{...s,t:ONLINE.fb.D.serverTimestamp()}).catch(()=>{}); }catch(e){} }
+addEventListener('beforeunload',saveLeaving); addEventListener('pagehide',saveLeaving);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) saveLeaving(); });
 function updateSaving(dt){
   ONLINE.saveT-=dt; if(ONLINE.saveT>0) return; ONLINE.saveT=15;
   if(JSON.stringify(getSave())!==ONLINE.lastSave) saveNow();
@@ -6158,7 +6189,7 @@ function worldUpd(uid,d){
 function worldDrop(uid){
   const P=ONLINE.players[uid]; if(!P) return;
   if(inBR()) brGone(P);
-  if(P.lb) scene.remove(P.lb.g); wandGone(P);
+  if(P.lb) scene.remove(P.lb.g); wandGone(P); armyGone(P);
   if(P.h){ scene.remove(P.h.group); const i=realHumans.indexOf(P.h); if(i>=0) realHumans.splice(i,1); }
   if(P.car) scene.remove(P.car.group); if(P.heli) scene.remove(P.heli.g); if(P.jet) scene.remove(P.jet.g);
   delete ONLINE.players[uid];
@@ -6185,7 +6216,7 @@ function worldSend(dt){
   if(JET.spawned&&(JET.inside||JET.ghost)) d.jet={x:+JET.pos.x.toFixed(1),y:+JET.pos.y.toFixed(1),z:+JET.pos.z.toFixed(1),ry:+JET.yaw.toFixed(3),p:+JET.pitch.toFixed(3),r:+JET.roll.toFixed(3),s:Math.round(JET.speed),k:JET.type||'raptor'};
   if(jailed()) d.pr=1; if(isZeus()) d.zeus=1; if(isZeus()) d.zs=SAVE.fun.zs; if(isDemi()&&!jailed()) d.dm=1; if(isAres()) d.ares=1; if(isHades()) d.hades=1; if(isHero()) d.hero=1;
   if(HERO.firing) d.lz=[+HERO.end.x.toFixed(1),+HERO.end.y.toFixed(1),+HERO.end.z.toFixed(1)];
-  wandSend(d);
+  wandSend(d); armySend(d);
   if(RIDE.on){ d.ride=RIDE.host; if(RIDE.cloud) d.rs=RIDE.seat; }
   if(GODS.mine){ d.gd=GODS.mine; d.gt=GODS.t; if(GODS.aegis>0) d.ae=1; } if(GODS.cast) d.gp=GODS.cast;
   if(OLY.on&&olyZeus()){ d.oz=SAVE.fun.oly|0; if(SAVE.fun.wed) d.oq=1; if(OLY.wed) d.ow=OLY.wed.t0; if(OLY.fight) d.of=olyShare(); }
@@ -6212,6 +6243,7 @@ function updatePlayers(dt){
     godWatch(P,d);
     if(d.hero||d.lz||P.lb) remoteHeroLaser(P,d);
     if(d.wl||d.bd||P.wl||P.bd) wandRemote(P,d,here,dt);
+    if(d.tn||P.tn) armyRemote(P,d,here,dt);
     if(P.h&&!onBike&&P.riding){ P.riding=false; P.h.frozen=false; P.h.group.rotation.set(0,P.ry,0); }
     if(P.h&&onBike) P.h.group.visible=true;                 // the rider is placed on the seat below, once the bike has moved
     else if(P.h){ P.h.group.visible=!!(onFoot||(here&&d.ride));
@@ -6495,6 +6527,7 @@ function raycastPlayers(o,d,best){
     if(P.car){ const q=P.car.group.position; _v1.subVectors(q,o); const t=_v1.dot(d); if(t>0&&t<best.t&&_v1.lengthSq()-t*t<4) Object.assign(best,{t,type:'player',uid:id}); }
     if(P.jet){ const q=P.jet.g.position; _v1.subVectors(q,o); const t=_v1.dot(d); if(t>0&&t<best.t&&_v1.lengthSq()-t*t<16) Object.assign(best,{t,type:'rjet',uid:id}); }
     if(P.heli){ const q=P.heli.g.position; _v1.subVectors(q,o); const t=_v1.dot(d); if(t>0&&t<best.t&&_v1.lengthSq()-t*t<7) Object.assign(best,{t,type:'rheli',uid:id}); }
+    titanRay(P,o,d,best);
   }
 }
 function explodePlayers(x,y,z,radius,dmg){
@@ -9872,7 +9905,7 @@ function enterMode(mode){
   document.body.classList.toggle('br',mode==='br');
   $('#pause h1').textContent=mode==='br'?'MENU':'PAUSED';
   player.maxHealth=baseHealth(); player.health=player.maxHealth; player.stun=0;
-  if(mode==='gta'){ GUARDS.forEach(guardReset); JAIL.state='free'; citySpawn(); toast('🏙 Welcome to Jailbreak City! Do whatever you like, but if the police arrest you, you go to prison','#7ef0a0'); }
+  if(mode==='gta'){ GUARDS.forEach(guardReset); JAIL.state='free'; citySpawn(); toast('🏙 Welcome to Jailbreak City! Do whatever you like, but if the police arrest you, you go to prison','#7ef0a0'); if(isZeus()) setTimeout(()=>{ if(armyMine()&&!ARMY.on) toast(`⏳ ${MOB.on?'MENU → Call my servant Cronus':'Press K to call your servant Cronus'}`,'#ffe066'); },5000); }
   else brEnter();
 }
 function toLobby(){ // stop whatever is going on, save, and show the lobby again
@@ -9895,7 +9928,7 @@ function toLobby(){ // stop whatever is going on, save, and show the lobby again
   for(const v of [...copCars,...swatVans]) hideVehicle(v); for(const u of units) hideUnit(u); hideHeli(); heli.respawnT=0;
   if(was==='gta'){ const locked=jailed(); JAIL.state='none'; JAIL.alarm=0; JAIL.busy=false; prisonClothes(player.model,false); if(JAIL.car) hideVehicle(JAIL.car); if(locked) gunsBack(); }
   if(was==='br') brLeave();
-  for(const id in CAGE.meshes) cageDraw(id,null); CAGE.uid=''; dismissBirds(); keys.KeyR=false; updateWandLaser(.01);
+  for(const id in CAGE.meshes) cageDraw(id,null); CAGE.uid=''; dismissBirds(); armyGo(); keys.KeyR=false; updateWandLaser(.01);
   GAME.mode='lobby'; document.body.classList.remove('br'); if(RADIO.el) RADIO.el.style.display='none';
   player.obj.visible=true; player.model.body.rotation.set(0,0,0); player.model.body.position.set(0,0,0); player.stun=0; player.health=player.maxHealth; citySpawn();
   for(const el of [ui.hud,ui.pause,ui.shop,$('#wheel'),$('#imenu')]) el.style.display='none'; ui.big.style.opacity=0; hideLeaderboard();
@@ -11518,7 +11551,7 @@ const ZGEAR=[ // [stars needed, what it is, which piece]
   [1,'a star of gold on your chest','pendant'],[3,'golden shoulder plates','pauldrons'],[6,'the Crown of Stars','crown'],[10,'a cape of the night sky','cape'],[15,'stars that circle around you','orbit'],
   [25,'golden wings','wings'],[40,'a golden eagle on your shoulder','eagle'],[60,'a great halo of sunbeams','halo'],[100,'a storm that crackles around you','storm']];
 function zeusStar(n=1){
-  if(!(n>0)||!isZeus()) return; const was=SAVE.fun.zs; SAVE.fun.zs+=n; if(!ZSTAR.n) ZSTAR.t=.6; ZSTAR.n+=n; ONLINE.sendT=Math.min(ONLINE.sendT,.05);
+  if(!(n>0)||!isZeus()) return; const was=SAVE.fun.zs; SAVE.fun.zs+=n; if(!ZSTAR.n) ZSTAR.t=.6; ZSTAR.n+=n; saveStars(); ONLINE.sendT=Math.min(ONLINE.sendT,.05);
   for(const [need,what] of ZGEAR) if(was<need&&SAVE.fun.zs>=need) ZSTAR.gear=what;
   const p=PH.inside?PH.pos:player.obj.position; for(let i=0;i<8;i++) emit(p.x+rr(-.6,.6),p.y+rr(1,2),p.z+rr(-.6,.6),rr(-1,1),rr(2,5),rr(-1,1),0xffd84a,rr(.1,.22),1,.6,0,1); }
 function updateStars(dt){ // several kills at once give one message
@@ -11620,6 +11653,97 @@ function demiBolt(){ // T
 
 
 // =====================================================================
+// THE ARMY OF CRONUS (v11.2): Cronus serves Zeus in Jailbreak City. K (or the M menu) calls him and sends him away again. He raises Titans
+// out of the ground; nothing can hurt them and every blow kills. They hunt people in the street, police on foot and normal players, and
+// every kill is a star for Zeus. They leave alone: Zeus' allies, gods, demi-gods, whoever is in the cage or indoors, flying or riding with
+// somebody, and anyone in the first seconds after they arrive or come back from the hospital. The Cronus of the third trial is unchanged.
+// =====================================================================
+const TITAN_MAX=LOW?4:6, TITAN_GRACE=12, TITAN_RANGE=180, _tV=new THREE.Vector3(), _tW=new THREE.Vector3(), _tD=new THREE.Vector3();
+const TITAN_KINDS=[null,{rock:0x4a2a22,glow:0xff6a1a,rr:.9},{rock:0x5f7f96,glow:0x7fe0ff,rr:.45},{rock:0x59603f,glow:0xffd050,rr:.95}];      // 0 is Cronus · fire, ice and earth
+const TITAN_POOL=[[],[],[],[]];
+function titanBody(k){ // each one is built once and used again
+  const old=TITAN_POOL[k].pop(); if(old){ old.g.visible=true; scene.add(old.g); return old; } let B;
+  if(!k){ B=olyCronusBody(4.6); const t=nameTag('CRONUS'); t.position.y=11.6; t.scale.set(4.6,1.15,1); B.g.add(t); }
+  else{ const K=TITAN_KINDS[k], S=3, m=K.m||(K.m={rock:heroMat(K.rock,K.rr,.08),glow:heroMat(0x201008,.5,.1,K.glow,1.7),iron:heroMat(0x33302f,.42,.8),hide:heroMat(0x4d3524,.95,0)}), R=olyRand(100+k*7);
+    B=makeHeroBody({scale:S,suit:m.rock,skin:m.rock,accent:m.iron,handMat:m.rock,eyes:K.glow,belt:true}); for(const A of [B.lA,B.rA]) A.p.scale.set(1.4,1.06,1.4); for(const L of [B.lL,B.rL]) L.p.scale.set(1.2,1,1.2);
+    const rock=[], glow=[], iron=[], at=(L,geo,x,y,z,s=1,rx=0,ry=0,rz=0)=>{ const g=zPiece(geo,x*S,y*S,z*S,s*S,s*S,s*S,rx,ry,rz); L.push(g.index?g.toNonIndexed():g); };
+    for(const x of [-1,1]){ at(rock,new THREE.DodecahedronGeometry(.21),x*.47,1.68,0,1,0,x); for(let i=0;i<3;i++) at(iron,new THREE.ConeGeometry(.05,.26,6),x*(.4+i*.1),1.88-i*.05,-.02,1,0,0,-x*(.2+i*.25)); at(iron,new THREE.ConeGeometry(.045,.36,7),x*.16,2.1,0,1,0,0,-x*.55); }      // boulders for shoulders, spikes, a pair of horns
+    for(let i=0;i<11;i++) at(glow,new THREE.BoxGeometry(.022,.12+R()*.2,.03),(R()-.5)*.66,1.05+R()*.58,.285+R()*.03,1,0,0,(R()-.5)*2);
+    at(iron,new THREE.CylinderGeometry(.19,.2,.12,14,1,true),0,1.96,0); B.body.add(zMerged(rock,m.rock),zMerged(glow,m.glow),zMerged(iron,m.iron));
+    const skirt=new THREE.Mesh(foldedCloth(.42,.6,.55,0,Math.PI*2,9,.05,40),m.hide); skirt.scale.setScalar(S); skirt.position.y=.78*S; skirt.castShadow=true; B.body.add(skirt);
+    const haft=[], head=[]; at(haft,new THREE.CylinderGeometry(.03,.035,1.25,7),0,-.4,.45,1,Math.PI/2); at(head,new THREE.DodecahedronGeometry(.2),0,-.4,1.1); B.rA.j.add(zMerged(haft,m.hide),zMerged(head,m.rock)); }                          // a stone war-hammer
+  scene.add(B.g); return B; }
+function titanFree(k,B){ scene.remove(B.g); if(TITAN_POOL[k].length<TITAN_MAX) TITAN_POOL[k].push(B); }
+const titanHigh=k=>k?6.6:10;
+function titanDust(x,y,z,k,n){ for(let i=0;i<n;i++) emit(x+rr(-2,2),y+.2,z+rr(-2,2),rr(-2,2),rr(2,6),rr(-2,2),i%3?0x6a5a48:k?TITAN_KINDS[k].glow:0xffb040,rr(.5,1.2),1.3,1.6,2,.75); }
+function titanPose(t,moving,dt){ // t: {B,ph,atk 0..1 or 0}
+  const B=t.B; if(moving){ t.ph+=dt*moving*(t.k?.62:.42); poseWalk(B,t.ph,.55); const st=Math.floor(t.ph/Math.PI); if(st!==t.step){ t.step=st; const f=nearCam(B.g.position); if(f>.55){ shake=Math.max(shake,.16*f); sfxNoise(.16*f,.3,70); } } } else poseWalk(B,0,0);
+  if(t.atk>0){ const k=1-t.atk, a=k<.5?-3*(k/.5):-3+3.3*Math.min(1,(k-.5)/.2); B.rA.p.rotation.x=a; B.rA.j.rotation.x=-.15; B.body.rotation.x=k<.5?-.12*k:.22*Math.max(0,1-(k-.5)*2); } }
+// ---------- your own army ----------
+const armyMine=()=>olyZeus()&&started;
+function armyCall(){
+  if(!armyMine()){ return; } if(ARMY.on){ armyGo(); toast('⏳ Cronus and his Titans sink back into the earth','#ffd23f'); return; }
+  if(OLY.on||OLY.busy){ toast('☁️ Call Cronus down in the city','#ffd23f'); return; } if(interior||cutscene){ toast('Go outside first','#ffd23f'); return; }
+  ARMY.on=true; ARMY.next=2.2; ARMY.stars=SAVE.fun.zs; titanRise(0); bigText('CRONUS','#ffd23f'); setTimeout(()=>{ if(!cutscene) ui.big.style.opacity=0; },2600);
+  toast(`⏳ Cronus kneels to you. His Titans hunt for your stars · ${MOB.on?'MENU':'K'} = send them away`,'#ffe066'); [98,123,147].forEach((f,i)=>setTimeout(()=>sfxBeep(f,.9,.12,'sawtooth'),i*240)); shake=Math.max(shake,.7); }
+function armyGo(){ ARMY.on=false; for(const t of ARMY.list){ if(t.B.g.visible) titanDust(t.p.x,t.p.y,t.p.z,t.k,12); titanFree(t.k,t.B); } ARMY.list.length=0; ONLINE.sendT=0; }
+function titanSpot(c,r0,r1,r){ // a free place near c
+  for(let i=0;i<14;i++){ const a=Math.random()*6.283, d=rr(r0,r1), x=c.x+Math.sin(a)*d, z=c.z+Math.cos(a)*d; if(!circleVsWorld(x,z,r)&&!pointInBuilding(x,1,z)) return _tW.set(x,groundY(x,z),z); }
+  return null; }
+function titanRise(k){
+  const c=focusPos(), q=titanSpot(c,k?9:7,k?20:11,k?1.6:2.4)||_tW.set(c.x,groundY(c.x,c.z),c.z), B=titanBody(k), p=B.g.position;
+  p.copy(q); p.y-=titanHigh(k); const t={B,k,p,gy:q.y,yaw:Math.atan2(c.x-q.x,c.z-q.z),up:0,down:0,ph:Math.random()*6,step:0,atk:0,hit:false,tgt:null,think:0,lost:0,stuck:0,best:1e9,slot:0};
+  for(let s=0;ARMY.list.some(o=>o.slot===s);s++) t.slot=s+1; B.g.rotation.set(0,t.yaw,0); ARMY.list.push(t); titanDust(q.x,q.y,q.z,k,k?14:26); sfxNoise(.5*nearCam(q),.9,110); return t; }
+function titanPrey(){ // everybody the army may go for. p: where they are · hit: the blow
+  const L=[], C=focusPos(), near=p=>Math.hypot(p.x-C.x,p.z-C.z)<TITAN_RANGE, add=(o,p,more,hit,r=.5)=>{ if(near(p)) L.push({o,p,more,hit,r}); };
+  for(const p of peds) if(!p.dead&&p.obj.visible&&(p.state==='walk'||p.state==='run'||p.state==='rejoin')&&!(p.act&&p.act.inside)) add(p,p.obj.position,0,(x,z)=>damagePed(p,1e9,x*7,z*7,5,true));
+  for(const u of units) if(!u.guard&&(u.state==='active'||u.state==='return')) add(u,u.obj.position,-12,(x,z)=>damageUnit(u,1e9,x*7,z*7,5,true));
+  for(const b of BOSSES) if(b.alive&&(b.kind==='tank'||b.kind==='granite')) add(b,b.pos,-10,()=>b.hurt(1e9,true),3);
+  if(ONLINE.joined) for(const id in ONLINE.players){ const P=ONLINE.players[id]; if(titanMay(id,P)) add(P,P.d.car&&P.car?P.car.group.position:P.pos,-45,()=>{ P.titanT=gameTime+3; sendInbox(id,{type:'hit',dmg:250,kind:P.d.heli&&P.d.heli.on?'heli':'titan'}); hitMarker(); },P.d.car?2:.6); }
+  return L; }
+function titanMay(id,P){ const d=P.d, out=d.dead||d.w!=='o'; if(out||P.titanIn===undefined) P.titanIn=gameTime+TITAN_GRACE;       // just arrived, back from the hospital or out of a door: a head start
+  return !out&&gameTime>P.titanIn&&!(P.titanT>gameTime)&&!isAlly(id)&&!d.gd&&!d.dm&&!d.hades&&!d.zeus&&!d.cg&&!d.ride&&!d.jet&&!d.pa&&d.y-groundY(d.x,d.z)<5; }
+const titanSees=(t,q)=>{ _tV.set(t.p.x,t.gy+2,t.p.z); _tD.set(q.p.x-t.p.x,0,q.p.z-t.p.z); const d=_tD.length(); return d<4||rayWorld(_tV,_tD.divideScalar(d),d)>=d-1.5; };
+function updateArmy(dt){
+  if(!ARMY.on) return; if(!armyMine()){ armyGo(); return; }
+  const hide=!!(interior||OLY.on||cutscene); for(const t of ARMY.list) t.B.g.visible=!hide; if(hide) return;                          // they wait outside, and in the city while you are on Olympus
+  const C=focusPos(); if((ARMY.next-=dt)<=0&&ARMY.list.length<=TITAN_MAX){ const boss=ARMY.list[0]; ARMY.next=1.5; if(boss&&boss.up>=1&&!(boss.atk>0)){ boss.atk=1; boss.hit=true; titanRise(1+(ARMY.made++%3)); if(ARMY.list.length>TITAN_MAX) toast('⚔️ The army of Titans is complete','#ffe066'); } }
+  const prey=titanPrey();
+  for(const t of ARMY.list){ const p=t.p, high=titanHigh(t.k);
+    if(t.up<1){ t.up=Math.min(1,t.up+dt/1.2); p.y=t.gy-high*(1-t.up*t.up*(3-2*t.up)); titanPose(t,0,dt); t.B.lA.p.rotation.x=t.B.rA.p.rotation.x=-2.6*(1-t.up); if(Math.random()<dt*12) titanDust(p.x,t.gy,p.z,t.k,1); continue; }
+    if(t.down>0){ t.down-=dt; p.y=t.gy-high*(1-Math.max(0,t.down)); if(t.down<=0){ const near=t.k?null:C, q=near?titanSpot(C,8,14,2.4):titanSpot((t.go&&prey.includes(t.go)?t.go:prey[Math.floor(Math.random()*prey.length)]||{p:C}).p,5,11,1.6); if(q){ p.set(q.x,q.y-high,q.z); t.gy=q.y; } t.up=0; t.lost=t.stuck=0; t.best=1e9; t.tgt=t.go=null; titanDust(p.x,t.gy,p.z,t.k,10); } continue; }
+    // whom to go for: the nearest one it can see, not somebody another Titan is after
+    if((t.think-=dt)<=0){ t.think=.35+Math.random()*.1; const was=t.tgt, L=[]; for(const q of prey){ const d=Math.hypot(q.p.x-p.x,q.p.z-p.z); if(d>60||(!t.k&&Math.hypot(q.p.x-C.x,q.p.z-C.z)>45)) continue; L.push([d+q.more+(ARMY.list.some(o=>o!==t&&o.tgt&&o.tgt.o===q.o)?35:0)-(was&&was.o===q.o?10:0),q]); }
+      L.sort((a,b)=>a[0]-b[0]); const b=L.slice(0,6).find(q=>titanSees(t,q[1])); t.tgt=b?b[1]:null; if(!was||!t.tgt||was.o!==t.tgt.o){ t.best=1e9; t.stuck=0; } }
+    else if(t.tgt) t.tgt=prey.find(q=>q.o===t.tgt.o)||null;
+    const T=t.tgt; let gx=C.x, gz=C.z, reach=t.k?16:9, sp=t.k?10:12; if(T){ gx=T.p.x; gz=T.p.z; reach=(t.k?3:4.6)+T.r; }
+    const dx=gx-p.x, dz=gz-p.z, d=Math.hypot(dx,dz), far=Math.hypot(p.x-C.x,p.z-C.z); let moving=0;
+    t.lost=T||!prey.length?0:t.lost+dt; if(!T&&(far>TITAN_RANGE||(t.k&&t.lost>.6)||(!t.k&&far>50))){ t.down=1; continue; }                                                                   // nobody in sight: through the earth to where people are
+    if(t.atk>0){ t.atk-=dt/.75; if(!t.hit&&t.atk<.38){ t.hit=true; if(T&&d<reach+3.5) titanStrike(t,T,dx/(d||1),dz/(d||1)); } if(t.atk<=0) t.atk=0; }
+    else if(d>reach){ const v=T?sp:Math.min(sp,d-reach+2); let x=p.x+dx/d*v*dt, z=p.z+dz/d*v*dt; const h=circleVsWorld(x,z,t.k?1.4:2); if(h){ x+=h.nx*h.pen; z+=h.nz*h.pen; } p.x=x; p.z=z; moving=v;
+      if(T){ if(d<t.best-.4){ t.best=d; t.stuck=0; } else if((t.stuck+=dt)>2.2){ t.go=T; t.down=1; continue; } } }
+    else if(T){ t.atk=1; t.hit=false; sfxBeep(80,.25,.08*nearCam(p),'sawtooth',-35); }
+    t.gy=groundY(p.x,p.z); p.y+=(t.gy-p.y)*Math.min(1,dt*9); if(d>.5) t.yaw+=angDiff(t.yaw,Math.atan2(dx,dz))*Math.min(1,dt*7); t.B.g.rotation.y=t.yaw; titanPose(t,moving,dt); } }
+function titanStrike(t,T,x,z){ // infinite damage. ARMY.blow: their kills don't raise your wanted level
+  const q=T.p.clone(); ARMY.blow=true; try{ T.hit(x,z); }finally{ ARMY.blow=false; } t.tgt=null; t.think=0; const f=nearCam(q); titanDust(q.x,q.y,q.z,t.k,8); if(f>0){ shake=Math.max(shake,.3*f); sfxNoise(.5*f,.35,130); } }
+// ---------- what goes over the network, and what the others see ----------
+const titanState=t=>t.up<1?2:t.down>0?3:t.atk>0&&!t.hit?1:0;
+function armySend(d){ if(ARMY.on&&ARMY.list.length&&!interior&&!OLY.on) d.tn=ARMY.list.map(t=>[t.slot,t.k,+t.p.x.toFixed(1),+t.p.z.toFixed(1),+t.yaw.toFixed(2),titanState(t)]); }
+function armyGone(P){ if(!P.tn) return; for(const s in P.tn) titanFree(P.tn[s].k,P.tn[s].B); P.tn=null; }
+function armyRemote(P,d,here,dt){
+  const L=here&&d.w==='o'&&d.zeus&&Array.isArray(d.tn)?d.tn.slice(0,7).filter(q=>Array.isArray(q)&&q.length===6&&q.every(Number.isFinite)&&TITAN_POOL[q[1]]):[]; if(!L.length){ armyGone(P); return; }
+  if(!P.tn){ P.tn={}; toast(`⏳ ${d.n} has called CRONUS and his Titans. RUN! Go indoors or fly to get away`,'#ff9a50'); } const M2=P.tn, seen=new Set();
+  for(const [s,k,x,z,yaw,st] of L){ seen.add(String(s)); let t=M2[s]; if(t&&t.k!==k){ titanFree(t.k,t.B); t=null; } const gy=groundY(x,z), high=titanHigh(k);
+    if(!t){ t=M2[s]={B:titanBody(k),k,ph:0,step:0,atk:0,st:0}; t.p=t.B.g.position; t.p.set(x,gy-(st===2?high:0),z); t.B.g.rotation.set(0,yaw,0); }
+    const p=t.p, ox=p.x, oz=p.z; if(Math.hypot(x-ox,z-oz)>12){ p.set(x,gy-high,z); titanDust(x,gy,z,k,8); } else{ const e=Math.min(1,dt*8); p.x+=(x-ox)*e; p.z+=(z-oz)*e; }
+    p.y+=(gy-(st===3?high:0)-p.y)*Math.min(1,dt*4); t.B.g.rotation.y+=angDiff(t.B.g.rotation.y,yaw)*Math.min(1,dt*8); if(st===1&&t.st!==1) t.atk=1; t.st=st; if(t.atk>0) t.atk=Math.max(0,t.atk-dt/.75);
+    const v=Math.hypot(p.x-ox,p.z-oz)/Math.max(dt,1e-3); titanPose(t,v>.8&&v<40?v:0,dt); }
+  for(const s in M2) if(!seen.has(s)){ titanFree(M2[s].k,M2[s].B); delete M2[s]; } }
+function titanRay(P,o,d,best){ // shooting somebody else's Titan: it doesn't feel a thing
+  if(P.tn) for(const s in P.tn){ const t=P.tn[s], S=t.k?3:4.6; for(const [y,r] of [[1.4,.5],[1.95,.24],[.6,.4]]){ _tV.set(t.p.x,t.p.y+y*S,t.p.z).sub(o); const f=_tV.dot(d), q=_tV.lengthSq()-f*f; if(f>0&&f<best.t&&q<r*r*S*S) Object.assign(best,{t:f,type:'titan'}); } } }
+function armyMenu(){ return armyMine()&&!OLY.on?[{t:ARMY.on?`⏳ Send Cronus and his Titans away (⭐ +${(SAVE.fun.zs-ARMY.stars).toLocaleString()} so far)`:`⏳ Call my servant Cronus and his army of Titans${MOB.on?'':' (K)'}`,f:()=>{ closeIMenu(); armyCall(); }}]:[]; }
+
+// =====================================================================
 // MAIN LOOP
 // =====================================================================
 const _lastGood=new THREE.Vector3(12.5,0,30);
@@ -11649,7 +11773,7 @@ function update(dt){
   else fireLatch=false;
   let vF=0;
   if(player.vehicle) vF=updatePlayerCar(player.vehicle,dt); else if(PH.inside) updatePlayerHeli(dt); else if(JET.inside) updateJet(dt); else if(!city&&(!BR.jumped||BR.st==='d')) brHold(dt); else if(PARA.on) updatePara(dt); else if(RIDE.on) updateRide(dt); else if(ZEUS.fly) updateZeusFly(dt); else updatePlayerFoot(dt);
-  updateCage(dt); updateJetIdle(dt); updateNuke(dt); updateBosses(dt); updateZeus(dt); updateHero(dt); updateWandLaser(dt); updateBirds(dt); updateZeusLook(dt); updateMobileUI(); updateAirport(dt); if(city) trafficLaw(dt);
+  updateCage(dt); updateJetIdle(dt); updateNuke(dt); updateBosses(dt); updateZeus(dt); updateHero(dt); updateWandLaser(dt); updateBirds(dt); updateArmy(dt); updateZeusLook(dt); updateMobileUI(); updateAirport(dt); if(city) trafficLaw(dt);
   if(city&&!cutscene&&player.health<player.maxHealth&&gameTime-player.lastHurt>5) player.health=Math.min(player.maxHealth,player.health+(GODS.mine||isDemi()?player.maxHealth*.01:4)*dt);
   if(city){
   for(const v of vehicles) if(v.mode!=='hidden'&&v!==player.vehicle) updateAIVehicle(v,dt);
@@ -11718,7 +11842,7 @@ addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight); GFX.resize();
 });
-window.__game={addKill,zeusStar,becomeDemi,demiBolt,isDemi,DEMI,WING,updateWings,goToCastle,olyEnter,goToPrison,CAGE,cageMe,openCageMenu,updateCage,GODS,GOD_LIST,OLY,GAME,BR,startGame,openLobby,toLobby,JAIL,GUARDS,jailPlayer,CELLS,GATE,GFX,PHOTO,RACE,RACES,startRace,UFO,startInvasion,RAMPS,TACOS,TROPHIES,funItems,trophyItems,bikeMissile,MISSILES,damageMyHeli,PH,spawnMyHeli,despawnMyHeli,updatePlayerHeli,heliKey,applyHadesLook,buildHadesParts,HERO,HLOOK,isHero,applyHeroLook,updateHero,SOULS,updateShades,units,heli,HDLOOK,SHADES,summonShade,isHades,dismissShades,JET_TYPES,jetInf,summonJet,damageJet,jetCrash,fireMissile,dropNuke,NUKE,spawnGunship,GS,updateBosses,FIGHTERS,applyHit,dmgMult,SPEARS,throwSpear,ALOOK,isAres,isZeus,applyAresLook,HOLES,dentCar,RADIO,SKYD,updateHurt,applyZeusLook,ZLOOK,ZEUS,zeusThunderbolt,zeusToggleFly,summonJet,jetPanelItems,JET_TYPES,WANTED,explodeAt,BOSSES,spawnTank,spawnGranite,spawnVolt,spawnAurora,spawnWinston,updateHeroMusic,HM,set heat(v){heat=v},showLeaderboard,hideLeaderboard,postLeaderboard,isGod,hasInfiniteMoney,giftItems,giftMoney,watchGifts,SAVE_:()=>SAVE,openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
+window.__game={ARMY,armyCall,updateArmy,STARS,addKill,zeusStar,becomeDemi,demiBolt,isDemi,DEMI,WING,updateWings,goToCastle,olyEnter,goToPrison,CAGE,cageMe,openCageMenu,updateCage,GODS,GOD_LIST,OLY,GAME,BR,startGame,openLobby,toLobby,JAIL,GUARDS,jailPlayer,CELLS,GATE,GFX,PHOTO,RACE,RACES,startRace,UFO,startInvasion,RAMPS,TACOS,TROPHIES,funItems,trophyItems,bikeMissile,MISSILES,damageMyHeli,PH,spawnMyHeli,despawnMyHeli,updatePlayerHeli,heliKey,applyHadesLook,buildHadesParts,HERO,HLOOK,isHero,applyHeroLook,updateHero,SOULS,updateShades,units,heli,HDLOOK,SHADES,summonShade,isHades,dismissShades,JET_TYPES,jetInf,summonJet,damageJet,jetCrash,fireMissile,dropNuke,NUKE,spawnGunship,GS,updateBosses,FIGHTERS,applyHit,dmgMult,SPEARS,throwSpear,ALOOK,isAres,isZeus,applyAresLook,HOLES,dentCar,RADIO,SKYD,updateHurt,applyZeusLook,ZLOOK,ZEUS,zeusThunderbolt,zeusToggleFly,summonJet,jetPanelItems,JET_TYPES,WANTED,explodeAt,BOSSES,spawnTank,spawnGranite,spawnVolt,spawnAurora,spawnWinston,updateHeroMusic,HM,set heat(v){heat=v},showLeaderboard,hideLeaderboard,postLeaderboard,isGod,hasInfiniteMoney,giftItems,giftMoney,watchGifts,SAVE_:()=>SAVE,openChute,leaveHeli,MOB,setStick,get firing(){return firing},camera,scene,makeJetModel,NUKE,dropNuke,detonateNuke,get gameTime(){return gameTime},set gameTime(v){gameTime=v},get health(){return player.health},startCutscene,finishCutscene,inv,equip,crashHurt,sigState,stopLineAhead,landImpact,trafficLaw,CAR_PRICE,JET_FEE,JET,PARA,MISSILES,spawnJet,enterJet,leaveJet,jetKey,useJetPad,JET_PAD,AX,AZ,inAirport,fireMissile,findLock,WX,weatherFor,getInCar,POL,addHeat,get heat(){return heat},get stars(){return stars},LIFE,crimeSeen,startAct,BENCH_SPOTS,hitPlayer,ONLINE,PH,RIDE,SAVE,saveNow,spawnMyHeli,heliKey,answerReq,allianceItems,imenuItems,get grenadesN(){return grenades},HLOG,HEIST,NET,heistKey,heistClock,setNetOffset:o=>{NET.offset=o},get myName(){return MYNAME},get interior(){return interior},FACE,VOICE,startConvo,personVoice,speak,heli,spawnHeli,get muted(){return muted},get MODELS(){return MODELS},dbg:()=>({shiftLock,mouseX,mouseIn,lock:!!document.pointerLockElement,paused:isPaused(),cut:!!cutscene}),player,vehicles,peds,units,heli,keys,inv,get stars(){return stars},get cash(){return cash},set cash(v){cash=v},
   addHeat,toggleVehicle,buy,equip,tryFire,get quest(){return quest},openShop,closeShop,setAim:a=>{aiming=a},setYaw:(y,p)=>{camYaw=y;camPitch=p},raycastAll,camera,setDay:t=>{dayT=t},DOORS,STAFF,enterBuilding,exitBuilding,get interior(){return interior},get rob(){return rob},interiorUse,setYawOnly:y=>{camYaw=y},pedReact,VR,PAD,renderer,hurtPlayer,get DEAL(){return DEAL},punch,get CJ(){return CJ},CAR_TYPES,createVehicle,placeParked,carGeo,get camMode(){return camMode},get cover(){return cover},get stealth(){return stealth},get grenades(){return grenades},set grenades(n){grenades=n},special,get wheelOpen(){return wheelOpen},get imenuOpen(){return imenuOpen},get lightsMode(){return lightsMode},get duck(){return duck},get aiming(){return aiming},get camYaw(){return camYaw}};
 </script>
 </body>

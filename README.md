@@ -11,6 +11,12 @@ On that site, pressing START first asks how long you want to play (5–30 minute
 **Content:** violence — guns, fighting, blood, robbing banks, stealing cars and fighting the police — and online play in a shared world with other real players (there is no chat). Recommended for ages 13+.
 
 ## Features
+- **⏳ Cronus serves Zeus, and stars that stay saved (v11.2)**
+  - In Jailbreak City, Zeus presses **K** (or *Call my servant Cronus* in the **M** menu) and Cronus rises out of the ground, then raises an army of six Titans of fire, ice and earth (four on a phone). Nothing can hurt them and every blow kills. **K** again sends them away
+  - They hunt people in the street, police on foot, tanks and normal players around Zeus, and travel through the earth to reach them. Every kill is a star for Zeus and doesn't raise the wanted level
+  - They leave alone: allies, gods, demi-gods, caged players, and anyone indoors, flying or riding along. Players get a 12-second head start when they arrive or come back from the hospital, and are warned when the army is called. Everyone sees the Titans, as red dots on the map
+  - The Cronus of the third Titan trial on Olympus is unchanged. The army stays in the city while Zeus is up there, and isn't in Sky Drop
+  - **Saving**: nothing is written to an account before its save has loaded, so reloading at a bad moment or a lost connection can't wipe it any more. Stars are saved about a second after they are earned, in a second place as well (`profiles/<uid>/zs`), where the number only goes up. No database rules changed
 - **🚗 Cars that turn (v11.1)**
   - Hold the wheel over and the car makes a street corner at any speed: going too fast, it slows itself to what the corner allows instead of sliding wide into the buildings. In the rain it slows more
   - A quick tap still changes lane without losing speed, and **Space** (BRAKE on a phone) still drifts
